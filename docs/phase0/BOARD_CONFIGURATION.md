@@ -1,6 +1,6 @@
 # Board configuration plan
 
-Status: PLANNED — not yet integrated into firmware.
+Status: IMPLEMENTED IN SOURCE / CI BUILD PASS / HARDWARE VALIDATION PENDING.
 
 ## Purpose
 
@@ -8,7 +8,7 @@ Replace the pin-configuration role the user previously handled in PlatformIO's p
 
 ## Single source of truth
 
-Create:
+Implemented file:
 
 main/include/board_config.h
 
@@ -58,6 +58,14 @@ The user's previous hardware/pin configuration is recorded in the legacy reposit
 These values are the starting hardware reference for this new repository. They are not all final electrical approvals: GPIO2 and GPIO9 still require the strapping/reset checks described above, and the display module's actual wiring must be confirmed before hardware acceptance.
 
 Do not copy the old PlatformIO build configuration wholesale. The old framework, TFT_eSPI-specific macros, patch script, library list, partition setting and upload settings are not automatically part of the new ESP-IDF project. In particular, 40 MHz is a previous configuration value to test, not a proven optimum for the new driver.
+
+## Current implementation and verification
+
+- `main/include/board_config.h` defines the ESP32-C3 DevKitM-1 identity, provisional display/button GPIOs, 240×240 geometry, RGB565 format and 40 MHz candidate SPI clock.
+- The active pin assignments are checked at compile time for duplicate pins and out-of-range GPIO values.
+- `main/app_main.cpp` includes this header and logs the board configuration during startup.
+- CI build passed on commit `04c7d43b4fbedde4c17db756323f0b01d20d44b3`: [GitHub Actions run 46163297377](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46163297377).
+- This proves the header is included and compiles in the current build. It does not prove the physical pin wiring, reset-time strap levels, display operation or that 40 MHz is stable.
 
 ## Rules
 
