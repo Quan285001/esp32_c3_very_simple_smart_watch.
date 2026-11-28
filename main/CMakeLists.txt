@@ -1,5 +1,5 @@
 idf_component_register(
     SRCS "app_main.cpp"
     INCLUDE_DIRS "."
-    REQUIRES arduino-esp32
+    REQUIRES arduino-esp32 esp_lcd_gc9a01
 )
