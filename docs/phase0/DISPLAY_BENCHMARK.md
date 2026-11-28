@@ -146,6 +146,21 @@ Additional source-level findings from the pinned ESP-IDF v5.3.2 implementation:
 
 These findings are source/API inspection only; they do not establish runtime callback timing, stable 40 MHz operation, or correct display output on the user's module.
 
+### Isolated compile/link probe implementation — 2026-11-28
+
+The separate branch `experiment/gc9a01-panel-init` now contains an opt-in one-shot probe. It is not part of the main firmware branch.
+
+- Exact component: `espressif/esp_lcd_gc9a01: 2.0.4`, with ESP-IDF 5.3.2 and Arduino-ESP32 3.1.2.
+- The experiment's 456-line `dependencies.lock` is committed and the workflow watches that file. Locked build passed: [run 46168117108](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46168117108).
+- Board GPIO validation was synchronized with the latest foundation branch and built successfully: [run 46168427905](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46168427905).
+- The probe initializes the panel and attempts one centered 64×64 RGB565 four-quadrant pattern using an 8,192-byte DMA-capable internal buffer.
+- The color-transfer callback uses an ISR-safe binary semaphore. The application waits up to 2 seconds for completion. On timeout, the buffer, panel IO and SPI bus are intentionally retained because timeout alone does not prove DMA has stopped reading the buffer.
+- Latest source build passed: [run 46168744280](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46168744280). No warnings from the project probe source were observed; remaining warnings came from upstream ESP-IDF/Arduino code.
+- The probe remains disabled by default (`g_run_display_probe = false`). It has **not** been executed on the physical board. No screen output, color order, callback timing, DMA completion, timeout behavior or performance result is claimed.
+
+This advances the driver candidate from a factory-symbol probe to a compile-checked panel-init and color-transfer path. It does not select the driver or satisfy the P0-C hardware acceptance gate.
+
+
 What is not established yet:
 - Whether the current registry release (2.0.4) resolves and builds cleanly with this repository's pinned ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 setup.
 - Whether the component's current implementation and the exact ESP-IDF 5.3.2 callback path meet our required buffer ownership and failure-recovery behavior.
