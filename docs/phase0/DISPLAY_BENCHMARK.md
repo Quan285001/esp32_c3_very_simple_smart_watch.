@@ -1,0 +1,119 @@
+# P0-C — GC9A01 display and buffer benchmark plan
+
+Status: **PREPARED / HARDWARE BLOCKED**. This file defines the experiment; no timing result is claimed until it is run on the actual ESP32-C3 and GC9A01.
+
+## 1. Goal
+
+Choose a practical drawing buffer strategy for the 240×240 RGB565 GC9A01 display. The comparison must use the same pixels, SPI clock, driver configuration and test duration. Do not select a strategy based on intuition or a desktop-only benchmark.
+
+The five required candidates are:
+
+| ID | Buffer shape | RGB565 buffer size |
+|---|---|---:|
+| B1 | Full-width scanline: 240×1 | 480 bytes |
+| B2 | Full-width block: 240×8 | 3,840 bytes |
+| B3 | Full-width block: 240×16 | 7,680 bytes |
+| B4 | Square tile: 32×32 | 2,048 bytes |
+| B5 | Square tile: 64×64 | 8,192 bytes |
+
+Optional extension: E1 = 240×32 (15,360 bytes). Run only after B1–B5 and only if memory headroom allows.
+
+## 2. Keep the comparison fair
+
+For every candidate:
+- Use the same GC9A01 module, wiring, SPI frequency, color pattern and display area.
+- Use the same driver and same color conversion path.
+- Report SPI frequency in MHz and whether the driver uses DMA or synchronous SPI.
+- Measure CPU render/fill time separately from time spent sending pixels over SPI.
+- Run at least 1,000 iterations when practical. Record the actual sample count; fewer samples must be labelled PRELIMINARY.
+- Report median, 95th percentile and maximum time in microseconds. Do not report only the fastest run.
+- Record free 8-bit heap, largest free 8-bit block, minimum free heap and DMA-capable free heap before allocation, after allocation and after the run.
+- Do not perform flash writes, BLE transfers or Wi-Fi activity during the baseline benchmark.
+- Repeat a subset with BLE enabled later, after BLE exists, to quantify contention.
+
+Use a deterministic pattern with visible horizontal and vertical boundaries. Confirm that every candidate produces identical RGB565 output and no missing/shifted rows or columns.
+
+## 3. Measurements to record
+
+For each candidate record:
+- Allocation success/failure and exact allocated bytes.
+- Render-only time (microseconds).
+- SPI-transfer-only time (microseconds).
+- Combined update time (microseconds).
+- Median / P95 / maximum over the measured iterations.
+- Free heap, largest free block, minimum free heap and DMA heap before/after.
+- Visible artifacts: tearing, flicker, stale pixels, wrong orientation, color swap, gaps.
+- Whether DMA was actually used and what event proves transfer completion.
+
+Do not infer DMA use merely because a buffer is allocated with DMA-capable memory. Verify the selected display driver's implementation and runtime path.
+
+## 4. DMA ownership rules
+
+If asynchronous DMA is tested, a buffer follows this lifecycle:
+
+`FREE → COMPOSING → IN_FLIGHT → FREE`
+
+- Only the code that owns a FREE buffer may begin composing into it.
+- Once submitted, the buffer is IN_FLIGHT and must not be changed or freed.
+- Only confirmed driver transfer completion permits IN_FLIGHT → FREE.
+- A timeout, missing callback or full event queue is not proof that DMA has stopped reading the buffer.
+- Keep interrupt/callback work minimal; notify the application task using a synchronization primitive supported by the actual driver/ESP-IDF version.
+- Document callback context, event-queue behavior, error handling and shutdown before enabling asynchronous rendering.
+- Start with synchronous SPI if the async ownership/completion path cannot be proven.
+
+## 5. Dirty-region correctness
+
+A tile update must reconstruct the final scene for that region, not merely paint the changed object.
+
+For every dirty region:
+1. Determine all objects intersecting the region.
+2. Rebuild the region from bottom to top in scene Z-order.
+3. Include the previous and current bounds of moved objects.
+4. Repaint the old bounds of removed or hidden objects.
+5. Reconstruct the correct background beneath transparent or moving elements.
+6. For custom backgrounds, choose and measure a deliberate strategy: decode the needed region, cache reusable rows, or use a bounded reusable decode buffer. Do not repeatedly decode an entire image per tile without measuring the cost.
+
+Alpha compositing may be explicitly deferred in the first prototype, but must not be silently approximated.
+
+## 6. Required test cases
+
+| ID | Test | Expected result |
+|---|---|---|
+| D-T01 | Fill full screen with fixed color | All 240×240 pixels correct |
+| D-T02 | Draw repeated horizontal/vertical grid | No missing or shifted lines |
+| D-T03 | Compare B1–B5 output | Identical pixel result |
+| D-T04 | Update a small moving hand/object | Old and new bounds both correct |
+| D-T05 | Remove/hide an object | Previous pixels are restored from scene/background |
+| D-T06 | Multiple overlapping objects | Correct bottom-to-top order |
+| D-T07 | Custom image background under a moving object | Background pixels restored correctly |
+| D-T08 | Repeated tile updates | No accumulating stale pixels or heap loss |
+| D-T09 | Delay/drop DMA completion notification | Buffer is not reused before confirmed completion |
+| D-T10 | Completion event queue full | Completion is reconciled without premature buffer release |
+| D-T11 | Driver reports transfer error | Error is surfaced; buffer ownership remains safe |
+| D-T12 | Repeated custom-image tile reconstruction | Time and heap cost are measured; no unbounded allocation |
+
+D-T09 through D-T11 apply only if the chosen driver uses asynchronous DMA.
+
+## 7. Driver/API inspection gate
+
+Before selecting a display library or enabling DMA:
+- Pin the exact library and version in the build manifest.
+- Inspect its ESP32-C3 support, GC9A01 support, SPI transaction path and DMA completion API.
+- Confirm whether callbacks run in ISR or task context.
+- Confirm who owns the pixel buffer during a transaction and when it is safe to reuse.
+- Confirm supported SPI host, maximum transfer size, alignment and DMA-capable memory requirements.
+- Build a minimal screen-fill prototype before integrating the renderer.
+
+Do not add a display dependency to the production firmware merely to make the build appear complete. Driver choice is accepted only after source/API review and a physical smoke test.
+
+## 8. Acceptance gate
+
+P0-C is accepted only when:
+- B1–B5 have recorded measurements on the actual board/display.
+- The chosen strategy fits the measured memory budget with documented headroom.
+- Pixel output is correct for D-T01 through D-T08.
+- DMA ownership tests D-T09 through D-T11 pass if async DMA is used.
+- Repeated-update test D-T12 shows no accumulating heap loss.
+- Driver version, SPI frequency, test source commit and raw results are recorded.
+
+Until then, status remains **BLOCKED / INCOMPLETE**, not PASS.
