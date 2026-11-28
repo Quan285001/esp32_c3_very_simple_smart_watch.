@@ -1,0 +1,61 @@
+# Board configuration plan
+
+Status: PLANNED — not yet integrated into firmware.
+
+## Purpose
+
+Replace the pin-configuration role the user previously handled in PlatformIO's platformio.ini. The project remains ESP-IDF + Arduino Component; a PlatformIO file is not required just to define GPIO assignments.
+
+## Single source of truth
+
+Create:
+
+main/include/board_config.h
+
+This header will centralize compile-time hardware configuration:
+
+- Board model/revision identifier.
+- GPIO assignments for the GC9A01 display (SCLK, MOSI, CS, DC, RESET).
+- Button GPIO assignments.
+- Display dimensions and pixel format.
+- SPI host, target clock and other bus parameters when those values are finalized.
+- Compile-time checks for invalid or conflicting pin assignments where practical.
+
+Example of the intended style (illustrative only; not yet approved as final hardware configuration):
+
+    #pragma once
+
+    namespace board {
+    namespace display {
+    constexpr int kSclk = 4;
+    constexpr int kMosi = 6;
+    constexpr int kCs = 7;
+    constexpr int kDc = 2;
+    constexpr int kReset = 3;
+    constexpr int kWidth = 240;
+    constexpr int kHeight = 240;
+    }  // namespace display
+
+    namespace buttons {
+    constexpr int kBoot = 9;
+    }  // namespace buttons
+    }  // namespace board
+
+The example pin values are provisional. GPIO2, GPIO8 and GPIO9 have ESP32-C3 strapping implications; the final map must be reconciled with the actual DevKitM-1 schematic and reset-time measurements before it is treated as authoritative.
+
+## Rules
+
+1. No feature module may hard-code a board GPIO number.
+2. Driver initialization receives pin assignments from this header/configuration layer.
+3. Keep hardware configuration separate from runtime logic and device state.
+4. If a second board revision is introduced, use an explicit board configuration selection rather than scattered conditional pin definitions.
+5. Do not put application behavior, BLE policy, display rendering logic or transfer state machines in this header.
+6. Keep hardware-dependent values marked provisional until physical preflight is complete.
+
+## Acceptance criteria
+
+- Header is included by the relevant component without circular dependencies.
+- A source audit finds no duplicate GPIO definitions outside the board configuration layer, except documented test fixtures or driver-local signal aliases.
+- Compile-time validation catches obvious invalid pin collisions where feasible.
+- CI build passes after integration.
+- Physical boot/strapping validation is recorded separately; a successful compile does not prove the pin map is electrically safe.
