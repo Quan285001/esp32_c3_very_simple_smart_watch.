@@ -20,6 +20,7 @@ Firmware is being developed from scratch in this repository. The old firmware re
 
 - Frontend uses a 16-byte WF frame header and a 64-byte WFS1 package header.
 - The browser-side package builder exports RGB565 little-endian assets and uses negotiated capability fields with fallback defaults.
+- The WFS chunk-size reservation field is validated as an integer in 1..216 before entering the transfer loop.
 - The actual firmware contract cannot be verified until the new C++ decoder exists.
 - Elements Water now exports a frozen wave configuration when a custom background image is active; see WFS_V1_AUDIT.md and the Node regression test.
 

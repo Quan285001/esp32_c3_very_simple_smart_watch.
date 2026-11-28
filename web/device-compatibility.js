@@ -51,6 +51,13 @@
     return false;
   }
 
+  function validateChunkSize(value) {
+    if (!Number.isInteger(value) || value < 1 || value > 216) {
+      throw new RangeError('Device returned an invalid WFS chunk size; expected an integer from 1 to 216 bytes.');
+    }
+    return value;
+  }
+
   function errors(design, capabilities, availableAssetIds) {
     const result = [];
     const caps = capabilities || {};
@@ -397,5 +404,5 @@
     return [...new Set(result)];
   }
 
-  return Object.freeze({ errors });
+  return Object.freeze({ errors, validateChunkSize });
 });

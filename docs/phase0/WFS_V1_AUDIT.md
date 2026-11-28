@@ -87,7 +87,7 @@ Chunk ACK parsing expects at least 14 bytes: transfer ID at offset 0, chunk inde
 | Template background file | 8 MiB. | Frontend UI/file-read limit. |
 | Device profile import | 65,536 bytes. | Frontend UI/file-read limit. |
 | Frame payload | 224 bytes encoder ceiling; control path 220 bytes; data path 224 bytes. | Frontend transport limit. |
-| Chunk data | At most 216 bytes after 8-byte transfer/index prefix. | Frontend transport limit. |
+| Chunk data | At most 216 bytes after 8-byte transfer/index prefix; negotiated value is now required to be an integer in 1..216. | Frontend transport limit + input validation. |
 | Chunk retry | 3 attempts; each ACK waiter is 8 seconds. | Frontend transport policy, not measured against a device. |
 
 The schema also constrains design ID to 1–64 characters, name to 1–80, description to 500, object name to 1–80, object ID to 1–64, text to 256, canvas dimensions to 1–1024, transform x/y to -1024..2048 and width/height to greater than 0 and at most 2048. These are schema bounds, not proof that the current firmware supports every permitted value.

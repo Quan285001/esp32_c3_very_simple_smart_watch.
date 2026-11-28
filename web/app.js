@@ -760,8 +760,8 @@ async function uploadCurrentDesign(){
   const bytes=new Uint8Array(await pack.blob.arrayBuffer());transferId=crypto.getRandomValues(new Uint32Array(1))[0]||1;transferStarted=true;
   const readyFrame=await sendWfsJsonAndWait(0x20,{transferId,packageLength:pack.packageLength,payloadSha256:pack.payloadSha256,designId:pack.designId},0x21,10000);
   const ready=JSON.parse(new TextDecoder().decode(readyFrame.payload));
-  if(ready.transferId!==transferId||!ready.chunkSize)throw Error('Device returned an invalid transfer reservation');
-  const chunkSize=Math.min(216,ready.chunkSize);let chunkIndex=0;
+  if(ready.transferId!==transferId)throw Error('Device returned an invalid transfer reservation');
+  const chunkSize=WfsDeviceCompatibility.validateChunkSize(ready.chunkSize);let chunkIndex=0;
   for(let offset=0;offset<bytes.length;offset+=chunkSize){
    const chunk=bytes.subarray(offset,Math.min(bytes.length,offset+chunkSize));
    await sendWfsChunkWithRetry(transferId,chunkIndex,chunk,offset+chunk.length,3);chunkIndex++;
