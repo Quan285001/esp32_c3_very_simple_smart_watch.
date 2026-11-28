@@ -1,5 +1,6 @@
 #include <Arduino.h>
 
+#include "board_config.h"
 #include "esp_chip_info.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -43,6 +44,23 @@ extern "C" void app_main(void) {
         static_cast<int>(chip_info.model),
         chip_info.revision,
         chip_info.cores);
+
+    ESP_LOGI(
+        kTag,
+        "Board config: %s, GC9A01=%dx%d RGB%d, SCLK=%d MOSI=%d MISO=%d "
+        "CS=%d DC=%d RST=%d BOOT=%d SPI_candidate=%u Hz",
+        board::kModel,
+        board::display::kWidth,
+        board::display::kHeight,
+        board::display::kBitsPerPixel,
+        board::display::kSclk,
+        board::display::kMosi,
+        board::display::kMiso,
+        board::display::kCs,
+        board::display::kDc,
+        board::display::kReset,
+        board::buttons::kBoot,
+        board::display::kSpiClockHz);
 
     // M0: ESP-IDF baseline before Arduino initialization.
     log_memory_snapshot("M0_BEFORE_ARDUINO");
