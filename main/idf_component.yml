@@ -3,4 +3,4 @@ targets:
 
 dependencies:
   idf: ">=5.3"
-  espressif/arduino-esp32: "3.0.7"
+  espressif/arduino-esp32: "3.1.2"

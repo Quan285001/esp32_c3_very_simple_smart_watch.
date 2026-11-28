@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+// The browser catalog's first module uses window as its global export target.
+global.window = globalThis;
 const presets = require('../../web/watch-face-catalog.js');
 const waterSpec = presets.SPECS.find((spec) => spec.id === 'm11');
 

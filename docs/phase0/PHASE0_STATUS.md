@@ -35,7 +35,7 @@ Firmware is being developed from scratch in this repository. The old firmware re
 - ESP-IDF is the application/build-system owner.
 - Arduino-ESP32 is integrated as an ESP-IDF managed component.
 - Arduino autostart is disabled; ESP-IDF app_main() owns startup.
-- Initial reproducible pins: ESP-IDF 5.3.2 CI image and Arduino-ESP32 3.0.7 component.
+- Initial reproducible pins: ESP-IDF 5.3.2 CI image and Arduino-ESP32 3.1.2 component.
 - This is a Phase 0 prototype pin, not a permanent framework lock. Compatibility and resource use must be demonstrated by CI and hardware measurements.
 
 ## Rules

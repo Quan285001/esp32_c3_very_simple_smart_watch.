@@ -16,7 +16,7 @@ The firmware is being developed **from scratch** here. The previous firmware rep
 - Target: ESP32-C3.
 - Application/build system: ESP-IDF.
 - Arduino framework: Arduino-ESP32 as an ESP-IDF managed component.
-- Initial Phase 0 toolchain pin: ESP-IDF 5.3.2; Arduino-ESP32 3.0.7.
+- Initial Phase 0 toolchain pin: ESP-IDF 5.3.2; Arduino-ESP32 3.1.2.
 - Hardware target: ESP32-C3 DevKitM-1 with GC9A01 240×240 round display.
 
 The framework prototype is not a complete watch firmware. Display, BLE, storage, watch-face decoding and power-management modules are intentionally not implemented yet.
