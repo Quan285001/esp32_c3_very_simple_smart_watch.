@@ -7,9 +7,15 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+extern "C" esp_err_t gc9a01_panel_init_probe(void);
+
 namespace {
 
 constexpr char kTag[] = "watch_boot";
+
+// Keep disabled for CI and source-only work. Enable only after the physical
+// board, display wiring and ESP32-C3 strapping preflight have been checked.
+volatile bool g_run_display_probe = false;
 
 void log_memory_snapshot(const char* checkpoint) {
     const size_t free_8bit = heap_caps_get_free_size(MALLOC_CAP_8BIT);
@@ -71,6 +77,15 @@ extern "C" void app_main(void) {
 
     // M1: memory after Arduino core initialization.
     log_memory_snapshot("M1_AFTER_ARDUINO");
+
+    if (g_run_display_probe) {
+        ESP_LOGI(kTag, "Starting opt-in GC9A01 initialization probe.");
+        const esp_err_t display_result = gc9a01_panel_init_probe();
+        ESP_LOGI(
+            kTag,
+            "GC9A01 initialization probe result: %s",
+            esp_err_to_name(display_result));
+    }
 
     ESP_LOGI(kTag, "Phase 0 framework smoke test reached M1.");
 
