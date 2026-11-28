@@ -15,9 +15,8 @@ Firmware is being developed from scratch in this repository. The old firmware re
 | P0-B — ESP-IDF + Arduino framework smoke test | BUILD PASS / HARDWARE INCOMPLETE | CI build passed on commit 463f643c181a433e80530f081f80ff9e4a379c46. Actual board boot, M0/M1 runtime heap values and repeated resets remain untested. |
 | P0-C — GC9A01/display driver and buffer benchmarks | PREPARED / HARDWARE BLOCKED | Benchmark plan is in DISPLAY_BENCHMARK.md. No driver has been selected and no physical timing is claimed. |
 | P0-D — frontend WFS v1 schema/exporter audit | INITIAL AUDIT PASS / CONTRACT INCOMPLETE | Initial source map is in WFS_V1_AUDIT.md; firmware-side compatibility remains unverified. Wave/background and chunk-size regression tests were added. |
-| P0-E — integration and Phase 0 acceptance | NOT STARTED | Requires P0-A through P0-D evidence and explicit review of unresolved risks. |
-
 | P0-A3 — library and technology audit | IN PROGRESS — INITIAL SOURCE AUDIT | Current release and manifest checks are recorded below. No dependency upgrade or display-driver selection has been approved; isolated CI builds and hardware benchmarks remain outstanding. |
+| P0-E — integration and Phase 0 acceptance | NOT STARTED | Requires P0-A through P0-D evidence and explicit review of unresolved risks. |
 
 ## P0-B CI evidence
 
