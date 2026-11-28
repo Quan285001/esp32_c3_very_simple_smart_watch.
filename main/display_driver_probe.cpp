@@ -77,10 +77,20 @@ extern "C" esp_err_t gc9a01_panel_init_probe(void) {
     }
     g_probe_attempted = true;
 
-    const spi_bus_config_t bus_config = GC9A01_PANEL_BUS_SPI_CONFIG(
-        board::display::kSclk,
-        board::display::kMosi,
-        kMaxTransferBytes);
+    // Avoid the component's convenience macro here as well: explicit
+    // zero-initialization keeps newly added ESP-IDF config fields at defaults
+    // without missing-field-initializer warnings.
+    spi_bus_config_t bus_config{};
+    bus_config.mosi_io_num = board::display::kMosi;
+    bus_config.miso_io_num = board::display::kMiso;
+    bus_config.sclk_io_num = board::display::kSclk;
+    bus_config.quadwp_io_num = -1;
+    bus_config.quadhd_io_num = -1;
+    bus_config.data4_io_num = -1;
+    bus_config.data5_io_num = -1;
+    bus_config.data6_io_num = -1;
+    bus_config.data7_io_num = -1;
+    bus_config.max_transfer_sz = static_cast<int>(kMaxTransferBytes);
 
     esp_err_t err = spi_bus_initialize(
         SPI2_HOST, &bus_config, SPI_DMA_CH_AUTO);
