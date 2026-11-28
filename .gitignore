@@ -1,0 +1,14 @@
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor / temporary files
+*.swp
+*.swo
+*~
+.vscode/*.log
+
+# Local development artifacts
+*.log
+*.tmp
