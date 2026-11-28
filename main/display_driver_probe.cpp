@@ -121,11 +121,10 @@ extern "C" esp_err_t gc9a01_panel_init_probe(void) {
 
     // ESP-IDF 5.3.2 uses the rgb_endian member. Newer examples may use
     // rgb_ele_order; keep this source aligned with the pinned IDF version.
-    const esp_lcd_panel_dev_config_t panel_config = {
-        .reset_gpio_num = board::display::kReset,
-        .rgb_endian = LCD_RGB_ENDIAN_RGB,
-        .bits_per_pixel = board::display::kBitsPerPixel,
-    };
+    esp_lcd_panel_dev_config_t panel_config{};
+    panel_config.reset_gpio_num = board::display::kReset;
+    panel_config.rgb_endian = LCD_RGB_ENDIAN_RGB;
+    panel_config.bits_per_pixel = board::display::kBitsPerPixel;
 
     err = esp_lcd_new_panel_gc9a01(g_panel_io, &panel_config, &g_panel);
     if (err == ESP_OK) {

@@ -1,6 +1,7 @@
 #include <Arduino.h>
 
 #include "board_config.h"
+#include "esp_err.h"
 #include "esp_chip_info.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
