@@ -10,6 +10,7 @@ The firmware is being developed **from scratch** here. The previous firmware rep
 - shared/schemas/ — shared watch-face and device-profile JSON schemas.
 - main/ — ESP-IDF firmware application (currently Phase 0 framework prototype).
 - docs/phase0/ — hardware checklist and Phase 0 acceptance status.
+- long_term_vision/ — long-term ideas, their prerequisites, research notes and decision history. These ideas do not automatically enter the active implementation plan.
 
 ## Firmware baseline
 
@@ -40,3 +41,7 @@ The frontend remains a static web application. Open index.html with a local stat
 ## Architecture and verification
 
 The firmware follows the reviewed Architecture & Technical Specification v2.3. Development is gated by Phase 0 measurements and frontend WFS v1 source audit. Every implementation step must include build/test evidence, independent review and regression checks. Hardware-only checks are reported as BLOCKED until physically performed.
+
+## Long-term vision
+
+See [long_term_vision/README.md](long_term_vision/README.md) for the long-term idea index, shared idea template, status definitions and rules for promoting an idea into the active development plan. The vision workspace is intentionally separate from Phase 0 so future ambitions do not expand the current implementation scope by default.
