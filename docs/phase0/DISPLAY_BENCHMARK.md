@@ -117,3 +117,25 @@ P0-C is accepted only when:
 - Driver version, SPI frequency, test source commit and raw results are recorded.
 
 Until then, status remains **BLOCKED / INCOMPLETE**, not PASS.
+
+## 9. Initial driver research (candidate only; not selected)
+
+The first driver candidate to evaluate is Espressif's `esp_lcd` framework plus the `espressif/esp_lcd_gc9a01` component.
+
+Evidence reviewed:
+- ESP-IDF v5.3.4 ESP32-C3 LCD guide: https://docs.espressif.com/projects/esp-idf/en/v5.3.4/esp32c3/api-reference/peripherals/lcd/index.html
+- Espressif GC9A01 component registry: https://components.espressif.com/components/espressif/esp_lcd_gc9a01
+- Espressif component README/example: https://github.com/espressif/esp-bsp/tree/master/components/lcd/esp_lcd_gc9a01
+
+What the sources establish:
+- Espressif publishes a GC9A01 SPI panel component.
+- Its documented setup uses the ESP-IDF SPI bus, panel-IO layer and GC9A01 panel driver, with 16-bit pixel configuration.
+- The ESP-IDF LCD API documents asynchronous color transfer and says the caller must preserve the color buffer until the `on_color_trans_done()` callback indicates completion.
+
+What is not established yet:
+- Whether the current registry release (2.0.4) resolves and builds cleanly with this repository's pinned ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 setup.
+- Whether the component's current implementation and the exact ESP-IDF 5.3.2 callback path meet our required buffer ownership and failure-recovery behavior.
+- Whether the user's exact GC9A01 breakout board initializes correctly with its panel revision, wiring and reset behavior.
+- Whether its SPI clock and DMA behavior meet the benchmark targets on the actual ESP32-C3.
+
+Decision: keep this as the leading candidate for a minimal isolated prototype, but do not add it to the production component manifest or claim it is selected until dependency resolution, source/API inspection, CI build and physical display smoke test pass.
