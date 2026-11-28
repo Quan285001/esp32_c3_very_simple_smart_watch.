@@ -15,9 +15,9 @@ void log_memory_snapshot(const char* checkpoint) {
     const size_t largest_8bit = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
     const size_t minimum_8bit = heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
     const size_t free_dma = heap_caps_get_free_size(MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
-    const UBaseType_t stack_high_water_words = uxTaskGetStackHighWaterMark(nullptr);
-    const size_t stack_high_water_bytes =
-        static_cast<size_t>(stack_high_water_words) * sizeof(StackType_t);
+    // ESP-IDF's FreeRTOS port reports this high-water mark in bytes
+    // (unlike vanilla FreeRTOS, which reports words).
+    const UBaseType_t stack_high_water_bytes = uxTaskGetStackHighWaterMark(nullptr);
 
     ESP_LOGI(
         kTag,
