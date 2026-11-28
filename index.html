@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0d12">
+<meta name="description" content="Watch Face Studio — design and preview custom faces for ESP32-C3.">
+<title>Watch Face Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="./web/styles.css">
+<link rel="stylesheet" href="./web/template-studio.css?v=css-font-cleanup-1">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<script defer src="./web/device-compatibility.js"></script>
+<script defer src="./web/device-profile.js"></script>
+<script defer src="./web/watch-face-catalog.js?v=elements-water-shared-wave-6"></script>
+<script defer src="./web/app.js?v=live-wave-preview-2"></script>
+<script defer src="./web/template-studio.js?v=live-reference-frames-1"></script>
+</head>
+<body>
+<div class="app-shell">
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">◷</span><span>WATCH FACE STUDIO<small>ESP32-C3 · GC9A01 · 240×240</small></span></div>
+  <div class="top-actions"><div class="studio-status"><span class="status-dot" id="deviceDot"></span><strong id="deviceStatus">Not connected</strong></div><button class="btn primary" id="connectBtn" type="button">Kết nối đồng hồ</button><button class="btn ghost" id="studioDeviceNav" type="button" title="Mở trang kết nối, Wi-Fi, đồng bộ và chế độ ngủ">⌚ Đồng hồ & kết nối</button></div>
+</header>
+
+<main id="templateStudio">
+ <button class="studio-device-mobile-nav" id="studioDeviceMobileNav" type="button">⌚ Quản lý đồng hồ & kết nối</button>
+ <section class="studio-gallery" id="studioGallery">
+  <div class="studio-heading"><div><div class="studio-eyebrow">GC9A01 · 240 × 240 · REAL-TIME PREVIEW</div><h1>Chọn phong cách của ông.</h1><p>32 thiết kế mặt đồng hồ được dựng riêng. Cả 32 mẫu đều có bộ xuất WFS1. Một số hiệu ứng đồ họa được đóng gói thành artwork tĩnh; giờ và kim vẫn cập nhật trực tiếp trên ESP32-C3. Chọn một mẫu để xem trước và tùy chỉnh nền, hiệu ứng hoặc ảnh cá nhân.</p></div></div>
+  <div class="studio-filters" role="tablist" aria-label="Lọc mặt đồng hồ"><button class="studio-filter active" type="button" data-face-filter="all">Tất cả · 32</button><button class="studio-filter" type="button" data-face-filter="analog">Analog</button><button class="studio-filter" type="button" data-face-filter="digital">Digital</button></div>
+  <div class="studio-grid" id="studioFaceGrid"></div>
+ </section>
+ <section class="studio-customizer" id="studioCustomizer" hidden>
+  <div class="studio-customizer-head"><button class="studio-back" id="studioBackBtn" type="button">← Thư viện</button><div><div class="studio-eyebrow" id="studioSelectedCategory">WATCH FACE</div><h1 id="studioSelectedTitle">Template</h1><p id="studioSelectedSubtitle"></p></div></div>
+  <div class="studio-customizer-layout">
+   <section class="studio-preview-panel"><div class="studio-preview-caption"><span>LIVE PREVIEW</span><span>240 × 240 · GC9A01</span></div><div class="studio-large-bezel"><canvas id="studioSelectedCanvas" width="480" height="480" aria-label="Bản xem trước mặt đồng hồ"></canvas></div><div class="studio-preview-footer"><span>Giờ và ngày lấy theo thời gian trên trình duyệt</span><span>REAL-TIME</span></div></section>
+   <section class="studio-controls">
+    <div class="studio-control-card"><div class="studio-control-title"><h3>Màu nền</h3><span>BACKGROUND</span></div><div class="studio-color-row"><button class="studio-swatch" type="button" data-bg="#08101e" title="Midnight Navy" style="background:#08101e"></button><button class="studio-swatch" type="button" data-bg="#050608" title="Obsidian Black" style="background:#050608"></button><button class="studio-swatch" type="button" data-bg="#140d09" title="Warm Espresso" style="background:#140d09"></button><button class="studio-swatch" type="button" data-bg="#06241c" title="Racing Green" style="background:#06241c"></button><button class="studio-swatch" type="button" data-bg="#24080c" title="Deep Crimson" style="background:#24080c"></button><button class="studio-swatch" type="button" data-bg="#1e293b" title="Slate Titanium" style="background:#1e293b"></button><label class="studio-color-picker-wrap">Tùy chọn <input id="studioBgColor" type="color" value="#08101e" aria-label="Chọn màu nền tùy chỉnh"></label></div></div>
+    <div class="studio-control-card"><div class="studio-control-title"><h3>Hiệu ứng mặt số</h3><span>LIGHTING</span></div><div class="studio-toggle-row"><button class="studio-toggle active" id="studioSunburst" type="button">Sunburst: ON</button><button class="studio-toggle active" id="studioVignette" type="button">Vignette: ON</button></div></div>
+    <div class="studio-control-card"><div class="studio-control-title"><h3>Thêm ảnh nền</h3><span>PERSONAL IMAGE</span></div><div class="studio-upload-row"><label class="studio-upload-label">＋ Chọn ảnh nền<input id="studioImageInput" type="file" accept="image/*" hidden></label></div><p class="studio-note" style="margin-top:12px">Chọn ảnh để đặt trực tiếp làm nền và mở bảng tùy chỉnh.</p></div>
+    <div class="studio-control-card" id="studioImagePanel" hidden><div class="studio-control-title"><h3>Ảnh nền cá nhân</h3><span>APPLIED IMAGE</span></div><div class="studio-upload-row"><div class="studio-image-adjustments" id="studioImageControls"><label>DIM <b id="studioDimValue">40%</b><input id="studioDim" type="range" min="0" max="85" value="40"></label><label>SIZE <b id="studioScaleValue">100%</b><input id="studioImageScale" type="range" min="50" max="300" value="100"></label><button class="studio-clear" id="studioClearImage" type="button" title="Gỡ ảnh nền">✕</button></div></div><p class="studio-note" style="margin-top:12px">Ảnh đã áp dụng được cắt để phủ kín mặt số tròn. Kéo ảnh trên preview để di chuyển; dùng các nút góc hoặc thanh SIZE để chỉnh kích thước.</p></div>
+    <div class="studio-primary-actions"><button class="studio-save" id="templateSaveBtn" type="button">Lưu thiết kế</button><button class="studio-upload" id="templateUploadBtn" type="button">↑ Upload to watch</button></div><p class="studio-note" id="templateTransferStatus" role="status" aria-live="polite">Connect to a WFS v1 watch to upload this face.</p><p class="studio-compat-note" id="templateCompatibilityNote" hidden>Mẫu này đã có bản xem trước động trong thư viện, nhưng chưa có bộ chuyển đổi WFS1 tương ứng. Tạm thời chưa thể lưu thành thiết kế WFS hoặc upload lên ESP32-C3; nút thao tác sẽ mở lại khi renderer trên firmware được hỗ trợ.</p><button class="studio-back" id="studioResetBg" type="button">Khôi phục nền mặc định</button><p class="studio-note">Template giữ nguyên bố cục và đồ họa. Các tùy chỉnh ở đây chỉ tác động đến nền; không có layer hay Add Elements.</p>
+   </section>
+  </div>
+ </section>
+<section data-view="device" class="studio-device-page hidden">
+      <div class="page-heading"><div><div class="eyebrow">DEVICE MANAGEMENT</div><h1>My device</h1><p>Connect to your ESP32-C3 and manage the existing firmware features.</p></div><button class="btn" id="backToStudio" type="button">← Quay lại Template Studio</button></div>
+      <div class="device-page-grid">
+        <section class="settings-card device-overview">
+          <div class="eyebrow">CONNECTION</div><h2>ESP32-C3 · GC9A01</h2>
+          <p>Trạng thái kết nối được hiển thị ở thanh trên cùng.</p>
+          <p>Connect to the watch to use time sync, weather sync, sleep, location and Wi-Fi controls.</p>
+          
+        </section>
+        <section class="settings-card">
+          <div class="eyebrow">LEGACY FIRMWARE</div><h2>Legacy device controls</h2>
+          <p id="legacyStatus">Connect to use the existing firmware commands.</p>
+          <div class="device-control-grid">
+            <button class="btn" id="syncTimeBtn" type="button">Sync time</button>
+            <button class="btn" id="syncWeatherBtn" type="button">Sync weather</button>
+            <button class="btn" id="sleepWatchBtn" type="button">Light Sleep</button>
+            <button class="btn" id="sendLocationBtn" type="button">Send phone location</button>
+            <button class="btn" id="scanWifiBtn" type="button">Scan Wi-Fi</button>
+          </div>
+          <div class="field"><label for="autoSleepSelect">AUTOMATIC LIGHT SLEEP</label><select id="autoSleepSelect"><option value="0">Disabled</option><option value="10">10 seconds</option><option value="12">12 seconds</option><option value="15" selected>15 seconds</option><option value="18">18 seconds</option><option value="20">20 seconds</option></select></div>
+          <button class="btn small" id="saveAutoSleepBtn" type="button">Save auto-sleep setting</button>
+        </section>
+        <section class="settings-card">
+          <div class="eyebrow">NETWORK</div><h2>Wi-Fi configuration</h2>
+          <div class="field"><label for="wifiSelect">AVAILABLE WI-FI NETWORKS</label><select id="wifiSelect"><option value="">Scan for networks first</option></select></div>
+          <div class="field"><label for="wifiSsid">WI-FI NAME (SSID)</label><input id="wifiSsid" autocomplete="off" placeholder="Network name"></div>
+          <div class="field"><label for="wifiPassword">WI-FI PASSWORD</label><input id="wifiPassword" type="password" autocomplete="new-password" placeholder="Password"></div>
+          <button class="btn" id="saveWifiBtn" type="button">Send Wi-Fi configuration</button>
+        </section>
+        
+      </div>
+    </section>
+</main>
+<div class="workspace" hidden><div id="legacyControls"><button id="undoBtn" type="button"></button><button id="redoBtn" type="button"></button><button id="importBtn" type="button"></button><button id="exportBtn" type="button"></button><button id="saveBtn" type="button"></button><button id="langBtn" type="button"></button></div>
+  <aside class="sidebar">
+    <div class="side-title">Workspace</div>
+    <button class="nav-item active" data-nav="editor"><span class="nav-icon">✳</span> Editor</button>
+    <button class="nav-item" data-nav="templates"><span class="nav-icon">▦</span> Templates</button>
+    <button class="nav-item" data-nav="library"><span class="nav-icon">▣</span> My designs</button>
+    <button class="nav-item" data-nav="device"><span class="nav-icon">⌚</span> Device</button>
+    <button class="nav-item" data-nav="settings"><span class="nav-icon">⚙</span> Settings</button>
+    <div data-editor-tools>
+    <div class="side-divider"></div>
+    <div class="side-title">Add elements</div>
+    <button class="nav-item" id="addDigital"><span class="nav-icon">◷</span> Digital time</button>
+    <button class="nav-item" id="addAnalog"><span class="nav-icon">◴</span> Analog clock</button>
+    <button class="nav-item" id="addDate"><span class="nav-icon">▦</span> Date</button>
+    <button class="nav-item" id="addWeather"><span class="nav-icon">☀</span> Weather</button>
+    <button class="nav-item" id="addText"><span class="nav-icon">T</span> Text</button>
+    <button class="nav-item" id="addImage"><span class="nav-icon">▧</span> Image</button>
+    <button class="nav-item" id="addShape"><span class="nav-icon">◇</span> Shape</button>
+    <div class="side-divider"></div>
+    </div>
+  </aside>
+  <main class="main">
+    <section data-view="editor">
+      <div class="page-heading">
+        <div><div class="eyebrow">DESIGN WORKSPACE</div><h1>Make it yours.</h1><p id="modeHint">Simple controls · choose a layer and adjust its position, size and color.</p></div>
+        
+      </div>
+      <div class="editor-layout">
+        <div class="canvas-panel">
+          <div class="canvas-toolbar">
+            <div class="group"><span class="eyebrow">LIVE PREVIEW</span><span class="pill" id="canvasSize">240 × 240</span></div>
+            <div class="group"><button class="tool-btn" id="undoZoom" title="Zoom out" type="button">−</button><button class="tool-btn" id="redoZoom" title="Zoom in" type="button">＋</button></div>
+          </div>
+          <div class="canvas-stage">
+            <div class="watch-canvas" id="watchCanvas"></div>
+            <div class="stage-hint">Select a layer · drag to reposition</div>
+          </div>
+          <div class="canvas-footer"><div class="canvas-footer-meta"><span id="canvasName">Minimal Digital</span><span>Round display · <span id="canvasSizeFooter">240 × 240</span></span></div><button class="btn primary small upload-watch-btn" id="transferBtn" type="button" title="Send the current design to the connected watch">↑ Upload to watch</button></div>
+          <div class="mobile-add-tools"><select id="quickAddSelect"><option value="digital-clock">Digital time</option><option value="analog-clock">Analog clock</option><option value="date">Date</option><option value="weather">Weather</option><option value="text">Text</option><option value="shape">Shape</option><option value="image">Image</option></select><button class="btn primary small" id="quickAddBtn" type="button">＋ Add</button></div>
+        </div>
+      </div>
+    </section>
+    <section data-view="templates" class="hidden">
+      <div class="page-heading"><div><div class="eyebrow">START WITH A STYLE</div><h1>Templates</h1><p>Choose a starting point, then customize every layer.</p></div></div>
+      <div class="template-filters" id="templateFilters" role="group" aria-label="Filter templates">
+        <button class="template-filter active" type="button" data-template-filter="all">All</button>
+        <button class="template-filter" type="button" data-template-filter="analog">Analog</button>
+        <button class="template-filter" type="button" data-template-filter="digital">Digital</button>
+      </div>
+      <div class="template-grid" id="templateGrid"></div>
+    </section>
+    <section data-view="library" class="hidden">
+      <div class="page-heading"><div><div class="eyebrow">YOUR CREATIONS</div><h1>My designs</h1><p>Saved locally in this browser. Export a portable project to back up or move a design, including its images.</p></div><button class="btn danger small" id="deleteAll" type="button">Clear library</button></div>
+      <div class="library-grid" id="libraryGrid"></div>
+    </section>
+    <section data-view="settings" class="hidden">
+      <div class="page-heading"><div><div class="eyebrow">PREFERENCES</div><h1>Settings</h1><p>Customize the Watch Face Studio application. These preferences do not change your watch-face design.</p></div></div>
+      <div class="settings-grid">
+        <section class="settings-card"><div class="eyebrow">APPEARANCE</div><h2>Application theme</h2><p>Choose how the editor looks. System follows your device preference.</p>
+          <div class="theme-options" role="group" aria-label="Application theme">
+            <button class="theme-option" id="themeLight" type="button"><span class="theme-swatch light-swatch"></span><strong>Light</strong><small>Bright workspace</small></button>
+            <button class="theme-option" id="themeDark" type="button"><span class="theme-swatch dark-swatch"></span><strong>Dark</strong><small>Low-light workspace</small></button>
+            <button class="theme-option" id="themeSystem" type="button"><span class="theme-swatch system-swatch"></span><strong>System</strong><small>Follow device</small></button>
+          </div><p class="settings-status" id="themeStatus" aria-live="polite"></p>
+        </section>
+        <section class="settings-card"><div class="eyebrow">LANGUAGE</div><h2>Interface language</h2><p>Choose your preferred language for application labels.</p>
+          <label class="settings-label" for="languageSelect">LANGUAGE</label><select id="languageSelect" class="settings-select"><option value="en">English</option><option value="vi">Tiếng Việt</option></select>
+          <p class="settings-status">Language preference is stored in this browser. Full application-wide translation is being introduced progressively.</p>
+        </section>
+        <section class="settings-card"><div class="eyebrow">EDITOR</div><h2>Editing preferences</h2><label class="settings-check"><input id="autoSaveToggle" type="checkbox" checked> Automatically save the current draft</label><p class="settings-status">Drafts are stored locally in this browser. Export a portable project before clearing browser data; the file includes referenced images.</p></section>
+        <section class="settings-card"><div class="eyebrow">ABOUT</div><h2>Watch Face Studio</h2><p>Target profile: ESP32-C3 · GC9A01 · 240 × 240 circular display.</p><p class="settings-status" id="aboutTransferDescription">WFS v1 packages combine layout JSON with RGB565LE image assets and are transferred over Web Bluetooth to ESP32-C3 · GC9A01.</p></section>
+      </div>
+    </section>
+    
+  </main>
+  <aside class="rightbar">
+    <section class="panel-section">
+      <div class="panel-heading"><h3>Design settings</h3><button class="btn small" id="newDesign" type="button">＋ New</button></div>
+      <div class="field"><label for="designName">DESIGN NAME</label><input id="designName" maxlength="80" value="Minimal Digital"></div>
+      <div class="field-row">
+        <div class="field"><label for="bgColor">BACKGROUND</label><input id="bgColor" type="color" value="#080b10"></div>
+        <div class="field"><label>DEVICE PROFILE</label><button class="btn small" id="deviceSettings" type="button">ESP32-C3 · 240</button></div>
+      </div>
+    </section>
+    <section class="panel-section">
+      <div class="panel-heading"><h3>Layers</h3><span class="pill" id="layerCount">0</span></div>
+      <div class="object-list" id="objectList"></div>
+    </section>
+    <section class="panel-section inspector">
+      <div class="panel-heading"><h3>Properties</h3><span class="pill">SELECTED</span></div>
+      <div id="inspector"><div class="empty-state">Select a layer to edit its properties.</div></div>
+      
+    </section>
+  </aside>
+</div>
+<nav class="mobile-tabs"><button data-nav="editor" class="active">✳ Editor</button><button data-nav="templates">▦ Templates</button><button data-nav="library">▣ Designs</button><button data-nav="device">⌚ Device</button><button data-nav="settings">⚙ Settings</button></nav>
+</div>
+<input id="profileImportInput" class="hidden" type="file" accept="application/json,.json">
+<input id="imageInput" class="hidden" type="file" accept="image/*">
+<input id="jsonInput" class="hidden" type="file" accept="application/json,.json">
+<dialog id="deviceProfileDialog" class="profile-dialog" aria-labelledby="deviceProfileTitle">
+ <form method="dialog" id="deviceProfileForm">
+  <header class="profile-dialog-header"><div><div class="eyebrow">DISPLAY CONFIGURATION</div><h2 id="deviceProfileTitle">Device Profile</h2></div><button class="tool-btn" id="deviceProfileClose" type="button" aria-label="Close">×</button></header>
+  <p class="profile-dialog-note">Define the design canvas independently from the connected watch. Changing this profile does not change the physical display or firmware.</p>
+  <div class="profile-form-grid">
+   <label class="field profile-wide">SAVED PROFILES<select id="profilePresetSelect"><option value="">Current profile</option></select></label>
+   <label class="field profile-wide">PROFILE NAME<input id="profileName" maxlength="80" required value="Custom display"></label>
+   <label class="field">WIDTH (PX)<input id="profileWidth" type="number" min="1" max="1024" step="1" required></label>
+   <label class="field">HEIGHT (PX)<input id="profileHeight" type="number" min="1" max="1024" step="1" required></label>
+   <label class="field">DISPLAY SHAPE<select id="profileShape"><option value="circle">Circle</option><option value="square">Square</option><option value="rectangle">Rectangle</option><option value="rounded-square">Rounded square</option><option value="rounded-rectangle">Rounded rectangle</option></select></label>
+   <label class="field">ROTATION<select id="profileRotation"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+   <label class="field profile-wide">COLOR FORMAT<select id="profileColorFormat"><option>RGB565</option><option>RGB888</option><option>INDEXED8</option><option>MONO1</option></select></label>
+   <div class="profile-wide profile-subheading">SAFE AREA (PX)</div>
+   <label class="field">TOP<input id="profileSafeTop" type="number" min="0" step="1" value="0"></label>
+   <label class="field">RIGHT<input id="profileSafeRight" type="number" min="0" step="1" value="0"></label>
+   <label class="field">BOTTOM<input id="profileSafeBottom" type="number" min="0" step="1" value="0"></label>
+   <label class="field">LEFT<input id="profileSafeLeft" type="number" min="0" step="1" value="0"></label>
+   <label class="field profile-wide">WHEN DIMENSIONS CHANGE<select id="profileScaleStrategy"><option value="scale">Scale object positions and sizes proportionally</option><option value="keep">Keep existing pixel coordinates</option></select></label>
+  </div>
+  <p class="profile-dialog-status" id="profileCompatibilityStatus" role="status">Custom profiles are available for design and preview. Firmware upload remains limited to capabilities advertised by the connected device.</p>
+  <footer class="profile-dialog-actions"><button class="btn ghost" id="deviceProfileReset" type="button">Reset fields</button><button class="btn ghost" id="profileExportBtn" type="button">Export</button><button class="btn ghost" id="profileImportBtn" type="button">Import</button><span></span><button class="btn" id="deviceProfileCancel" type="button">Cancel</button><button class="btn primary" id="deviceProfileApply" type="button">Apply profile</button></footer>
+ </form>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
