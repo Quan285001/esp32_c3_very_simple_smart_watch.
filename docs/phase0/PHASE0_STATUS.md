@@ -13,8 +13,15 @@ Firmware is being developed from scratch in this repository. The old firmware re
 | P0-A — board, flash and strapping checks | BLOCKED | Requires physical board measurements and boot logs; see HARDWARE_BOOT_CHECKLIST.md. |
 | P0-B — ESP-IDF + Arduino framework smoke test | INCOMPLETE | Initial C++ app and memory checkpoints added. Must pass pinned CI build before acceptance. |
 | P0-C — GC9A01/display driver and buffer benchmarks | NOT STARTED | Begins after framework build is green; requires physical display for hardware timings. |
-| P0-D — frontend WFS v1 schema/exporter audit | IN PROGRESS | Existing schema and frontend transport must be mapped to source evidence before any firmware protocol is frozen. |
+| P0-D — frontend WFS v1 schema/exporter audit | IN PROGRESS | Initial source map is in WFS_V1_AUDIT.md; firmware-side compatibility remains unverified. Wave/background regression fix is included in this branch. |
 | P0-E — integration and Phase 0 acceptance | NOT STARTED | Requires P0-A through P0-D evidence and explicit review of unresolved risks. |
+
+## P0-D current findings
+
+- Frontend uses a 16-byte WF frame header and a 64-byte WFS1 package header.
+- The browser-side package builder exports RGB565 little-endian assets and uses negotiated capability fields with fallback defaults.
+- The actual firmware contract cannot be verified until the new C++ decoder exists.
+- Elements Water now exports a frozen wave configuration when a custom background image is active; see WFS_V1_AUDIT.md and the Node regression test.
 
 ## P0-B smoke-test checkpoints
 

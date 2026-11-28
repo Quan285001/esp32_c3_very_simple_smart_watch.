@@ -2815,7 +2815,10 @@ function renderLivePreview(spec,targetCanvas,now=new Date(),options={}){
   ctx.font=weight+' '+size+'px system-ui, sans-serif';
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color;ctx.fillText(value,x,y);
  };
- if(spec.style==='m11-native')drawParametricWavePreview(ctx,spec.waveConfig,stamp.getHours()*3600+stamp.getMinutes()*60+stamp.getSeconds()+stamp.getMilliseconds()/1000);
+ if(spec.style==='m11-native'){
+   const waveConfig=image?{...spec.waveConfig,animate:false}:spec.waveConfig;
+   drawParametricWavePreview(ctx,waveConfig,stamp.getHours()*3600+stamp.getMinutes()*60+stamp.getSeconds()+stamp.getMilliseconds()/1000);
+  }
  const hand=(angle,length,width,color,tail=12)=>{
   ctx.save();ctx.translate(240,240);ctx.rotate(angle*Math.PI/180);
   ctx.fillStyle=color;ctx.beginPath();
@@ -2896,7 +2899,7 @@ function createReferenceObjects(spec,assetId){
  return objects;
 }
 
-function createObjects(spec,assetId){
+function createObjects(spec,assetId,options={}){
  if(String(spec.style||'').startsWith('reference-'))return createReferenceObjects(spec,assetId);
  const objects=[{id:'preset_bg_'+spec.id,type:'image',name:'Preset artwork',assetId,visible:true,locked:true,transform:{x:0,y:0,width:240,height:240,anchor:'top-left',rotation:0,opacity:1,zIndex:0}}];
  const add=(type,name,x,y,w,h,extra,z)=>{const object={id:'preset_'+spec.id+'_'+z,type,name,visible:true,locked:false,transform:{x,y,width:w,height:h,anchor:'top-left',rotation:0,opacity:1,zIndex:z},...extra};objects.push(object);return object};
@@ -2928,7 +2931,10 @@ function createObjects(spec,assetId){
   add('digital-clock','Seconds',126,158,44,16,{clockMode:'digital',timeFormat:'24h',dataBinding:{source:'time',format:'ss'},textStyle:{fontSize:11,fontWeight:600,fill:spec.accent,fontFamily:'system-ui',textAlign:'center'}},5);
  }else if(spec.category==='analog'){
   const colors={hour:spec.secondary||'#f8fafc',minute:spec.secondary||'#f8fafc',second:spec.accent||'#ef4444'};
-  if(spec.style==='m11-native')add('wave','Flowing water',18,64,204,112,{waveConfig:spec.waveConfig},1);
+  if(spec.style==='m11-native'){
+   const waveConfig=options.hasCustomBackgroundImage?{...spec.waveConfig,animate:false}:spec.waveConfig;
+   add('wave','Flowing water',18,64,204,112,{waveConfig},1);
+  }
   const handZ=spec.style==='m11-native'?2:1;
   add('analog-clock','Live analog hands',16,16,208,208,{clockMode:'analog',textStyle:{fontSize:12,fontWeight:400,fill:colors.hour,fontFamily:'system-ui'},handConfig:{hour:{length:58,width:5,tail:5,color:colors.hour},minute:{length:82,width:3,tail:6,color:colors.minute},second:{length:92,width:1.5,tail:18,color:colors.second},centerColor:colors.second,centerRadius:3,showOuterRing:false,showHourTicks:false}},handZ);
   const center={fontFamily:'system-ui',textAlign:'center'};
