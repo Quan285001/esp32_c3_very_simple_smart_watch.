@@ -11,22 +11,21 @@ Firmware is being developed from scratch in this repository. The old firmware re
 | Work item | Status | Evidence / exit condition |
 |---|---|---|
 | P0-A — board, flash and strapping checks | BLOCKED | Requires physical board measurements and boot logs; see HARDWARE_PREFLIGHT.md and HARDWARE_BOOT_CHECKLIST.md. The user asked to be reminded when the flash ID check becomes necessary. |
-| P0-A2 — centralized board configuration | IMPLEMENTED / BUILD PASS / HARDWARE PENDING | `main/include/board_config.h` now centralizes the provisional ESP32-C3 DevKitM-1 pin map, display dimensions, RGB565 format and candidate SPI clock. Compile-time checks cover duplicate/out-of-range active GPIOs. The smoke test logs the selected configuration. CI passed on commit `04c7d43`; physical strap/reset and wiring checks remain blocked. See BOARD_CONFIGURATION.md. |
-| P0-B — ESP-IDF + Arduino framework smoke test | BUILD PASS / HARDWARE INCOMPLETE | Initial CI build passed on commit `463f643c181a433e80530f081f80ff9e4a379c46`; latest build including `board_config.h` passed on commit `04c7d43b4fbedde4c17db756323f0b01d20d44b3` (run [46163297377](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46163297377)). Actual board boot, M0/M1 runtime heap values and repeated resets remain untested. |
-| P0-C — GC9A01/display driver and buffer benchmarks | ISOLATED BUILD PASS / HARDWARE BLOCKED | `espressif/esp_lcd_gc9a01` 2.0.4 compiles and links in an isolated ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 probe (experiment commit `1b407d3`; run [46162386073](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46162386073)). The probe function is not called; no panel initialization, pixels, callback behavior, DMA lifetime or timing has been tested. Driver remains a candidate, not selected. See DISPLAY_BENCHMARK.md. |
+| P0-A2 — centralized board configuration | IMPLEMENTED / BUILD PASS / HARDWARE PENDING | `main/include/board_config.h` centralizes the provisional ESP32-C3 DevKitM-1 pin map, display dimensions, RGB565 format and candidate SPI clock. Compile-time checks include optional MISO handling and reject duplicate/out-of-range active GPIOs. Latest main-branch CI passed on commit `4889148b87afeb41e2c241a791b12556fdc0270c` (run [46166188622](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46166188622)). Physical strap/reset and wiring checks remain blocked. See BOARD_CONFIGURATION.md. |
+| P0-B — ESP-IDF + Arduino framework smoke test | BUILD PASS / HARDWARE INCOMPLETE | Latest main-branch build including centralized board configuration and MISO validation passed on commit `4889148b87afeb41e2c241a791b12556fdc0270c` (run [46166188622](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46166188622)). Actual board boot, M0/M1 runtime heap values and repeated resets remain untested. |
+| P0-C — GC9A01/display driver and buffer benchmarks | ISOLATED BUILD PASS / HARDWARE BLOCKED | The isolated `experiment/gc9a01-panel-init` branch pins `espressif/esp_lcd_gc9a01` 2.0.4 and commits its resolved `dependencies.lock`. CI passed for the locked build (run [46168117108](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46168117108)), synchronized board GPIO validation (run [46168427905](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46168427905)) and the panel-init plus 64×64 RGB565 color-transfer probe build (run [46168744280](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46168744280)). The probe remains disabled by default. No physical panel initialization, visible pixels, runtime callback/DMA behavior or timing has been tested. Driver remains a candidate, not selected. See DISPLAY_BENCHMARK.md. |
 | P0-D — frontend WFS v1 schema/exporter audit | INITIAL AUDIT PASS / CONTRACT INCOMPLETE | Initial source map is in WFS_V1_AUDIT.md; firmware-side compatibility remains unverified. Wave/background and chunk-size regression tests were added. |
-| P0-A3 — library and technology audit | IN PROGRESS — SOURCE AUDIT + ISOLATED GC9A01 BUILD | Current release and manifest checks plus the isolated GC9A01 compile/link result are recorded below. The exact transitive dependency lock is not committed in the experiment branch; no dependency upgrade or display-driver selection has been approved. Hardware benchmarks remain outstanding. |
+| P0-A3 — library and technology audit | IN PROGRESS — SOURCE AUDIT + LOCKED ISOLATED BUILD | Release/manifest checks, exact transitive dependency lock and isolated GC9A01 build evidence are recorded below. The lock is committed on the experiment branch only; the main baseline lock is still to be captured. No dependency upgrade or display-driver selection has been approved. Hardware benchmarks remain outstanding. |
 | P0-E — integration and Phase 0 acceptance | NOT STARTED | Requires P0-A through P0-D evidence and explicit review of unresolved risks. |
 
 ## P0-B CI evidence
 
-- GitHub Actions run 46155634557 passed on commit 463f643c181a433e80530f081f80ff9e4a379c46.
-- Job: build-esp32c3. Configure and build step: success.
+- GitHub Actions run [46166188622](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46166188622) passed on commit `4889148b87afeb41e2c241a791b12556fdc0270c`.
+- Job: `build-esp32c3`. Configure/build step: success.
 - Build environment: ESP-IDF 5.3.2 container with Arduino-ESP32 3.1.2 managed component.
 - The smoke-test source logs chip model/revision/core count and memory snapshots M0 (before Arduino) and M1 (after Arduino), then suspends app_main's task.
-- The latest CI build is compile evidence only. It does not prove the app boots or that heap readings are correct on the physical board.
-- The generated build currently uses ESP-IDF's default 2 MB flash-size setting. This is not a measurement of the user's board. Do not flash until P0-A reads the actual flash JEDEC ID/capacity and the flash-size/partition configuration is reconciled.
-
+- This is compile/link evidence only. It does not prove the app boots or that heap readings are correct on the physical board.
+- The generated build uses ESP-IDF's default 2 MB flash-size setting. This is not a measurement of the user's board. Do not flash until P0-A reads the actual flash JEDEC ID/capacity and the flash-size/partition configuration is reconciled.
 
 ## P0-A3 library and technology audit
 
@@ -70,20 +69,25 @@ The driver submits pixel data through the ESP-IDF panel-IO color-transfer API. T
 
 #### Isolated GC9A01 build result — 2026-11-28
 
-- Experiment branch: `experiment/esp-lcd-gc9a01-2.0.4`.
-- Tested commit: `1b407d3ab3427276bf13af07199c7b64a8fffe42`.
-- CI run: [46162386073](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46162386073), job `build-esp32c3`, configure/build step succeeded.
+- Experiment branch: `experiment/gc9a01-panel-init`; kept separate from the production foundation branch.
 - Exact direct component pin: `espressif/esp_lcd_gc9a01: 2.0.4`; baseline pair: ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2.
-- The probe includes `esp_lcd_gc9a01.h` and references `esp_lcd_new_panel_gc9a01()` so the public C++ API and factory symbol are compile/link checked. The probe function is deliberately never called.
-- Component Manager generated the root `dependencies.lock` during CI, but the repository's root `.gitignore` currently ignores that file. Exact transitive dependency versions are therefore not preserved in Git. Before accepting the dependency, remove that ignore rule and commit the generated lock file.
-- The experiment branch was created from an earlier baseline and has diverged from `firmware/phase0-foundation`. Keep it isolated; do not merge its commits wholesale. Its CI result is evidence for the candidate only.
-- Result: **BUILD/LINK PASS; PANEL INIT, DISPLAY OUTPUT, DMA CALLBACK, BUFFER LIFETIME AND PERFORMANCE NOT TESTED.**
+- The probe uses the ESP-IDF `esp_lcd` panel-IO path, explicit 40 MHz candidate SPI clock, queue depth 1 and an 8,192-byte maximum transfer.
+- Panel initialization API compile/link check passed on run [46166075525](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46166075525).
+- Component Manager's resolved 456-line `dependencies.lock` was captured from successful CI run 46166380011 and committed on the experiment branch in commit `4a6cc448404e3aa9e967722ae20ae91e6a315451`.
+- The experiment workflow now runs when `dependencies.lock` changes. A build using the committed lock passed on run [46168117108](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46168117108).
+- The experiment branch's board configuration was synchronized with the latest main-branch MISO/duplicate-GPIO validation; build passed on run [46168427905](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46168427905).
+- The opt-in probe now includes a 64×64 RGB565 four-quadrant pattern transfer. Its DMA-capable buffer is retained until the completion semaphore is observed; on timeout the probe deliberately retains the buffer and driver resources rather than risking premature release. Compile/link passed on run [46168744280](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46168744280).
+- `g_run_display_probe` remains `false`; CI never executes the hardware probe.
+- CI build evidence is not hardware evidence. Panel initialization, visible colors, callback execution, timeout behavior, DMA ownership under runtime conditions, SPI stability and throughput are still **NOT TESTED ON HARDWARE**.
+- Project-source warnings: none observed in the latest probe build; remaining compiler warnings originate in upstream ESP-IDF/Arduino components.
+- The branch remains isolated. Do not merge it wholesale; any future adoption must be a deliberate, minimal port onto the latest foundation branch after physical smoke testing.
+- Driver decision: **CANDIDATE ONLY — NOT SELECTED**.
 
 #### Remaining audit work
 
 - Run isolated CI builds for exact framework pairs before changing the baseline. Do not upgrade ESP-IDF and Arduino independently in the same experiment.
-- Repeat the GC9A01 build from a clean experiment based on the latest baseline, capture and commit the resolved dependency lock (if supported by the selected Component Manager workflow), and record all transitive versions.
-- Inspect the panel-IO callback contract against the selected ESP-IDF release and design a safe buffer-release path.
+- Capture and commit the resolved dependency lock for the main-branch baseline as a separate reproducibility task; the GC9A01 experiment lock must not be copied onto main because its manifest differs.
+- The panel-IO callback contract has been inspected and a conservative compile-time probe path exists; physical callback timing and buffer-lifetime behavior still require hardware validation.
 - Audit BLE/GATT, filesystem, image decoding and parser choices when their actual requirements are specified; do not add unused libraries speculatively.
 - Physical memory, SPI throughput, display correctness and reset behavior remain BLOCKED until the actual board is available.
 
@@ -196,6 +200,7 @@ Workspace: `long_term_vision/`
 - [x] Create the reusable idea document structure in `long_term_vision/IDEA_TEMPLATE.md`.
 - [x] Record the shared JavaScript watch-face source concept as `RENDER-001`.
 - [x] Link the workspace from the repository root README.
+- [x] Record the shared bitmap-font asset candidate as `FONT-001`.
 - [ ] Add future ideas only when they are meaningful enough to have their own goals, constraints and acceptance criteria.
 - [ ] Review idea status, importance, current priority, dependencies and evidence when the project reaches relevant milestones.
 - [ ] Promote an idea into active engineering only after an explicit feasibility and scope review; update the active roadmap and technical specifications at that point.
@@ -208,5 +213,14 @@ Workspace: `long_term_vision/`
 - **Earliest sensible research point:** after Phase 0 acceptance, WFS v1 contract audit and a stable renderer baseline.
 - **Required proof:** an isolated representative-face prototype, actual ESP32-C3 memory and execution measurements, bounded/sandboxed script execution, and repeatable web-versus-firmware output comparison.
 - **Current-phase rule:** do not add a JavaScript engine, alter the transfer format or restructure the firmware for this idea during Phase 0.
+
+### Initial long-term idea: FONT-001
+
+- **Concept:** evaluate `lv_font_conv` to produce one compact, versioned bitmap-font asset consumed by both the Web preview and ESP32 firmware.
+- **Importance:** HIGH. **Current priority:** LOW. **Status:** IDEA.
+- **Potential value:** identical glyph bitmaps and metrics can reduce differences caused by separate browser and firmware font rasterizers.
+- **Not selected:** no font binary format, reader, text-layout contract or runtime dependency has been approved. The converter is not a renderer; LVGL is not required just to evaluate its binary output.
+- **Earliest sensible research point:** after Phase 0 and the WFS asset contract are stable.
+- **Current-phase rule:** do not add `lv_font_conv` or LVGL to firmware, or change the WFS asset format, during Phase 0.
 
 The vision workspace records possible futures. Phase 0 remains governed only by its existing gates and evidence.
