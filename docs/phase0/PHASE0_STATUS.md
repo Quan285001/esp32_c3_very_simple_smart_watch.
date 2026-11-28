@@ -17,7 +17,7 @@ Firmware is being developed from scratch in this repository. The old firmware re
 | P0-D — frontend WFS v1 schema/exporter audit | INITIAL AUDIT PASS / CONTRACT INCOMPLETE | Initial source map is in WFS_V1_AUDIT.md; firmware-side compatibility remains unverified. Wave/background and chunk-size regression tests were added. |
 | P0-E — integration and Phase 0 acceptance | NOT STARTED | Requires P0-A through P0-D evidence and explicit review of unresolved risks. |
 
-| P0-A3 — library and technology audit | PLANNED | Audit platform/library versions, maintenance, ESP32-C3 compatibility, dependencies, memory and speed before locking implementation choices. Results are recorded in this status document to avoid creating a separate file for a short audit. |
+| P0-A3 — library and technology audit | IN PROGRESS — INITIAL SOURCE AUDIT | Current release and manifest checks are recorded below. No dependency upgrade or display-driver selection has been approved; isolated CI builds and hardware benchmarks remain outstanding. |
 
 ## P0-B CI evidence
 
