@@ -15,13 +15,20 @@
 namespace {
 
 constexpr char kTag[] = "gc9a01_probe";
-constexpr size_t kMaxTransferBytes = 64U * 64U * sizeof(uint16_t);
+constexpr int kPatternWidth = 64;
+constexpr int kPatternHeight = 64;
+constexpr size_t kMaxTransferBytes =
+    static_cast<size_t>(kPatternWidth) * kPatternHeight * sizeof(uint16_t);
+constexpr int kPatternX = (board::display::kWidth - kPatternWidth) / 2;
+constexpr int kPatternY = (board::display::kHeight - kPatternHeight) / 2;
 
 esp_lcd_panel_io_handle_t g_panel_io = nullptr;
 esp_lcd_panel_handle_t g_panel = nullptr;
 SemaphoreHandle_t g_color_done = nullptr;
+uint16_t* g_pattern_buffer = nullptr;
 bool g_spi_bus_initialized = false;
 bool g_probe_attempted = false;
+bool g_color_transfer_pending = false;
 
 // ESP-IDF v5.3.2 invokes this callback from the SPI transaction-completion
 // ISR path. Keep it ISR-safe: no logging, allocation, blocking or rendering.
@@ -48,6 +55,12 @@ bool color_transfer_done_isr(
 }
 
 void release_probe_resources() {
+    // A buffer submitted to asynchronous color transfer must remain allocated
+    // until the completion callback has been observed by the waiting task.
+    if (g_pattern_buffer != nullptr && !g_color_transfer_pending) {
+        heap_caps_free(g_pattern_buffer);
+        g_pattern_buffer = nullptr;
+    }
     if (g_panel != nullptr) {
         esp_lcd_panel_del(g_panel);
         g_panel = nullptr;
@@ -64,6 +77,68 @@ void release_probe_resources() {
         spi_bus_free(SPI2_HOST);
         g_spi_bus_initialized = false;
     }
+}
+
+void fill_probe_pattern() {
+    constexpr uint16_t kRed = 0xF800;
+    constexpr uint16_t kGreen = 0x07E0;
+    constexpr uint16_t kBlue = 0x001F;
+    constexpr uint16_t kYellow = 0xFFE0;
+    constexpr uint16_t kWhite = 0xFFFF;
+
+    for (int y = 0; y < kPatternHeight; ++y) {
+        for (int x = 0; x < kPatternWidth; ++x) {
+            uint16_t color = 0;
+            if (x == 31 || x == 32 || y == 31 || y == 32) {
+                color = kWhite;
+            } else if (y < 32) {
+                color = (x < 32) ? kRed : kGreen;
+            } else {
+                color = (x < 32) ? kBlue : kYellow;
+            }
+            g_pattern_buffer[y * kPatternWidth + x] = color;
+        }
+    }
+}
+
+// Submit one 64x64 RGB565 tile and wait until the driver confirms that it no
+// longer reads the source buffer. On timeout, deliberately retain the buffer,
+// panel IO and SPI bus: a timeout does not prove DMA has stopped.
+esp_err_t draw_probe_pattern() {
+    g_pattern_buffer = static_cast<uint16_t*>(
+        heap_caps_malloc(kMaxTransferBytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+    if (g_pattern_buffer == nullptr) {
+        return ESP_ERR_NO_MEM;
+    }
+    fill_probe_pattern();
+
+    // Set this before submitting: a fast completion interrupt may happen
+    // before esp_lcd_panel_draw_bitmap() returns to this task.
+    g_color_transfer_pending = true;
+    const esp_err_t draw_err = esp_lcd_panel_draw_bitmap(
+        g_panel,
+        kPatternX,
+        kPatternY,
+        kPatternX + kPatternWidth,
+        kPatternY + kPatternHeight,
+        g_pattern_buffer);
+    if (draw_err != ESP_OK) {
+        // A failed enqueue did not transfer ownership to the driver.
+        g_color_transfer_pending = false;
+        return draw_err;
+    }
+
+    if (xSemaphoreTake(g_color_done, pdMS_TO_TICKS(2000)) != pdTRUE) {
+        ESP_LOGE(
+            kTag,
+            "Color transfer completion timed out; retaining the in-flight buffer and driver resources");
+        return ESP_ERR_TIMEOUT;
+    }
+
+    g_color_transfer_pending = false;
+    heap_caps_free(g_pattern_buffer);
+    g_pattern_buffer = nullptr;
+    return ESP_OK;
 }
 
 }  // namespace
@@ -153,10 +228,24 @@ extern "C" esp_err_t gc9a01_panel_init_probe(void) {
         return err;
     }
 
+    err = draw_probe_pattern();
+    if (err != ESP_OK) {
+        ESP_LOGE(kTag, "GC9A01 test-pattern transfer failed: %s", esp_err_to_name(err));
+        // ESP_ERR_TIMEOUT intentionally leaves all transfer-owned resources
+        // alive; freeing them could corrupt memory if DMA is still reading.
+        if (err != ESP_ERR_TIMEOUT) {
+            release_probe_resources();
+        }
+        return err;
+    }
+
     ESP_LOGI(
         kTag,
-        "GC9A01 panel init calls completed (SPI=%u Hz, queue_depth=1, max_transfer=%u)",
+        "GC9A01 init and 64x64 RGB565 pattern transfer completed "
+        "(SPI=%u Hz, queue_depth=1, transfer=%u bytes)",
         board::display::kSpiClockHz,
         static_cast<unsigned>(kMaxTransferBytes));
+
+    release_probe_resources();
     return ESP_OK;
 }
