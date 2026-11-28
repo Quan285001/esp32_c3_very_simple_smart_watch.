@@ -132,6 +132,18 @@ What the sources establish:
 - Its documented setup uses the ESP-IDF SPI bus, panel-IO layer and GC9A01 panel driver, with 16-bit pixel configuration.
 - The ESP-IDF LCD API documents asynchronous color transfer and says the caller must preserve the color buffer until the `on_color_trans_done()` callback indicates completion.
 
+Additional source-level findings from the pinned ESP-IDF v5.3.2 implementation:
+
+- The `GC9A01_PANEL_IO_SPI_CONFIG(...)` convenience macro in the component header hard-codes `pclk_hz = 80 MHz` and `trans_queue_depth = 10`. Do not use it unchanged for this project: the old hardware configuration used 40 MHz, and queue depth 10 adds unnecessary in-flight capacity before memory/ownership behavior is measured.
+- Build the `esp_lcd_panel_io_spi_config_t` explicitly. Start with `pclk_hz = board::display::kSpiClockHz` (currently a provisional 40 MHz candidate) and `trans_queue_depth = 1`. This keeps the test configuration deliberate and reduces queued transfers.
+- The GC9A01 component source has an IDF-version conditional. With ESP-IDF 5.3.2 it uses the `rgb_endian` member of `esp_lcd_panel_dev_config_t`; examples written for newer IDF releases may use `rgb_ele_order`. Match the field to the pinned IDF version.
+- In ESP-IDF v5.3.2, the SPI panel-IO post-transaction callback is reached from the SPI driver's ISR completion path. Treat `on_color_trans_done` as ISR-context code: no logging, allocation, blocking, rendering or filesystem work there. Use only ISR-safe notification primitives.
+- The callback type returns `bool`, but the inspected v5.3.2 `esp_lcd_panel_io_spi.c` implementation calls the user callback without using its return value. Do not assume returning `true` automatically yields to a woken task. If a task notification/semaphore is used, inspect and implement the ISR-yield behavior explicitly for this target.
+- The SPI panel-IO implementation creates its transaction descriptor pool according to `trans_queue_depth`. Start with one queued color transaction; do not increase queue depth until a measured workload justifies it.
+- `esp_lcd_panel_io_tx_color()` queues asynchronous DMA/interrupt-driven color transfer. The source buffer remains owned by the transfer until the completion callback. A successful enqueue return is not a completion signal.
+
+These findings are source/API inspection only; they do not establish runtime callback timing, stable 40 MHz operation, or correct display output on the user's module.
+
 What is not established yet:
 - Whether the current registry release (2.0.4) resolves and builds cleanly with this repository's pinned ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 setup.
 - Whether the component's current implementation and the exact ESP-IDF 5.3.2 callback path meet our required buffer ownership and failure-recovery behavior.
