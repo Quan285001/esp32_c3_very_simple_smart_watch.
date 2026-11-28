@@ -173,3 +173,29 @@ Each snapshot records free 8-bit heap, largest free 8-bit block, minimum free 8-
 - Do not freeze the new binary watch-face format until P0-D maps the current frontend schema, exporter and WFS v1 transport.
 - Mark hardware-only checks BLOCKED until tested on the actual board.
 - All board-specific GPIO and peripheral settings must be centralized in main/include/board_config.h; feature modules must consume this configuration rather than redefining pin numbers locally.
+
+
+## Long-term development planning — outside Phase 0
+
+This is a parallel documentation track, not a new Phase 0 gate and not permission to expand current firmware scope.
+
+Workspace: `long_term_vision/`
+
+- [x] Create the long-term idea index and management rules in `long_term_vision/README.md`.
+- [x] Create the reusable idea document structure in `long_term_vision/IDEA_TEMPLATE.md`.
+- [x] Record the shared JavaScript watch-face source concept as `RENDER-001`.
+- [x] Link the workspace from the repository root README.
+- [ ] Add future ideas only when they are meaningful enough to have their own goals, constraints and acceptance criteria.
+- [ ] Review idea status, importance, current priority, dependencies and evidence when the project reaches relevant milestones.
+- [ ] Promote an idea into active engineering only after an explicit feasibility and scope review; update the active roadmap and technical specifications at that point.
+
+### Initial long-term idea: RENDER-001
+
+- **Concept:** one JavaScript watch-face source can run in the browser and on ESP32 through separate platform runtimes and compatible drawing adapters.
+- **Importance:** HIGH. **Current priority:** LOW. **Status:** IDEA.
+- **Not selected:** no embedded JavaScript engine, rendering API or firmware architecture has been approved.
+- **Earliest sensible research point:** after Phase 0 acceptance, WFS v1 contract audit and a stable renderer baseline.
+- **Required proof:** an isolated representative-face prototype, actual ESP32-C3 memory and execution measurements, bounded/sandboxed script execution, and repeatable web-versus-firmware output comparison.
+- **Current-phase rule:** do not add a JavaScript engine, alter the transfer format or restructure the firmware for this idea during Phase 0.
+
+The vision workspace records possible futures. Phase 0 remains governed only by its existing gates and evidence.
