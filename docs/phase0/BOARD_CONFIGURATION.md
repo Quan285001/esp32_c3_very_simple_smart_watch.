@@ -43,6 +43,22 @@ Example of the intended style (illustrative only; not yet approved as final hard
 
 The example pin values are provisional. GPIO2, GPIO8 and GPIO9 have ESP32-C3 strapping implications; the final map must be reconciled with the actual DevKitM-1 schematic and reset-time measurements before it is treated as authoritative.
 
+## Legacy hardware reference
+
+The user's previous hardware/pin configuration is recorded in the legacy repository:
+
+- Source: https://github.com/Quan285001/esp32_very_simple_smart_watch./blob/main/platformio.ini
+- Environment: `env:c3_clock`
+- Board: `esp32-c3-devkitm-1`
+- Display: GC9A01, 240×240
+- Display GPIO mapping: SCLK=4, MOSI=6, CS=7, DC=2, RST=3; MISO=-1 (unused)
+- Button: BOOT_BTN=9
+- Previous SPI clock setting: 40 MHz
+
+These values are the starting hardware reference for this new repository. They are not all final electrical approvals: GPIO2 and GPIO9 still require the strapping/reset checks described above, and the display module's actual wiring must be confirmed before hardware acceptance.
+
+Do not copy the old PlatformIO build configuration wholesale. The old framework, TFT_eSPI-specific macros, patch script, library list, partition setting and upload settings are not automatically part of the new ESP-IDF project. In particular, 40 MHz is a previous configuration value to test, not a proven optimum for the new driver.
+
 ## Rules
 
 1. No feature module may hard-code a board GPIO number.
