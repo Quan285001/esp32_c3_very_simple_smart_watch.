@@ -55,4 +55,8 @@ extern "C" void app_main(void) {
     log_memory_snapshot("M1_AFTER_ARDUINO");
 
     ESP_LOGI(kTag, "Phase 0 framework smoke test reached M1.");
+
+    // Arduino component guidance requires app_main() not to fall through to
+    // its end. Suspend this smoke-test task indefinitely without a busy loop.
+    vTaskSuspend(nullptr);
 }

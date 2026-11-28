@@ -28,6 +28,7 @@ Firmware is being developed from scratch in this repository. The old firmware re
 
 - M0: heap snapshot before Arduino initialization.
 - M1: heap snapshot after Arduino initialization.
+- After M1, the smoke-test app_main task suspends itself indefinitely; it does not fall through or spin.
 - Each snapshot records free 8-bit heap, largest 8-bit block, minimum free 8-bit heap, free DMA-capable heap and app_main stack high-water mark in bytes.
 - The snapshot values are observations, not pass/fail thresholds. Thresholds must be established from measurements and the v2.3 memory budget.
 
