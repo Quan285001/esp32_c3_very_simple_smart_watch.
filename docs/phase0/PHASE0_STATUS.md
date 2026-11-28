@@ -31,6 +31,52 @@ Firmware is being developed from scratch in this repository. The old firmware re
 
 ## P0-A3 library and technology audit
 
+### P0-A3 initial audit findings — checked 2026-11-28
+
+This is a source/manifest review only. It is not a build, runtime, memory or performance comparison.
+
+#### Platform and framework
+
+| Candidate | Verified source facts | Assessment |
+|---|---|---|
+| Existing ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 | Arduino 3.1.2 component manifest declares ESP-IDF `>=5.3,<5.4` and lists ESP32-C3 as a target. This matches the current CI pair. | KEEP as the reproducible baseline until a replacement passes an isolated CI build. |
+| ESP-IDF 5.5.6 + Arduino-ESP32 3.3.12 | Espressif release notes list ESP-IDF 5.5.6; Arduino 3.3.12 release is based on ESP-IDF 5.5.5. Its component manifest declares `>=5.3,<6.2`. | Candidate for a controlled upgrade experiment. Pair exact release versions and verify Component Manager resolution; do not infer support solely from a broad manifest range. |
+| ESP-IDF 6.1.1 + Arduino-ESP32 4.0.0 | Both have stable releases dated November 2026. Arduino 4.0.0 release notes state it is based on ESP-IDF 6.1.1; its component manifest declares `>=5.3,<6.2`. | Candidate, but higher migration risk because this crosses both major framework versions. DEFER until the 5.5.x candidate is built or a concrete requirement justifies it. |
+
+Official references:
+- ESP-IDF release notes: https://release-notes.espressif.com/
+- ESP-IDF 6.1.1 release: https://github.com/espressif/esp-idf/releases/tag/v6.1.1
+- Arduino-ESP32 releases: https://github.com/espressif/arduino-esp32/releases
+- Arduino 3.1.2 component manifest: https://github.com/espressif/arduino-esp32/blob/3.1.2/idf_component.yml
+- Arduino 3.3.12 component manifest: https://github.com/espressif/arduino-esp32/blob/3.3.12/idf_component.yml
+- Arduino 4.0.0 component manifest: https://github.com/espressif/arduino-esp32/blob/4.0.0/idf_component.yml
+
+Espressif's guidance recommends a current stable release for production and notes that major-version upgrades can require code changes and retesting. The current prototype pin is not automatically the long-term choice, but neither is the newest major version automatically the best choice.
+
+#### GC9A01 display driver
+
+| Candidate | Verified source facts | Assessment |
+|---|---|---|
+| Espressif `espressif/esp_lcd_gc9a01` 2.0.4 | Component manifest declares ESP-IDF `>=5.2`, depends on `cmake_utilities: 0.*`, and the component CMake file requires `esp_lcd` plus private `driver`. Source supports RGB565 (16 bpp) and calls `esp_lcd_panel_io_tx_color()` for pixel transfer. | KEEP as first candidate for isolated build/source review. Manifest-level IDF compatibility includes the current 5.3.2 baseline, but this is not proof that the full dependency graph builds in this repository. |
+| `espp/display_drivers` GC9A01 | Not yet audited to the same level. | DEFER. |
+| TFT_eSPI / LovyanGFX | Not yet audited against the current ESP-IDF component architecture and target workload. | DEFER; do not add unless a measured or integration advantage is demonstrated. |
+
+Official references:
+- Component Registry: https://components.espressif.com/components/espressif/esp_lcd_gc9a01
+- Component manifest: https://github.com/espressif/esp-bsp/blob/master/components/lcd/esp_lcd_gc9a01/idf_component.yml
+- Driver source: https://github.com/espressif/esp-bsp/blob/master/components/lcd/esp_lcd_gc9a01/esp_lcd_gc9a01.c
+- Driver usage example: https://github.com/espressif/esp-bsp/blob/master/components/lcd/esp_lcd_gc9a01/README.md
+
+The driver submits pixel data through the ESP-IDF panel-IO color-transfer API. The application must follow the exact panel-IO buffer-lifetime and completion-callback contract; a successful return from the panel draw function is not proof that the source buffer can be reused. Callback registration, callback context, queue-full recovery and error handling still need a minimal prototype and API-level verification.
+
+#### Remaining audit work
+
+- Run isolated CI builds for exact framework pairs before changing the baseline. Do not upgrade ESP-IDF and Arduino independently in the same experiment.
+- Resolve and pin GC9A01 2.0.4 plus transitive dependencies in a temporary build experiment; record actual resolved versions and compile result.
+- Inspect the panel-IO callback contract against the selected ESP-IDF release and design a safe buffer-release path.
+- Audit BLE/GATT, filesystem, image decoding and parser choices when their actual requirements are specified; do not add unused libraries speculatively.
+- Physical memory, SPI throughput, display correctness and reset behavior remain BLOCKED until the actual board is available.
+
 Purpose: avoid silently building on stale, incompatible or unnecessarily heavy dependencies. This is a recurring engineering gate, not a one-time search for the newest version.
 
 ### Audit scope
