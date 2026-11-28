@@ -1,6 +1,6 @@
 # Phase 0 status — firmware foundation
 
-Baseline architecture: **ESP32-C3 Smart Watch Firmware Architecture & Technical Specification v2.3**.
+Baseline architecture: ESP32-C3 Smart Watch Firmware Architecture & Technical Specification v2.3.
 
 Repository: Quan285001/esp32_c3_very_simple_smart_watch.
 
@@ -11,6 +11,7 @@ Firmware is being developed from scratch in this repository. The old firmware re
 | Work item | Status | Evidence / exit condition |
 |---|---|---|
 | P0-A — board, flash and strapping checks | BLOCKED | Requires physical board measurements and boot logs; see HARDWARE_PREFLIGHT.md and HARDWARE_BOOT_CHECKLIST.md. The user asked to be reminded when the flash ID check becomes necessary. |
+| P0-A2 — centralized board configuration | PLANNED | Define main/include/board_config.h as the single source of truth for board identity, GPIO assignments, display dimensions and bus parameters. Keep proposed pin values explicitly provisional until P0-A hardware checks pass. See BOARD_CONFIGURATION.md. |
 | P0-B — ESP-IDF + Arduino framework smoke test | BUILD PASS / HARDWARE INCOMPLETE | CI build passed on commit 463f643c181a433e80530f081f80ff9e4a379c46. Actual board boot, M0/M1 runtime heap values and repeated resets remain untested. |
 | P0-C — GC9A01/display driver and buffer benchmarks | PREPARED / HARDWARE BLOCKED | Benchmark plan is in DISPLAY_BENCHMARK.md. No driver has been selected and no physical timing is claimed. |
 | P0-D — frontend WFS v1 schema/exporter audit | INITIAL AUDIT PASS / CONTRACT INCOMPLETE | Initial source map is in WFS_V1_AUDIT.md; firmware-side compatibility remains unverified. Wave/background and chunk-size regression tests were added. |
@@ -63,3 +64,4 @@ Each snapshot records free 8-bit heap, largest free 8-bit block, minimum free 8-
 - Do not assume flash capacity, partition layout, DMA behavior or GPIO reset levels.
 - Do not freeze the new binary watch-face format until P0-D maps the current frontend schema, exporter and WFS v1 transport.
 - Mark hardware-only checks BLOCKED until tested on the actual board.
+- All board-specific GPIO and peripheral settings must be centralized in main/include/board_config.h; feature modules must consume this configuration rather than redefining pin numbers locally.
