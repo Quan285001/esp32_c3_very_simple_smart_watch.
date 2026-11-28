@@ -32,6 +32,8 @@ GPIO2, GPIO8 and GPIO9 are strapping-related pins on ESP32-C3. GPIO8 is included
 
 ## Flash and boot prerequisites
 
+The first CI build used ESP-IDF's default 2 MB flash-size configuration because the actual module flash capacity has not yet been measured. This is not a board specification. Do not copy the CI-generated flash command to the physical watch until the flash JEDEC ID has been read and the flash-size/partition configuration has been set accordingly.
+
 - [ ] Read the actual flash JEDEC ID/capacity using esptool.py flash_id.
 - [ ] Record the detected flash size; do not select a partition table or flash-size setting by assumption.
 - [ ] Confirm the boot log reports ESP32-C3 and the expected silicon revision.

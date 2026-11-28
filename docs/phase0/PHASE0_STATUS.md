@@ -24,6 +24,13 @@ Firmware is being developed from scratch in this repository. The old firmware re
 - The actual firmware contract cannot be verified until the new C++ decoder exists.
 - Elements Water now exports a frozen wave configuration when a custom background image is active; see WFS_V1_AUDIT.md and the Node regression test.
 
+## P0-B CI evidence
+
+- GitHub Actions ESP-IDF build passed on commit 5811b668155ac4ca8fda07004c7c929a9d2d0286 using ESP-IDF 5.3.2 and Arduino-ESP32 3.1.2.
+- That build produced a 0x31fb0-byte application binary and reported a 0x100000-byte smallest app partition (80% partition space free).
+- Important: the generated esptool command used the ESP-IDF default flash-size setting of 2 MB. This is a build default, **not a measurement of the user's board**. The firmware must not be flashed until P0-A reads the actual flash JEDEC ID/capacity and the project flash-size/partition configuration is reconciled.
+- The latest smoke-test source also suspends app_main after M1 to avoid returning from Arduino's ESP-IDF component startup path; that exact revision is awaiting its own CI run.
+
 ## P0-B smoke-test checkpoints
 
 - M0: heap snapshot before Arduino initialization.
