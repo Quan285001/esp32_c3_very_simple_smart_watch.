@@ -3,7 +3,7 @@
 Status: **INITIAL SOURCE MAPPING; NOT A COMPLETE FIRMWARE CONTRACT AUDIT.**
 
 Audited branch: firmware/phase0-foundation  
-Audited source baseline: 6487d879ddf78488e6a41ffd3519bd650a22339b  
+Audited source baseline: 75c9299f786e944680cce8eea165579c1bb472a8  
 Target profile in frontend: ESP32-C3 / GC9A01 / 240×240 / circular / RGB565.
 
 The frontend sources below are present in this repository. There is no firmware parser or renderer yet, so firmware-side limits and behavior cannot be confirmed.
@@ -42,7 +42,9 @@ The frontend sources below are present in this repository. There is no firmware 
 - Bytes 12–13: uint16 payload length, little-endian.
 - Bytes 14–15: CRC16 over bytes 0–13.
 - Header size: 16 bytes.
-- Frame encoder rejects payloads above 224 bytes. Control writes are capped at 220 bytes; data writes at 224 bytes.
+- The frontend maintains one outgoing uint16 txSequence counter for the whole WFS session, shared by control and data characteristics; it wraps through uint16 serialization.
+- The frontend validates incoming frame header/session/CRC but does not enforce incoming sequence ordering or correlate a response to the request sequence. Response waiters are keyed by response message type.
+- Frame encoder rejects payloads above 224 bytes. Control writes are capped at 220 bytes; data writes at 224 bytes. The CRC16 protects the frame header only; package SHA-256 protects the WFS1 package payload.
 - Chunk payload begins with uint32 transfer ID + uint32 chunk index, followed by up to 216 data bytes. The receiver-advertised chunk size is clamped to 216 by the frontend.
 
 ### Message flow
@@ -119,7 +121,7 @@ No C++ firmware source exists yet. Therefore the following remain **NOT VERIFIED
 - Whether frame CRC and package CRC/SHA are checked identically.
 - Whether ACK is sent only after a chunk is written and durable in staging.
 - Duplicate, out-of-order and lost-ACK behavior.
-- Actual ATT MTU and chunk size negotiated by phone/browser.
+- Actual ATT MTU and chunk size negotiated by phone/browser; the frontend's absolute chunk-data ceiling is 216 bytes, while a smaller device-advertised size is accepted.
 - Actual object/asset/JSON/bitmap/staging limits.
 - Image decoder and RGB565 endianness on the display path.
 - Wave update scheduling and battery impact.
