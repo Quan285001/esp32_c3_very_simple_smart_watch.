@@ -75,7 +75,7 @@ The driver submits pixel data through the ESP-IDF panel-IO color-transfer API. T
 - CI run: [46162386073](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46162386073), job `build-esp32c3`, configure/build step succeeded.
 - Exact direct component pin: `espressif/esp_lcd_gc9a01: 2.0.4`; baseline pair: ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2.
 - The probe includes `esp_lcd_gc9a01.h` and references `esp_lcd_new_panel_gc9a01()` so the public C++ API and factory symbol are compile/link checked. The probe function is deliberately never called.
-- The experiment tree does not contain a committed `main/idf_component.lock`; exact transitive dependency versions are therefore not preserved as a reproducible lock snapshot. Record this as incomplete rather than assuming a fully pinned dependency graph.
+- Component Manager generated the root `dependencies.lock` during CI, but the repository's root `.gitignore` currently ignores that file. Exact transitive dependency versions are therefore not preserved in Git. Before accepting the dependency, remove that ignore rule and commit the generated lock file.
 - The experiment branch was created from an earlier baseline and has diverged from `firmware/phase0-foundation`. Keep it isolated; do not merge its commits wholesale. Its CI result is evidence for the candidate only.
 - Result: **BUILD/LINK PASS; PANEL INIT, DISPLAY OUTPUT, DMA CALLBACK, BUFFER LIFETIME AND PERFORMANCE NOT TESTED.**
 

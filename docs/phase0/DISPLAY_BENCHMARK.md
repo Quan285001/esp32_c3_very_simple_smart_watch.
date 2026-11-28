@@ -151,3 +151,10 @@ What is not established yet:
 - Whether its SPI clock and DMA behavior meet the benchmark targets on the actual ESP32-C3.
 
 Decision: keep this as the leading candidate for a minimal isolated prototype, but do not add it to the production component manifest or claim it is selected until dependency resolution, source/API inspection, CI build and physical display smoke test pass.
+
+
+Resolved component versions observed in isolated CI run [46162386073](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46162386073):
+
+- Direct pins: `espressif/arduino-esp32 3.1.2`, `espressif/esp_lcd_gc9a01 2.0.4`, ESP-IDF `5.3.2`.
+- GC9A01's `cmake_utilities` dependency resolved to `espressif/cmake_utilities 0.5.3`.
+- The Component Manager processed 28 total dependencies in this configuration, including Arduino's transitive dependency set. The root `dependencies.lock` was generated but is currently ignored by `.gitignore`; this list is evidence of the CI resolution, not a committed lock file.
