@@ -12,3 +12,18 @@ Desktop.ini
 # Local development artifacts
 *.log
 *.tmp
+
+# ESP-IDF build artifacts
+build/
+sdkconfig
+sdkconfig.old
+sdkconfig.backup
+managed_components/
+dependencies.lock
+*.elf
+*.bin
+*.map
+
+# Python test/cache artifacts
+__pycache__/
+.pytest_cache/

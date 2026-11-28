@@ -1,0 +1,58 @@
+#include <Arduino.h>
+
+#include "esp_chip_info.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+namespace {
+
+constexpr char kTag[] = "watch_boot";
+
+void log_memory_snapshot(const char* checkpoint) {
+    const size_t free_8bit = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+    const size_t largest_8bit = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+    const size_t minimum_8bit = heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT);
+    const size_t free_dma = heap_caps_get_free_size(MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
+    const UBaseType_t stack_high_water_words = uxTaskGetStackHighWaterMark(nullptr);
+    const size_t stack_high_water_bytes =
+        static_cast<size_t>(stack_high_water_words) * sizeof(StackType_t);
+
+    ESP_LOGI(
+        kTag,
+        "[%s] heap_free_8bit=%u largest_8bit=%u min_free_8bit=%u "
+        "heap_free_dma=%u app_main_stack_high_water=%u",
+        checkpoint,
+        static_cast<unsigned>(free_8bit),
+        static_cast<unsigned>(largest_8bit),
+        static_cast<unsigned>(minimum_8bit),
+        static_cast<unsigned>(free_dma),
+        static_cast<unsigned>(stack_high_water_bytes));
+}
+
+}  // namespace
+
+extern "C" void app_main(void) {
+    esp_chip_info_t chip_info{};
+    esp_chip_info(&chip_info);
+
+    ESP_LOGI(
+        kTag,
+        "Booting new firmware foundation: model=%d revision=%d cores=%d",
+        static_cast<int>(chip_info.model),
+        chip_info.revision,
+        chip_info.cores);
+
+    // M0: ESP-IDF baseline before Arduino initialization.
+    log_memory_snapshot("M0_BEFORE_ARDUINO");
+
+    // Arduino is used as an ESP-IDF component. Autostart is deliberately
+    // disabled; application startup remains owned by ESP-IDF app_main().
+    initArduino();
+
+    // M1: memory after Arduino core initialization.
+    log_memory_snapshot("M1_AFTER_ARDUINO");
+
+    ESP_LOGI(kTag, "Phase 0 framework smoke test reached M1.");
+}

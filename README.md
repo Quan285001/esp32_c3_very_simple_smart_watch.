@@ -1,27 +1,42 @@
-# Watch Face Studio
+# ESP32-C3 Smart Watch
 
-Offline-first browser-based Watch Face Studio frontend.
+This repository contains the new ESP32-C3 Smart Watch project and its offline-first Watch Face Studio frontend.
 
-## Project contents
+The firmware is being developed **from scratch** here. The previous firmware repository is not a code or architecture dependency.
 
-- `index.html` — application entry point
-- `web/` — JavaScript and CSS application files
-- `.vscode/extensions.json` — optional VS Code extension recommendation
+## Project layout
 
-## Run locally
+- index.html, web/ — Watch Face Studio frontend (plain HTML, CSS and JavaScript).
+- shared/schemas/ — shared watch-face and device-profile JSON schemas.
+- main/ — ESP-IDF firmware application (currently Phase 0 framework prototype).
+- docs/phase0/ — hardware checklist and Phase 0 acceptance status.
 
-This project does not currently require Node.js, npm, a bundler, or a build step.
+## Firmware baseline
 
-1. Open this repository folder in Visual Studio Code.
-2. Install the recommended **Live Server** extension when prompted.
-3. Right-click `index.html` and choose **Open with Live Server**.
+- Target: ESP32-C3.
+- Application/build system: ESP-IDF.
+- Arduino framework: Arduino-ESP32 as an ESP-IDF managed component.
+- Initial Phase 0 toolchain pin: ESP-IDF 5.3.2; Arduino-ESP32 3.0.7.
+- Hardware target: ESP32-C3 DevKitM-1 with GC9A01 240×240 round display.
 
-You can also serve the repository root with any static HTTP server.
+The framework prototype is not a complete watch firmware. Display, BLE, storage, watch-face decoding and power-management modules are intentionally not implemented yet.
 
-Some preview fonts are loaded from Google Fonts, so those fonts require an internet connection. Browser storage (localStorage and IndexedDB) is used for saved designs and locally stored assets.
+## Build firmware
 
-## Notes
+Install ESP-IDF 5.3.2 and its supported toolchain, then from the repository root:
 
-- The frontend source is kept in plain HTML, CSS, and JavaScript.
-- No PlatformIO, ESP32 firmware source, or C++ dependencies are included in this repository.
-- The interface still contains device-connection and WFS transfer code; those features require a compatible device and protocol implementation to work.
+    . "$IDF_PATH/export.sh"
+    idf.py set-target esp32c3
+    idf.py build
+
+The build downloads the pinned Arduino-ESP32 component through the ESP-IDF Component Manager. A matching GitHub Actions workflow builds the ESP32-C3 target on firmware-related changes.
+
+Do not flash a hardware build until the board revision, flash capacity and reset-time strapping behavior have been checked. See docs/phase0/HARDWARE_BOOT_CHECKLIST.md.
+
+## Run the frontend
+
+The frontend remains a static web application. Open index.html with a local static HTTP server (for example, VS Code Live Server). No frontend bundler is required.
+
+## Architecture and verification
+
+The firmware follows the reviewed Architecture & Technical Specification v2.3. Development is gated by Phase 0 measurements and frontend WFS v1 source audit. Every implementation step must include build/test evidence, independent review and regression checks. Hardware-only checks are reported as BLOCKED until physically performed.

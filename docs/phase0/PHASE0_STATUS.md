@@ -1,0 +1,39 @@
+# Phase 0 status — firmware foundation
+
+Baseline architecture: **ESP32-C3 Smart Watch Firmware Architecture & Technical Specification v2.3**.
+
+Repository: Quan285001/esp32_c3_very_simple_smart_watch.
+
+Firmware is being developed from scratch in this repository. The old firmware repository is not a source dependency and must not be copied into this project.
+
+## Phase gates
+
+| Work item | Status | Evidence / exit condition |
+|---|---|---|
+| P0-A — board, flash and strapping checks | BLOCKED | Requires physical board measurements and boot logs; see HARDWARE_BOOT_CHECKLIST.md. |
+| P0-B — ESP-IDF + Arduino framework smoke test | INCOMPLETE | Initial C++ app and memory checkpoints added. Must pass pinned CI build before acceptance. |
+| P0-C — GC9A01/display driver and buffer benchmarks | NOT STARTED | Begins after framework build is green; requires physical display for hardware timings. |
+| P0-D — frontend WFS v1 schema/exporter audit | IN PROGRESS | Existing schema and frontend transport must be mapped to source evidence before any firmware protocol is frozen. |
+| P0-E — integration and Phase 0 acceptance | NOT STARTED | Requires P0-A through P0-D evidence and explicit review of unresolved risks. |
+
+## P0-B smoke-test checkpoints
+
+- M0: heap snapshot before Arduino initialization.
+- M1: heap snapshot after Arduino initialization.
+- Each snapshot records free 8-bit heap, largest 8-bit block, minimum free 8-bit heap, free DMA-capable heap and app_main stack high-water mark in bytes.
+- The snapshot values are observations, not pass/fail thresholds. Thresholds must be established from measurements and the v2.3 memory budget.
+
+## Framework prototype decision
+
+- ESP-IDF is the application/build-system owner.
+- Arduino-ESP32 is integrated as an ESP-IDF managed component.
+- Arduino autostart is disabled; ESP-IDF app_main() owns startup.
+- Initial reproducible pins: ESP-IDF 5.3.2 CI image and Arduino-ESP32 3.0.7 component.
+- This is a Phase 0 prototype pin, not a permanent framework lock. Compatibility and resource use must be demonstrated by CI and hardware measurements.
+
+## Rules
+
+- Do not add display, BLE, storage or networking features to the smoke-test app before the framework build passes.
+- Do not assume flash capacity, partition layout, DMA behavior or GPIO reset levels.
+- Do not freeze the new binary watch-face format until P0-D maps the current frontend schema, exporter and WFS v1 transport.
+- Mark hardware-only checks BLOCKED until tested on the actual board.

@@ -1,0 +1,5 @@
+# Arduino-ESP32 component requirements.
+CONFIG_FREERTOS_HZ=1000
+
+# The application owns startup through ESP-IDF app_main().
+# CONFIG_AUTOSTART_ARDUINO is not set
