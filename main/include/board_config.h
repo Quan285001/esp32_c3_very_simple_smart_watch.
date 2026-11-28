@@ -31,20 +31,26 @@ inline constexpr int kBoot = 9;  // GPIO9 is a strapping / BOOT pin.
 }  // namespace buttons
 
 constexpr bool active_gpio_assignments_are_unique() {
+    // -1 means a signal is intentionally not connected (currently MISO).
     constexpr int pins[] = {
         display::kSclk,
         display::kMosi,
+        display::kMiso,
         display::kCs,
         display::kDc,
         display::kReset,
         buttons::kBoot,
     };
+
     for (unsigned int i = 0; i < sizeof(pins) / sizeof(pins[0]); ++i) {
+        if (pins[i] == -1) {
+            continue;
+        }
         if (pins[i] < 0 || pins[i] > 21) {
             return false;
         }
         for (unsigned int j = i + 1; j < sizeof(pins) / sizeof(pins[0]); ++j) {
-            if (pins[i] == pins[j]) {
+            if (pins[j] != -1 && pins[i] == pins[j]) {
                 return false;
             }
         }
@@ -54,7 +60,5 @@ constexpr bool active_gpio_assignments_are_unique() {
 
 static_assert(active_gpio_assignments_are_unique(),
               "Board GPIO assignments must be valid and unique");
-static_assert(display::kMiso == -1 || display::kMiso <= 21,
-              "MISO must be disabled (-1) or a valid ESP32-C3 GPIO");
 
 }  // namespace board
