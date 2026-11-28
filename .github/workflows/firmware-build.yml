@@ -8,6 +8,7 @@ on:
       - "CMakeLists.txt"
       - "main/**"
       - "sdkconfig.defaults"
+      - "dependencies.lock"
       - ".github/workflows/firmware-build.yml"
   pull_request:
     paths:
@@ -35,3 +36,11 @@ jobs:
           . "$IDF_PATH/export.sh"
           idf.py set-target esp32c3
           idf.py build
+
+      - name: Print resolved dependency lock
+        shell: bash
+        run: |
+          test -f dependencies.lock
+          echo "===== dependencies.lock ====="
+          cat dependencies.lock
+          echo "===== end dependencies.lock ====="
