@@ -1762,7 +1762,7 @@ Các cập nhật trạng thái tiếng Việt mới nhất nằm trong `docs/ph
 - Object lồng nhau qua `children` không được hỗ trợ; `children` không rỗng bị frontend chặn.
 - Firmware layout validator phải theo upload-compatible subset, không theo toàn bộ schema.
 - Image object được rasterize RGB565LE; exporter thay `assetId` gốc bằng package asset ID và có thể deduplicate để nhiều object cùng tham chiếu một manifest asset.
-- **Contract gap đã xác nhận:** schema cho phép root `metadata` chứa JSON tùy ý, nhưng Gate A chỉ chấp nhận nesting tối đa 8. Exporter hiện clone và serialize toàn bộ design, còn compatibility validator chưa kiểm tra nesting. Một thiết kế schema-valid có metadata quá sâu có thể bị firmware từ chối. Chưa phải lỗi runtime đã quan sát vì layout validator chưa được tích hợp.
-- Trước khi viết layout parser, cần thống nhất cách xử lý: giới hạn nesting ở frontend và firmware, hoặc tạo WFS-specific layout projection loại metadata không phục vụ render. Không tự ý bỏ metadata khỏi project lưu trên trình duyệt.
+- **Contract gap đã xác nhận và đã vá phía frontend:** schema cho phép root `metadata` chứa JSON tùy ý, Gate A chỉ chấp nhận nesting tối đa 8, exporter serialize toàn bộ design. `WfsDeviceCompatibility.errors()` hiện đo nesting của đúng chuỗi JSON sẽ gửi và từ chối depth >8. Test depth 8/9 PASS tại frontend run [46235728467](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235728467). Firmware layout validator vẫn phải thực thi cùng giới hạn.
+- Trước khi viết layout parser, giữ giới hạn nesting 8 ở cả frontend và firmware. Metadata trong project lưu trên trình duyệt không bị xóa hoặc âm thầm loại khỏi package; chỉ bị chặn nếu vượt giới hạn.
 
 Chi tiết và nguồn đã kiểm tra nằm trong `docs/phase0/WFS_V1_AUDIT.md`, mục 8. Chưa có layout validator code trong bước audit này.
