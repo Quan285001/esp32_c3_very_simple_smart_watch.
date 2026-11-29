@@ -3,6 +3,7 @@ idf_component_register(
         "app_main.cpp"
         "wfs/wfs1_package_source.cpp"
         "wfs/wfs1_posix_package_source.cpp"
+        "wfs/wfs1_posix_package_writer.cpp"
         "wfs/wfs1_package_reader.cpp"
         "wfs/wfs1_json_validator.cpp"
         "wfs/wfs1_manifest_validator.cpp"
