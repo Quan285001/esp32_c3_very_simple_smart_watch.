@@ -1817,3 +1817,14 @@ Firmware now validates `renderHints` allowlisted keys and value types/ranges, re
 The layout validator now parses `clockMode`, `timeFormat`, `showSeconds` and `showAmPm` with the same accepted clock pairings and AM/PM rules as the browser compatibility gate. It also validates decoded `text` content as no more than 256 printable ASCII characters while allowing JSON-escaped printable ASCII.
 
 Source: [9bd4dad](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/9bd4dad0298add9272ad75314db073a478e90ca0). Tests: [ec47eb1](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/ec47eb1728795ae54aa2e2eb3cb09ba19cee48ad). The ESP-IDF build for D.5/D.6 completed successfully in run [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781). CI for D.7 has not yet been verified; host sanitizer/build status must remain pending until a run is observed. Package Verify orchestration, ESP-IDF SHA callback, target memory/stack/CPU measurements, BLE/storage/apply integration and hardware tests remain open.
+
+
+## Gate E handoff — complete WFS1 package verification
+
+A read-only package-level orchestrator now runs the three validation layers in order: WFS1 envelope/integrity → manifest and asset validation → layout/object validation. It stops at the first failure, exposes the failed stage plus the underlying typed error, and leaves the output view empty on failure. The function does not allocate memory, modify package bytes or write to storage. Caller-provided scratch arrays and original package bytes must remain alive while the returned non-owning view is used.
+
+Acceptance tests run all three golden WFS packages end-to-end and exercise envelope, manifest scratch and layout scratch failures, exact diagnostics, cleared output and repeated workspace reuse through failure→failure→success. Host strict + ASan/UBSan run [46241681344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46241681344) passed. ESP-IDF build [46241302873](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46241302873) passed for source snapshot `5c8729f509ce10df1387298e325c61f3ddb15085` (compile/link only).
+
+Implementation: [package verify header](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_package_verify.h), [package verify implementation](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_package_verify.cpp), [pipeline tests](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_package_verify_test.cpp).
+
+Not yet accepted for runtime use: ESP-IDF mbedTLS SHA-256 adapter, target workspace/stack/heap/CPU measurements and full-pipeline fuzzing remain open. Verify is not yet connected to BLE transfer, storage or apply. No hardware test is claimed.
