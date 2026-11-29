@@ -90,7 +90,7 @@ Implementation:
 - It first applies Gate A JSON syntax validation, then parses only the WFS1 manifest contract. It does not build a DOM, token list, copy the manifest or allocate heap memory.
 - The eight root fields and eight asset-record fields are mandatory and exact. Unknown fields and duplicate fields are rejected. Key comparison decodes ASCII JSON escapes, so e.g. escaped spellings of `designId` or `width` are still recognized as the same contract key.
 - Supported `requiredCapabilities` are the nine values currently emitted by the frontend exporter. Duplicate and unknown values are rejected. The presence of image assets must agree with the `image.rgb565` capability.
-- The active profile is checked against `ManifestLimits.expected_profile_id`. Asset limits, maximum bitmap dimensions, manifest bytes and layout bytes are configurable; defaults are 16 assets, 240×240, 8,192 manifest bytes and 16,384 layout bytes.
+- The active profile is checked against `ManifestLimits.expected_profile_id`. The parsed `requiredCapabilities` are exposed as a public `ManifestCapability` bitset so later layout validation can compare the advertised requirements without duplicating numeric bit assignments. Asset limits, maximum bitmap dimensions, manifest bytes and layout bytes are configurable; defaults are 16 assets, 240×240, 8,192 manifest bytes and 16,384 layout bytes.
 - Asset IDs are decoded into caller-owned records, restricted to 1–64 ASCII letters/digits/underscore/hyphen and checked for duplicates. Asset media type and encoding are restricted to `image/rgb565` and `rgb565le`.
 - Width/height are positive and bounded; `byteLength` must equal `width × height × 2`. Numeric parsing uses pre-multiply overflow checks against uint32.
 - Layout and per-asset SHA-256 digests are verified through the injected callback. The header asset count must match the manifest count.
@@ -98,7 +98,7 @@ Implementation:
 - `ManifestWorkspace` contains a caller-supplied pointer and capacity for `ManifestAssetView` records. It does not allocate internally. Keep the records in static storage or an appropriately sized transfer-owner object rather than a small task stack. The exact ESP32-C3 stack/heap cost has not yet been measured.
 - On failure, `ManifestView` is cleared; callers must not consume any output unless the result is `kOk`.
 
-Host verification: run [46231648113](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46231648113) passed the envelope reader, semantic manifest validator and JSON syntax suites with C++17 `-Wall -Wextra -Werror -pedantic`. ESP-IDF build run [46231356385](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46231356385) passed with the new source compiled into the firmware component.
+Host verification: run [46232466217](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232466217) passed the envelope reader, semantic manifest validator and JSON syntax suites with C++17 `-Wall -Wextra -Werror -pedantic`. ESP-IDF build run [46232233451](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232233451) passed with the new source compiled into the firmware component.
 
 Remaining boundary:
 - This validator does not parse the layout JSON's object/property schema, resolve each image object's `assetId`, reject unused asset records, or compare all `requiredCapabilities` with actual layout object types. Those checks belong to the next layout-validation gate.
