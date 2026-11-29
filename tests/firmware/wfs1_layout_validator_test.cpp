@@ -341,6 +341,43 @@ void test_style_semantics() {
            LayoutError::kUnsupportedProperty);
 }
 
+void test_render_hints_semantics() {
+    std::string valid = text_object();
+    valid.insert(valid.find("\"transform\""),
+        "\"renderHints\":{\"preferredUpdateMs\":100,\"staticLayer\":true,"
+        "\"requiresAntialias\":false,\"requiresBitmap\":false},");
+    assert(validate(base("[" + valid + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kOk);
+
+    std::string bad = valid;
+    bad.replace(bad.find("\"preferredUpdateMs\":100"), 23,
+                "\"preferredUpdateMs\":99");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = valid;
+    bad.replace(bad.find("\"preferredUpdateMs\":100"), 23,
+                "\"preferredUpdateMs\":100.5");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = valid;
+    bad.replace(bad.find("\"requiresBitmap\":false"), 23,
+                "\"requiresBitmap\":true");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = valid;
+    bad.insert(bad.find("\"staticLayer\""), "\"unknownHint\":true,");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnknownField);
+
+    bad = valid;
+    bad.insert(bad.find("\"staticLayer\""), "\"staticLayer\":false,");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kDuplicateField);
+}
+
 void test_duplicate_keys_and_type_order() {
     std::string duplicate = text_object();
     duplicate.insert(duplicate.find("\"transform\""), "\"name\":\"Second\",");
@@ -431,6 +468,7 @@ int main() {
     test_data_binding_format_tokens();
     test_text_style_semantics();
     test_style_semantics();
+    test_render_hints_semantics();
     test_duplicate_keys_and_type_order();
     test_asset_dedup_and_unsupported_combinations();
     test_failure_clears_output();
