@@ -73,6 +73,11 @@ extern "C" esp_err_t nvs_flash_init(void) {
     return g_init_result;
 }
 
+extern "C" esp_err_t nvs_flash_erase(void) {
+    ++g_erase_calls;
+    return ESP_OK;
+}
+
 extern "C" esp_err_t nvs_open(const char* name,
                                nvs_open_mode_t,
                                nvs_handle_t* out_handle) {
@@ -153,6 +158,16 @@ int main() {
     {
         NvsMetadataSession session;
         g_init_result = ESP_ERR_NVS_NO_FREE_PAGES;
+        assert(session.begin() == NvsMetadataSessionError::kRecoveryRequired);
+        assert(!session.is_open());
+        assert(g_init_calls == 1U);
+        assert(g_erase_calls == 0U);
+    }
+
+    reset_fake();
+    {
+        NvsMetadataSession session;
+        g_init_result = ESP_ERR_NVS_NEW_VERSION_FOUND;
         assert(session.begin() == NvsMetadataSessionError::kRecoveryRequired);
         assert(!session.is_open());
         assert(g_init_calls == 1U);
