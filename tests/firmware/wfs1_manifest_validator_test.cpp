@@ -417,7 +417,7 @@ void test_repeated_validation_after_failures() {
     const std::string layout = "{\"objects\":[]}";
     const std::string valid = make_empty_manifest(layout);
     std::string invalid = valid;
-    invalid.replace(invalid.find("\\\"text.basic\\\""), 12, "\\\"unknown.cap\\\"");
+    invalid.replace(invalid.find("\"text.basic\""), 12, "\"unknown.cap\"");
     for (size_t i = 0; i < 100; ++i) {
         expect("repeated invalid validation", invalid, layout, {}, 0,
                ManifestError::kInvalidCapability);
