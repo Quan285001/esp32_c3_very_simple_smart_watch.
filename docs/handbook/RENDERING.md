@@ -1,7 +1,7 @@
 # Rendering Specification & Engineering Plan
 
 > **Handbook chapter:** [Project Technical Handbook](../README.md#rendering-parity-web-and-esp32)  
-> **Status:** ACTIVE DESIGN WORKSTREAM — R0 source audit completed; R1–R6 not started  
+> **Status:** ACTIVE DESIGN WORKSTREAM — R0 source audit completed; R1 semantics in progress; R2–R6 not started  
 > **Last reviewed:** 2026-11-29  
 > **Target:** ESP32-C3 + GC9A01, 240×240, RGB565
 
@@ -101,7 +101,60 @@ The exact glyph set, bitmap-font file format, coordinate convention, rectangle e
 
 These features are not removed from the product vision. They remain unsupported for the first prototype and must not silently appear in an uploadable preview subset. They can be added in later gates after the initial core is measured.
 
-## 5. R1/R2 implementation gates
+## 5. R1 prototype semantics — selected baseline
+
+The following rules define the first deterministic prototype. They do not reduce the long-term product parity requirement; they define the deliberately small subset that can be implemented and compared without browser-dependent behavior.
+
+### 5.1 Canvas, coordinates and clipping
+
+- Logical canvas is exactly 240×240 pixels. Pixel indices are integer coordinates `x=0..239`, `y=0..239`.
+- Object transform values are normalized to device pixels using round-half-away-from-zero: positive values use `floor(v + 0.5)`; negative values use `-floor(-v + 0.5)`. Non-finite values are invalid.
+- `x`, `y`, `width` and `height` are rounded independently. Width and height must remain positive after rounding. Negative positions are allowed and are clipped; dimensions are not silently clamped.
+- The object rectangle is half-open: `[x, x + width) × [y, y + height)`. A filled rectangle covers a pixel when its integer pixel coordinate lies in that half-open region.
+- The physical circular aperture is applied after scene composition. Its center is `(120,120)`, radius is `120`, and a pixel is retained only when its center `(x+0.5,y+0.5)` is strictly inside the circle: `(x+0.5-120)^2 + (y+0.5-120)^2 < 120^2`. This matches the existing WFS image-export pixel-center convention.
+- No antialiasing, subpixel coverage or filtering is used in R1.
+
+### 5.2 Ordering, visibility and supported transforms
+
+- Objects are composed in ascending integer `zIndex`. Equal z-indices preserve original source-array order. The source-array index is the deterministic tie-breaker; implementations must not rely on an unspecified sort.
+- `visible:false` excludes an object. The default is visible.
+- Every included object must have opacity exactly 1. Partial opacity, hidden-by-zero-opacity objects, rotation, scaling transforms, skew and non-top-left anchors are outside R1 and must be rejected for device preview/export rather than approximated.
+- Unsupported properties must not be silently ignored when they can change the framebuffer.
+
+### 5.3 Color and output representation
+
+- R1 colors are opaque `#RRGGBB` sRGB values only. Alpha channels, CSS named colors, gradients and blend modes are not accepted in the device subset.
+- RGB888 to RGB565 uses high-bit truncation: `((R >> 3) << 11) | ((G >> 2) << 5) | (B >> 3)`. No dithering or gamma adjustment is applied.
+- The renderer's canonical pixel value is a 16-bit RGB565 integer. Golden byte streams serialize each value little-endian (low byte first). The panel adapter's SPI byte-order configuration is a separate display-driver concern and must be tested independently.
+
+### 5.4 Primitive rules
+
+| Primitive | R1 rule |
+|---|---|
+| Background | One opaque solid `#RRGGBB` color fills the square logical canvas before circular-aperture clipping. |
+| Rectangle | Filled, axis-aligned, integer half-open bounds; no stroke, radius or border. |
+| Circle | Filled circle only; transform width and height must be equal after rounding. Center is `(x + width/2, y + height/2)`, radius is `width/2`; coverage uses pixel centers and the strict `distance² < radius²` test. |
+| Text | One bundled project-owned bitmap font, integer scale only, explicit glyph metrics and deterministic alignment. No browser/system font fallback. |
+
+### 5.5 Initial bitmap text contract
+
+The prototype font is named `WFS Mono 5x7 v1`. It is a fixed 5-column × 7-row monochrome glyph set with a 6-pixel horizontal advance and 8-pixel line height at scale 1. The first glyph repertoire is printable ASCII U+0020–U+007E (95 glyphs); Vietnamese and other Unicode ranges are intentionally outside R1 and require a later font-asset gate.
+
+- Each glyph row is one byte; bit 4 is the leftmost pixel and bit 0 is the rightmost pixel. Bits 7–5 must be zero.
+- Glyph rows are top-to-bottom. The glyph's top row is at the line origin; its baseline is the coordinate immediately below row 6. Space has no set pixels but retains the 6-pixel advance.
+- Scale is an integer from 1 through 4, represented by `fontSize = 8 × scale` logical pixels. Scaling is nearest-neighbor replication; fractional scaling is invalid.
+- Supported horizontal alignment is left, center or right within the object's transform box. The full text block is vertically centered in that box. Line breaks use LF; tabs and control characters are invalid.
+- The supported text style is fixed: font family `WFS Mono 5x7 v1`, weight 400, letter spacing 0, no stroke, no shadow, no background fill and no per-glyph kerning. Text pixels use one opaque RGB888 color.
+- Text is clipped by the logical canvas and circular aperture, not by the object's layout box. The layout box controls alignment only.
+- Missing glyphs or unsupported text-style properties are validation errors. No replacement glyph or platform fallback is permitted.
+
+The font's actual glyph table is a versioned binary asset to be added and hash-pinned in the R2 prototype. This specification fixes its dimensions and metrics; it does not claim the font binary has already been implemented.
+
+### 5.6 R1 device-subset validation
+
+Before a design is accepted for device rendering, the exporter/validator must reject any object or canvas property outside this matrix. The editor may continue to expose richer styling for project previews, but those properties must be visibly marked unsupported for device output until a later rendering gate implements them. R1 acceptance requires the Web Device Preview and firmware validator to consume the same feature matrix.
+
+## 6. R1/R2 implementation gates
 
 | Gate | Work | Exit condition | Current status |
 |---|---|---|---|
@@ -117,7 +170,7 @@ These features are not removed from the product vision. They remain unsupported 
 
 The host/WASM comparison harness may assemble a complete 240×240 RGB565 image in host memory for golden comparison. This does **not** authorize a full 115,200-byte framebuffer on the ESP32-C3. The embedded API must remain compatible with caller-owned scanline/tile output; target buffer size is a separately measured decision.
 
-## 6. Golden-image verification
+## 7. Golden-image verification
 
 For each deterministic scene:
 - render the same normalized scene on WebAssembly and native builds of the core;
@@ -137,7 +190,7 @@ A browser screenshot alone is not sufficient. The test compares framebuffer byte
 
 Later suites may add rotation, alpha, image crop/scale, arcs, wave state, dirty-region restoration and dynamic inputs after those features are specified.
 
-## 7. Resource and acceptance policy
+## 8. Resource and acceptance policy
 
 - Keep core memory caller-owned and bounded; no hidden unbounded allocation.
 - Measure host/WASM output size and execution time separately from ESP32-C3 target RAM, stack, Flash and CPU.
@@ -146,6 +199,6 @@ Later suites may add rotation, alpha, image crop/scale, arcs, wave state, dirty-
 - Unsupported design properties must be rejected for device upload or explicitly marked editor-only.
 - Every expansion of the supported subset requires updated specification, feature matrix and golden tests.
 
-## 8. Current evidence boundary
+## 9. Current evidence boundary
 
 R0 is SOURCE-INSPECTED. R1–R6 are NOT STARTED. There is no firmware watch-face rendering, Web/native framebuffer parity, GC9A01 visual output or hardware performance result. Hardware checks remain BLOCKED until the board is available.
