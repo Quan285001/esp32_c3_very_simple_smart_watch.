@@ -368,3 +368,16 @@ A dedicated no-allocation JSON syntax validator now exists at `main/wfs/wfs1_jso
 The generic syntax layer intentionally accepts duplicate object keys because JSON grammar itself permits them. The WFS1 manifest-specific parser in Gate B must reject duplicate required/recognized contract keys, including duplicates expressed through escaped key spellings.
 
 Initial host test run [46223301344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223301344) passed. Follow-up host run [46223361245](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223361245) also passed syntax validation against the manifest section of all three golden packages. The ESP-IDF build including this source passed on run [46223298365](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223298365). This is compile/link evidence only; runtime stack/CPU behavior and physical-board memory use remain unmeasured. This validator does not yet establish manifest semantic validity or asset safety.
+
+
+## 10. Gate B — manifest semantic validation — implementation update (2026-11-29)
+
+The first bounded C++ semantic validator is now implemented in `main/wfs/wfs1_manifest_validator.h/.cpp`.
+
+It validates the exact eight-field manifest contract and each exact eight-field asset record; rejects unknown/duplicate fields, including duplicate keys written with ASCII JSON escapes; validates versions, design metadata, device profile and the currently emitted capability vocabulary; verifies layout and per-asset SHA-256; checks the header asset count; and validates image media type, encoding, dimensions, RGB565 byte length, unique IDs and contiguous asset offsets. Caller-provided `ManifestWorkspace` storage carries parsed asset records; the implementation does not allocate heap memory.
+
+The current exporter was source-checked: it sets each asset offset from the running `assetOffset` and increments that counter by the emitted asset's byte length. Gate B therefore requires exact contiguous coverage of the asset-data region, not merely pairwise non-overlap.
+
+Host run [46231648113](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46231648113) passed all three golden packages and adversarial manifest cases under strict C++17 warnings. ESP-IDF build run [46231356385](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46231356385) passed with the new source in the firmware component.
+
+**Scope still excluded:** layout JSON semantics, object-to-asset reference resolution, unused-asset rejection, full required-capability comparison against layout objects, firmware SHA callback wiring, BLE/storage integration, and target runtime memory/stack/CPU measurements. Host/build results are not physical-board evidence.
