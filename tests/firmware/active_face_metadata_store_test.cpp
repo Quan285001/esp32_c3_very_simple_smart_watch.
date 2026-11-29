@@ -17,6 +17,10 @@ public:
     MetadataBackendResult write_failure = MetadataBackendResult::kOk;
     MetadataBackendResult commit_failure = MetadataBackendResult::kOk;
     bool corrupt_readback = false;
+    uint8_t pending_blob[kMetadataRecordEncodedSize]{};
+    size_t pending_length = 0;
+    uint8_t pending_index = 0;
+    bool pending = false;
     uint8_t writes[8]{};
     size_t write_count = 0;
 
@@ -39,14 +43,25 @@ public:
         if (write_failure != MetadataBackendResult::kOk) return write_failure;
         if (index > 1 || data == nullptr || length > sizeof(blobs[index]))
             return MetadataBackendResult::kError;
-        std::memcpy(blobs[index], data, length);
-        lengths[index] = length;
-        exists[index] = true;
+        std::memcpy(pending_blob, data, length);
+        pending_length = length;
+        pending_index = index;
+        pending = true;
         if (write_count < sizeof(writes)) writes[write_count++] = index;
         return MetadataBackendResult::kOk;
     }
 
-    MetadataBackendResult commit() override { return commit_failure; }
+    MetadataBackendResult commit() override {
+        if (commit_failure != MetadataBackendResult::kOk)
+            return commit_failure;
+        if (pending) {
+            std::memcpy(blobs[pending_index], pending_blob, pending_length);
+            lengths[pending_index] = pending_length;
+            exists[pending_index] = true;
+            pending = false;
+        }
+        return MetadataBackendResult::kOk;
+    }
 
     void put(uint8_t index, const ActiveFaceMetadata& metadata) {
         assert(encode_active_face_metadata(&metadata, blobs[index],
