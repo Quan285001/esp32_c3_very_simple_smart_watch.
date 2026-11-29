@@ -25,7 +25,7 @@
     tocButton?.setAttribute('aria-expanded', 'false');
   }));
 
-  const normalize = value => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const normalize = value => value.toLocaleLowerCase('vi').replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const closeResults = () => { results.hidden = true; results.innerHTML = ''; };
   const runSearch = () => {
     const query = normalize(search.value.trim());
