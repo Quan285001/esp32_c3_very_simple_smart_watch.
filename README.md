@@ -38,6 +38,10 @@ Do not flash a hardware build until the board revision, flash capacity and reset
 
 The frontend remains a static web application. Open index.html with a local static HTTP server (for example, VS Code Live Server). No frontend bundler is required.
 
+## Project handoff report
+
+For a portable summary of the current repository structure, implementation status, verification evidence, open tasks and guidance for other AI reviewers, see [docs/PROJECT_HANDOFF_REPORT.md](docs/PROJECT_HANDOFF_REPORT.md).
+
 ## Architecture and verification
 
 The firmware follows the reviewed Architecture & Technical Specification v2.3. Development is gated by Phase 0 measurements and frontend WFS v1 source audit. Every implementation step must include build/test evidence, independent review and regression checks. Hardware-only checks are reported as BLOCKED until physically performed.
