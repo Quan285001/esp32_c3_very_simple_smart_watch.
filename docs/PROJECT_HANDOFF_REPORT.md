@@ -1863,3 +1863,16 @@ The storage direction is LittleFS for files and NVS for small metadata. The proj
 The LittleFS component's POSIX/VFS layer matches the new file-descriptor package source adapter. ESP-IDF's filesystem guide recommends LittleFS for general embedded use, citing power-failure resilience, dynamic wear levelling and low RAM requirements; the component documents VFS/POSIX as its intended use path. See [ESP-IDF filesystem guide](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32c3/api-guides/file-system-considerations.html) and [LittleFS component 1.23.3](https://components.espressif.com/components/joltwallet/littlefs/versions/1.23.3/readme).
 
 This is not yet a mounted filesystem. No partition table or label has been committed, and no format or storage lifecycle code exists. Any future mount must set `format_if_mount_failed=false`. Partition sizing is blocked until actual flash capacity is recorded from `esptool --chip esp32c3 -p PORT flash-id`; CI's default partition size is not hardware evidence.
+
+
+## Gate E.4 handoff — POSIX staging writer
+
+A bounded POSIX file-descriptor writer is now available. It accepts an already-open empty writable regular file, writes sequential chunks with `pwrite`, completes partial writes, retries `EINTR`, rejects offset gaps/overlaps and oversize chunks, and fails closed after an I/O error. Finalization requires the exact expected byte count, calls `fsync`, and checks the final size with `fstat`. The caller closes the fd and checks the close result before reopening read-only for streaming Verify.
+
+The chosen initial ACK boundary is explicit: ACK only after a full `write_posix_package_chunk()` succeeds. There is no `fsync` per BLE-sized chunk, so an ACK is not a power-loss durability guarantee. The first transfer protocol does not resume after reboot; interrupted staging is discarded, while the active face remains untouched. A successful final `fsync` is required before Verify. Durable resume would need persistent sequence checkpoints and a different sync policy.
+
+Host strict + ASan/UBSan [46246004946](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46246004946) passed writer edge cases and an end-to-end file pipeline using 216-byte simulated BLE chunks, finalization, read-only reopen and streaming package verification. ESP-IDF build [46245814209](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46245814209) passed with the writer and LittleFS dependency compiled/linked.
+
+Implementation: [writer header](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_posix_package_writer.h), [writer implementation](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_posix_package_writer.cpp), [writer tests](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_posix_package_writer_test.cpp).
+
+Not yet implemented or proven on hardware: actual LittleFS staging file lifecycle, power-loss cleanup, slot rename/commit, target timing/flash wear, BLE transfer manager and runtime ACK handling.
