@@ -148,7 +148,7 @@ The prototype font is named `WFS Mono 5x7 v1`. It is a fixed 5-column × 7-row m
 - Text is clipped by the logical canvas and circular aperture, not by the object's layout box. The layout box controls alignment only.
 - Missing glyphs or unsupported text-style properties are validation errors. No replacement glyph or platform fallback is permitted.
 
-The font's actual glyph table is a versioned binary asset to be added and hash-pinned in the R2 prototype. This specification fixes its dimensions and metrics; it does not claim the font binary has already been implemented.
+The font's actual glyph table is a versioned, hash-pinned asset to be added in the R1/R2 implementation. It may be stored as a compact binary table or generated into a constexpr C++ header for firmware and a byte-identical Web bundle. This specification fixes its dimensions and metrics; it does not claim the glyph table has already been implemented.
 
 **Asset provenance candidate:** use only the printable ASCII subset from Adafruit GFX Library's classic `glcdfont.c` 5×7 font, convert it into the row-major format above, and retain the BSD 3-Clause notice in the repository. This is a font-data source only; do not add Adafruit GFX as a firmware dependency. The source and license were reviewed, but the converted project asset is not yet committed or hash-pinned.
 
