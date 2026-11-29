@@ -5,27 +5,14 @@ const path = require('node:path');
 
 const compatibility = require('../../web/device-compatibility.js');
 
-function validCapabilities(overrides = {}) {
-  return {
-    v: 1,
-    upload: true,
-    pid: 'esp32-c3-gc9a01-240',
-    cw: 240,
-    ch: 240,
-    cs: 'circle',
-    bw: 0,
-    bh: 0,
-    obj: 16,
-    assets: 0,
-    json: 16384,
-    img: false,
-    stage: 32768,
-    el: 't,dc,ac,d,w,s,v',
-    wc: 1,
-    ...overrides
-  };
-}
+const canonicalCapabilities = JSON.parse(fs.readFileSync(
+  path.join(__dirname, '../fixtures/wfs-v1-capabilities.json'),
+  'utf8'
+));
 
+function validCapabilities(overrides = {}) {
+  return { ...canonicalCapabilities, ...overrides };
+}
 test('accepts a complete WFS v1 capability response without image support', () => {
   const caps = validCapabilities();
   assert.equal(compatibility.validateCapabilities(caps), caps);
