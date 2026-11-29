@@ -1805,3 +1805,8 @@ The firmware layout parser now validates nested `textStyle` fields with a bounde
 ## Gate D.4 handoff — style validation
 
 A bounded firmware parser now checks `style` fields, colors, numeric limits and renderer-specific combinations. It rejects active backgroundColor, non-shape strokes, non-shape fills without textStyle.fill, and nonzero cornerRadius except for rounded rectangles. Host strict + ASan/UBSan run [46239587425](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239587425) passed. ESP-IDF build [46239570838](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239570838) was still running when this update was written. `handConfig` and `renderHints` remain open; package Verify and runtime integration are not yet connected.
+
+
+## Gate D.5/D.6 handoff — renderHints and handConfig
+
+Firmware now validates `renderHints` allowlisted keys and value types/ranges, rejecting unsupported antialias/bitmap requirements. `handConfig` is parsed field-by-field for hour/minute/second hand geometry, colors, visibility, center cap and ring/tick flags; non-empty handConfig is restricted to analog clocks. Host strict + ASan/UBSan run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed. ESP-IDF build [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) was still running when this update was written. Package Verify, mbedTLS callback, runtime resource measurements, BLE/storage/apply integration and physical-board tests remain pending.
