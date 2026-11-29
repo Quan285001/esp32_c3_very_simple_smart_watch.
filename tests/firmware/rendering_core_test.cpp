@@ -152,6 +152,16 @@ void test_text_layout_and_validation() {
         TextAlign::kLeft, 1U, 0xffffU) == RenderError::kNullGlyphTable);
 }
 
+void test_r1_feature_matrix_constants() {
+    assert(std::strcmp(kR1ProfileId, "wfs-r1-240-circle") == 0);
+    assert(kCanvasWidth == 240U && kCanvasHeight == 240U);
+    assert(kMaximumSceneObjects == 128U);
+    assert(kR1FontGlyphCount == 95U && kR1FontGlyphWidth == 5U &&
+           kR1FontGlyphHeight == 7U);
+    assert(kR1FontAdvance == 6U && kR1FontLineHeight == 8U);
+    assert(kR1FontMinScale == 1U && kR1FontMaxScale == 4U);
+}
+
 void test_bundled_wfs_mono_font_asset() {
     const uint8_t* rows = wfs_mono_5x7_v1_glyph_rows();
     assert(rows != nullptr);
@@ -279,6 +289,7 @@ int main() {
     test_bitmap_glyph_rasterization();
     test_text_layout_and_validation();
     test_scene_composition_and_validation();
+    test_r1_feature_matrix_constants();
     test_bundled_wfs_mono_font_asset();
     test_invalid_tiles_and_rectangles();
     return 0;

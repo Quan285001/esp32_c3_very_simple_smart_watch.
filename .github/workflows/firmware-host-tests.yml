@@ -34,6 +34,9 @@ jobs:
       - name: Verify generated WFS Mono font assets
         run: python3 scripts/generate_wfs_mono_font.py --check
 
+      - name: Verify generated R1 feature matrix
+        run: python3 scripts/generate_r1_feature_matrix.py --check
+
       - name: Install OpenSSL development headers for host SHA-256 tests
         run: |
           sudo apt-get update

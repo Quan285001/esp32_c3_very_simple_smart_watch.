@@ -2,16 +2,17 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "rendering_feature_matrix.h"
 
 namespace watch::rendering {
 
-constexpr uint16_t kCanvasWidth = 240U;
-constexpr uint16_t kCanvasHeight = 240U;
-constexpr size_t kBitmapFontGlyphCount = 95U;
-constexpr size_t kBitmapFontRowsPerGlyph = 7U;
+constexpr uint16_t kCanvasWidth = kR1CanvasWidth;
+constexpr uint16_t kCanvasHeight = kR1CanvasHeight;
+constexpr size_t kBitmapFontGlyphCount = kR1FontGlyphCount;
+constexpr size_t kBitmapFontRowsPerGlyph = kR1FontGlyphHeight;
 constexpr size_t kBitmapFontTableBytes =
     kBitmapFontGlyphCount * kBitmapFontRowsPerGlyph;
-constexpr size_t kMaximumSceneObjects = 128U;
+constexpr size_t kMaximumSceneObjects = kR1MaximumSceneObjects;
 
 struct TileView {
     uint16_t* pixels = nullptr;

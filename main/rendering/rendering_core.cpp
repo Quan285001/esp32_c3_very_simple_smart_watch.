@@ -39,7 +39,7 @@ bool fits_int32(int64_t value) {
 }
 
 bool glyph_rows_valid(const uint8_t* rows) {
-    for (uint8_t row = 0; row < 7U; ++row) {
+    for (uint8_t row = 0; row < kR1FontGlyphHeight; ++row) {
         if ((rows[row] & 0xe0U) != 0U) return false;
     }
     return true;
@@ -186,12 +186,12 @@ RenderError draw_bitmap_glyph_5x7(
     if (tile.pixels == nullptr) return RenderError::kNullPixels;
     if (!valid_tile(tile)) return RenderError::kInvalidTile;
     if (glyph_rows == nullptr) return RenderError::kNullGlyph;
-    if (scale < 1U || scale > 4U) return RenderError::kInvalidScale;
+    if (scale < kR1FontMinScale || scale > kR1FontMaxScale) return RenderError::kInvalidScale;
     if (!glyph_rows_valid(glyph_rows)) return RenderError::kInvalidGlyph;
 
     for (uint8_t row = 0; row < 7U; ++row) {
-        for (uint8_t column = 0; column < 5U; ++column) {
-            if ((glyph_rows[row] & (1U << (4U - column))) == 0U) continue;
+        for (uint8_t column = 0; column < kR1FontGlyphWidth; ++column) {
+            if ((glyph_rows[row] & (1U << (kR1FontGlyphWidth - 1U - column))) == 0U) continue;
             const int64_t left = static_cast<int64_t>(x) +
                                  static_cast<int64_t>(column) * scale;
             const int64_t top = static_cast<int64_t>(y) +
@@ -249,7 +249,7 @@ RenderError draw_text_5x7(
         alignment != TextAlign::kRight) {
         return RenderError::kInvalidAlignment;
     }
-    if (scale < 1U || scale > 4U ||
+    if (scale < kR1FontMinScale || scale > kR1FontMaxScale ||
         text_length > static_cast<size_t>(
             std::numeric_limits<int32_t>::max())) {
         return scale < 1U || scale > 4U
@@ -270,7 +270,7 @@ RenderError draw_text_5x7(
             ++line_count;
             continue;
         }
-        if (character < 0x20U || character > 0x7eU) {
+        if (character < kR1FontFirstCodepoint || character > 0x7eU) {
             return RenderError::kInvalidText;
         }
         const size_t glyph_offset =
@@ -285,8 +285,8 @@ RenderError draw_text_5x7(
         maximum_line_chars = current_line_chars;
     }
 
-    const int64_t advance = 6 * scale;
-    const int64_t line_height = 8 * scale;
+    const int64_t advance = kR1FontAdvance * scale;
+    const int64_t line_height = kR1FontLineHeight * scale;
     const int64_t block_height = line_count * line_height;
     const int64_t maximum_line_width = maximum_line_chars * advance;
     if (block_height > std::numeric_limits<int32_t>::max() ||
