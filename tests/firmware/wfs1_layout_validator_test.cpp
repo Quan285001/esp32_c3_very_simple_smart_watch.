@@ -46,7 +46,9 @@ LayoutError validate(const std::string& json, uint16_t caps,
     // Keep backing records alive after this helper returns because LayoutView
     // intentionally exposes non-owning pointers into caller-owned workspace.
     static std::vector<LayoutObjectView> records(kWfsV1MaximumLayoutObjects);
-    LayoutWorkspace workspace{records.data(), scratch_count};
+    static std::vector<R1LayoutObjectView> r1_records(kWfsV1MaximumLayoutObjects);
+    LayoutWorkspace workspace{records.data(), scratch_count,
+                              r1_records.data(), scratch_count};
     LayoutView output{};
     const LayoutError result = validate_layout(package, manifest, limits, &workspace, &output);
     if (returned != nullptr) *returned = output;
