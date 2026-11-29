@@ -1,6 +1,6 @@
 # Storage design — WFS package staging and face slots
 
-Status: **MOUNT ADAPTER IMPLEMENTED / METADATA CODEC IMPLEMENTED / CI VERIFICATION IN PROGRESS / PARTITION + TARGET RUNTIME BLOCKED**
+Status: **MOUNT ADAPTER IMPLEMENTED / METADATA CODEC IMPLEMENTED / HOST TESTS + ASan/UBSan PASS / ESP-IDF BUILD PASS / PARTITION + TARGET RUNTIME BLOCKED**
 
 Repository: `Quan285001/esp32_c3_very_simple_smart_watch.`  
 Branch: `firmware/phase0-foundation`  
@@ -56,7 +56,7 @@ Added `main/storage/active_face_metadata.h/.cpp` with a fixed, versioned 308-byt
 - Generation ordering uses 32-bit serial-number arithmetic. A counter wrapping from `0xffffffff` to `0` is handled; a difference of exactly `0x80000000` is ambiguous and rejected.
 - Two records with the same generation are accepted only if all logical fields match. Conflicting equal-generation records are rejected instead of guessing.
 - CRC detects accidental corruption; it is not authentication. Package authenticity/integrity remains the responsibility of the WFS package verification path.
-- This slice implements only the portable record codec and selection helper. It does **not** write NVS, create two NVS keys, decide commit order, select a valid face file, or prove power-loss recovery. Those require a separate persistence adapter and fault-injection tests.
+- Host strict and ASan/UBSan tests pass in [run 46266751543](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46266751543). The ESP-IDF 5.3.2 build including this codec and the LittleFS mount adapter passes in [run 46266494853](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46266494853) (compile/link only). This slice implements only the portable record codec and selection helper. It does **not** write NVS, create two NVS keys, decide commit order, select a valid face file, or prove power-loss recovery. Those require a separate persistence adapter and fault-injection tests.
 
 ## 2. Required invariants
 
