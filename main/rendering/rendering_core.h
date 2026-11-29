@@ -30,6 +30,9 @@ enum class RenderError : uint8_t {
     kInvalidTile,
     kInvalidRectangle,
     kInvalidCircle,
+    kNullGlyph,
+    kInvalidGlyph,
+    kInvalidScale,
     kNullOutput,
 };
 
@@ -62,6 +65,16 @@ RenderError draw_filled_circle(
     int32_t center_x_twice,
     int32_t center_y_twice,
     int32_t radius_twice,
+    uint16_t color);
+
+// Draws one 5x7 monochrome glyph. Each row uses bit 4 for the leftmost
+// pixel; bits 7..5 must be zero. Scale is an integer in [1,4].
+RenderError draw_bitmap_glyph_5x7(
+    const TileView& tile,
+    const uint8_t* glyph_rows,
+    int32_t x,
+    int32_t y,
+    uint8_t scale,
     uint16_t color);
 
 const char* render_error_name(RenderError error);
