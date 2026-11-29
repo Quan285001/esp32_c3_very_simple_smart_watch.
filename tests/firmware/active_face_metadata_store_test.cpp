@@ -190,6 +190,51 @@ void test_read_failure_is_not_treated_as_empty() {
     assert(store.save(&initial) == MetadataStoreError::kBackendReadFailed);
 }
 
+void test_load_candidates_orders_newest_first() {
+    FakeBackend backend;
+    backend.put(0, make_record(20U, 0U, "older"));
+    backend.put(1, make_record(21U, 1U, "newer"));
+    ActiveFaceMetadataStore store(&backend);
+    MetadataCandidateSet candidates{};
+    assert(store.load_candidates(&candidates) == MetadataStoreError::kOk);
+    assert(candidates.state == MetadataLoadState::kFound);
+    assert(candidates.count == 2U);
+    assert(candidates.copy_indices[0] == 1U);
+    assert(candidates.records[0].generation == 21U);
+    assert(std::strcmp(candidates.records[0].design_id, "newer") == 0);
+    assert(candidates.copy_indices[1] == 0U);
+    assert(candidates.records[1].generation == 20U);
+}
+
+void test_load_candidates_collapses_identical_generation() {
+    FakeBackend backend;
+    const ActiveFaceMetadata same = make_record(9U, 0U, "same");
+    backend.put(0, same);
+    backend.put(1, same);
+    ActiveFaceMetadataStore store(&backend);
+    MetadataCandidateSet candidates{};
+    assert(store.load_candidates(&candidates) == MetadataStoreError::kOk);
+    assert(candidates.count == 1U);
+    assert(candidates.records[0].generation == 9U);
+}
+
+void test_load_candidates_rejects_conflict_and_ambiguous_order() {
+    FakeBackend backend;
+    backend.put(0, make_record(9U, 0U, "first"));
+    backend.put(1, make_record(9U, 1U, "other"));
+    ActiveFaceMetadataStore store(&backend);
+    MetadataCandidateSet candidates{};
+    assert(store.load_candidates(&candidates) ==
+           MetadataStoreError::kEqualGenerationConflict);
+    assert(candidates.count == 0U);
+
+    backend.put(0, make_record(0U, 0U, "zero"));
+    backend.put(1, make_record(0x80000000U, 1U, "half-range"));
+    assert(store.load_candidates(&candidates) ==
+           MetadataStoreError::kGenerationAmbiguous);
+    assert(candidates.count == 0U);
+}
+
 void test_generation_wrap() {
     FakeBackend backend;
     backend.put(0, make_record(0xffffffffU, 0, "face-a"));
@@ -210,6 +255,9 @@ int main() {
     test_backend_failures_and_readback_failure();
     test_read_failure_is_not_treated_as_empty();
     test_generation_wrap();
+    test_load_candidates_orders_newest_first();
+    test_load_candidates_collapses_identical_generation();
+    test_load_candidates_rejects_conflict_and_ambiguous_order();
     std::cout << "active face metadata store tests passed\n";
     return 0;
 }
