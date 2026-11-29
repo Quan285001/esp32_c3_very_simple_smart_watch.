@@ -433,6 +433,11 @@ private:
         } else if (type_code == 4) {
             tokens = date_tokens;
             token_count = sizeof(date_tokens) / sizeof(date_tokens[0]);
+        } else {
+            // The browser compatibility checker defines token allowlists only
+            // for digital-clock and date. Other binding types have no token
+            // grammar here, so preserve the browser's permissive behavior.
+            return true;
         }
         for (size_t i = 0; format[i] != '\0';) {
             bool matched = false;
