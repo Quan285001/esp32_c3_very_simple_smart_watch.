@@ -1,12 +1,12 @@
 # WFS v1 frontend audit — Phase 0
 
-Status: **FRONTEND SOURCE MAPPING + ENVELOPE/MANIFEST VALIDATION PROTOTYPE; LAYOUT SEMANTICS AND RUNTIME INTEGRATION PENDING.**
+Status: **FRONTEND SOURCE MAPPING + WFS1 ENVELOPE/MANIFEST/LAYOUT VALIDATORS + STREAMING PACKAGE VERIFY IMPLEMENTED; POSIX/VFS SOURCE AND STAGING WRITER IMPLEMENTED; LITTLEFS MOUNT, STORAGE LIFECYCLE, BLE/APPLY AND HARDWARE VALIDATION PENDING.**
 
 Audited branch: firmware/phase0-foundation  
 Audited source baseline: 75c9299f786e944680cce8eea165579c1bb472a8  
 Target profile in frontend: ESP32-C3 / GC9A01 / 240×240 / circular / RGB565.
 
-The frontend sources below are present in this repository. A C++ WFS1 envelope reader, Gate A JSON syntax validator and Gate B manifest/asset validator exist. Gate C boundary tests and host ASan/UBSan pass (see PHASE0_STATUS.md and WFS_JSON_PARSER_DECISION.md). Layout object semantics, runtime capability matching, firmware SHA callback integration and rendering remain unimplemented, so firmware-side element limits and runtime behavior cannot yet be confirmed.
+The frontend sources below are present in this repository. A C++ WFS1 envelope reader, bounded JSON syntax validator, manifest/asset validator, layout semantic validator and Package Verify orchestrator exist. The target-facing path streams package and asset hashes through bounded buffers and uses the ESP-IDF mbedTLS adapter. Generic POSIX/VFS random-access source and staging writer are also present. These are source/host/build results, not proof of mounted LittleFS or target runtime behavior. BLE transfer, storage lifecycle, apply/rollback and rendering remain incomplete.
 
 ## 1. Source-of-truth map
 
@@ -115,7 +115,7 @@ Regression test: tests/frontend/wave-background.test.cjs verifies the exported W
 
 ## 5. Unverified firmware-side requirements
 
-No C++ firmware source exists yet. Therefore the following remain **NOT VERIFIED**:
+The following remain **NOT VERIFIED or NOT IMPLEMENTED**:
 
 - Whether firmware accepts exactly this frame and WFS1 layout.
 - Whether frame CRC and package CRC/SHA are checked identically.
