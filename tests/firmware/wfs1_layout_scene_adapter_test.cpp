@@ -82,7 +82,7 @@ void test_text_and_shape_to_scene() {
         LayoutError::kOk);
     assert(scene.background_rgb565 == 0x0842U);
     assert(scene.object_count == 2U && scene.objects == objects);
-    assert(scene.text_bytes == fixture.package.layout_json);
+    assert(scene.text_bytes == reinterpret_cast<const char*>(fixture.package.layout_json));
 
     uint16_t framebuffer[kCanvasWidth * kCanvasHeight]{};
     const TileView tile{

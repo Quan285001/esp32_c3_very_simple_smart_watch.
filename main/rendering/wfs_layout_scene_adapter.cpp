@@ -61,7 +61,7 @@ wfs::v1::LayoutError adapt_wfs_layout_to_scene(
     output->background_rgb565 = layout.background_rgb565;
     output->objects = layout.object_count == 0U ? nullptr : output_objects;
     output->object_count = layout.object_count;
-    output->text_bytes = package.layout_json;
+    output->text_bytes = reinterpret_cast<const char*>(package.layout_json);
     output->text_bytes_length = package.layout_length;
     output->glyph_table_rows = nullptr;
     return wfs::v1::LayoutError::kOk;
