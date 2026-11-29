@@ -57,6 +57,29 @@ jobs:
           UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             /tmp/active_face_metadata_sanitized
 
+      - name: Compile and run two-copy metadata store tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain/storage \
+            main/storage/active_face_metadata.cpp \
+            main/storage/active_face_metadata_store.cpp \
+            tests/firmware/active_face_metadata_store_test.cpp \
+            -o /tmp/active_face_metadata_store_test
+          /tmp/active_face_metadata_store_test
+
+      - name: Compile and run metadata store tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Imain/storage \
+            main/storage/active_face_metadata.cpp \
+            main/storage/active_face_metadata_store.cpp \
+            tests/firmware/active_face_metadata_store_test.cpp \
+            -o /tmp/active_face_metadata_store_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/active_face_metadata_store_sanitized
+
       - name: Compile bounded random-access package source tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
