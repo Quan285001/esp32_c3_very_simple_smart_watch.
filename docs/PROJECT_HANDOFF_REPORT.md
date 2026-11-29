@@ -1841,3 +1841,14 @@ Host strict + ASan/UBSan run [46244319225](https://github.com/Quan285001/esp32_c
 Files: [package source contract](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_package_source.h), [streaming package reader](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_package_reader.cpp), [streaming manifest validator](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_manifest_validator.cpp), [streaming Verify orchestrator](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_package_verify.cpp).
 
 Still open: implement a LittleFS-backed `read_at` adapter, test real file reads and interrupted reads, execute the SHA known-answer test on hardware, measure target stack/heap/CPU/read latency, then connect Verify to BLE staging. No storage adapter, BLE transfer, apply/rollback or physical-board test is claimed yet.
+
+
+## Gate E.2 handoff — POSIX/VFS file-backed source
+
+A generic POSIX file-descriptor adapter is now available for a future ESP-IDF VFS-backed staging file. `init_posix_fd_package_source()` obtains file length with `fstat` and exposes exact random-access reads using `lseek` + `read`. It loops over partial reads, retries `EINTR`, and treats unexpected EOF as failure. It does not own the fd; both fd and context must outlive verification. The same descriptor must not be used concurrently because its file position is shared.
+
+Host strict + ASan/UBSan run [46244718192](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244718192) passed the POSIX source unit tests and the complete WFS streaming verifier against a host temporary file. ESP-IDF build [46244619863](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244619863) passed with the source adapter compiled into the main component.
+
+Implementation: [POSIX source header](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_posix_package_source.h), [POSIX source implementation](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_posix_package_source.cpp), [unit tests](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_posix_package_source_test.cpp).
+
+Boundary: this is generic POSIX/VFS evidence, not a LittleFS-on-board test. A real LittleFS mount/read, target read latency, power-loss/recovery behavior and target SHA known-answer execution remain blocked until hardware is available. No BLE transfer, storage lifecycle or apply/rollback integration is claimed.
