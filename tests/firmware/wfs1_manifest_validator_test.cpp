@@ -395,6 +395,15 @@ void test_string_length_boundaries() {
     expect("design id 65 characters", make_empty_manifest_named(layout, id65, "Face"),
            layout, {}, 0, ManifestError::kInvalidDesignId);
 
+    const std::string asset_id64(64, 'a');
+    const std::string asset_id65(65, 'a');
+    expect("asset id 64 characters",
+           make_one_asset_manifest(layout, asset_id64), layout, kPixels, 1,
+           ManifestError::kOk);
+    expect("asset id 65 characters",
+           make_one_asset_manifest(layout, asset_id65), layout, kPixels, 1,
+           ManifestError::kInvalidAssetId);
+
     const std::string name80(80, 'N');
     const std::string name81(81, 'N');
     expect("name 80 codepoints", make_empty_manifest_named(layout, "design", name80),
