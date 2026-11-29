@@ -1809,7 +1809,7 @@ A bounded firmware parser now checks `style` fields, colors, numeric limits and 
 
 ## Gate D.5/D.6 handoff — renderHints and handConfig
 
-Firmware now validates `renderHints` allowlisted keys and value types/ranges, rejecting unsupported antialias/bitmap requirements. `handConfig` is parsed field-by-field for hour/minute/second hand geometry, colors, visibility, center cap and ring/tick flags; non-empty handConfig is restricted to analog clocks. Host strict + ASan/UBSan run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed. ESP-IDF build [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) was still running when this update was written. Package Verify, mbedTLS callback, runtime resource measurements, BLE/storage/apply integration and physical-board tests remain pending.
+Firmware now validates `renderHints` allowlisted keys and value types/ranges, rejecting unsupported antialias/bitmap requirements. `handConfig` is parsed field-by-field for hour/minute/second hand geometry, colors, visibility, center cap and ring/tick flags; non-empty handConfig is restricted to analog clocks. Host strict + ASan/UBSan run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed. ESP-IDF build [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) completed successfully for the D.5/D.6 source snapshot; this is compile/link evidence only. Package Verify, mbedTLS callback, runtime resource measurements, BLE/storage/apply integration and physical-board tests remain pending.
 
 
 ## Gate D.7 handoff — clock modes and text content
