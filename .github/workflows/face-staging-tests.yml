@@ -1,0 +1,61 @@
+name: Face package staging tests
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "main/storage/face_package_stager.*"
+      - "main/wfs/wfs1_package_source.*"
+      - "main/wfs/wfs1_posix_package_source.*"
+      - "main/wfs/wfs1_posix_package_writer.*"
+      - "tests/firmware/face_package_stager_test.cpp"
+      - ".github/workflows/face-staging-tests.yml"
+  pull_request:
+    paths:
+      - "main/storage/face_package_stager.*"
+      - "main/wfs/wfs1_package_source.*"
+      - "main/wfs/wfs1_posix_package_source.*"
+      - "main/wfs/wfs1_posix_package_writer.*"
+      - "tests/firmware/face_package_stager_test.cpp"
+      - ".github/workflows/face-staging-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Compile with strict warnings
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain -Imain/wfs -Imain/storage \
+            main/storage/face_package_stager.cpp \
+            main/wfs/wfs1_package_source.cpp \
+            main/wfs/wfs1_posix_package_source.cpp \
+            main/wfs/wfs1_posix_package_writer.cpp \
+            tests/firmware/face_package_stager_test.cpp \
+            -o /tmp/face_package_stager_test
+
+      - name: Run host tests
+        run: /tmp/face_package_stager_test
+
+      - name: Compile and run with AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Imain -Imain/wfs -Imain/storage \
+            main/storage/face_package_stager.cpp \
+            main/wfs/wfs1_package_source.cpp \
+            main/wfs/wfs1_posix_package_source.cpp \
+            main/wfs/wfs1_posix_package_writer.cpp \
+            tests/firmware/face_package_stager_test.cpp \
+            -o /tmp/face_package_stager_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/face_package_stager_sanitized
