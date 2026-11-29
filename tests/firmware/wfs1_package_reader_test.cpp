@@ -1,5 +1,6 @@
 #include "wfs1_package_reader.h"
 #include "wfs1_json_validator.h"
+#include "wfs1_package_source.h"
 
 #include <openssl/evp.h>
 
@@ -13,9 +14,13 @@
 
 using watch::wfs::v1::PackageError;
 using watch::wfs::v1::PackageView;
+using watch::wfs::v1::PackageSource;
+using watch::wfs::v1::PackageStreamWorkspace;
+using watch::wfs::v1::PackageRangeHashError;
 using watch::wfs::v1::Sha256Function;
 using watch::wfs::v1::crc32_ieee;
 using watch::wfs::v1::parse_package;
+using watch::wfs::v1::parse_package_source;
 using watch::wfs::v1::validate_json_syntax;
 
 namespace {
@@ -105,6 +110,174 @@ uint32_t reference_crc32_bitwise(const uint8_t* data, size_t length) {
         }
     }
     return crc ^ 0xffffffffU;
+}
+
+struct MemoryPackage {
+    const std::vector<uint8_t>* bytes = nullptr;
+    bool fail_reads = false;
+    size_t read_calls = 0;
+};
+
+bool memory_package_read(
+    void* context,
+    uint64_t offset,
+    uint8_t* destination,
+    size_t length) {
+    auto* memory = static_cast<MemoryPackage*>(context);
+    ++memory->read_calls;
+    if (memory->fail_reads || memory->bytes == nullptr ||
+        offset > memory->bytes->size() ||
+        static_cast<uint64_t>(length) > memory->bytes->size() - offset) {
+        return false;
+    }
+    std::memcpy(destination,
+                memory->bytes->data() + static_cast<size_t>(offset), length);
+    return true;
+}
+
+PackageRangeHashError openssl_sha256_range(
+    const PackageSource& source,
+    uint64_t offset,
+    size_t length,
+    uint8_t digest[32],
+    uint8_t* scratch,
+    size_t scratch_capacity,
+    void*) {
+    if (offset > source.length ||
+        static_cast<uint64_t>(length) > source.length - offset) {
+        return PackageRangeHashError::kInvalidRange;
+    }
+    if (length != 0 && (scratch == nullptr || scratch_capacity == 0)) {
+        return PackageRangeHashError::kScratchTooSmall;
+    }
+    if (digest == nullptr) return PackageRangeHashError::kHashFailure;
+
+    EVP_MD_CTX* context = EVP_MD_CTX_new();
+    if (context == nullptr) return PackageRangeHashError::kHashFailure;
+    bool ok = EVP_DigestInit_ex(context, EVP_sha256(), nullptr) == 1;
+    size_t processed = 0;
+    while (ok && processed < length) {
+        const size_t chunk = (length - processed < scratch_capacity)
+                                 ? length - processed
+                                 : scratch_capacity;
+        if (!memory_package_read(
+                source.context, offset + processed, scratch, chunk)) {
+            ok = false;
+            break;
+        }
+        ok = EVP_DigestUpdate(context, scratch, chunk) == 1;
+        processed += chunk;
+    }
+    unsigned int digest_length = 0;
+    ok = ok && EVP_DigestFinal_ex(context, digest, &digest_length) == 1 &&
+         digest_length == 32;
+    EVP_MD_CTX_free(context);
+    return ok ? PackageRangeHashError::kOk : PackageRangeHashError::kReadFailure;
+}
+
+struct StreamBuffers {
+    uint8_t manifest[8192]{};
+    uint8_t layout[16384]{};
+    uint8_t io[7]{};
+
+    PackageStreamWorkspace workspace() {
+        return {manifest, sizeof(manifest), layout, sizeof(layout), io, sizeof(io)};
+    }
+};
+
+void test_stream_reader_golden_packages() {
+    const char* paths[] = {
+        "tests/fixtures/wfs-v1-golden.wfs",
+        "tests/fixtures/wfs-v1-golden-image.wfs",
+        "tests/fixtures/wfs-v1-golden-multi-image.wfs"
+    };
+    const uint16_t expected_assets[] = {0, 1, 2};
+    const size_t expected_manifest[] = {277, 478, 705};
+    const size_t expected_layout[] = {602, 520, 993};
+    const size_t expected_asset_bytes[] = {0, 8, 16};
+
+    for (size_t i = 0; i < 3; ++i) {
+        const auto bytes = read_file(paths[i]);
+        MemoryPackage memory{&bytes};
+        PackageSource source{bytes.size(), memory_package_read, &memory};
+        StreamBuffers buffers{};
+        PackageView view{};
+
+        assert(parse_package_source(
+                   source, buffers.workspace(), openssl_sha256_range,
+                   nullptr, &view) == PackageError::kOk);
+        assert(view.manifest_json == buffers.manifest);
+        assert(view.manifest_length == expected_manifest[i]);
+        assert(view.layout_json == buffers.layout);
+        assert(view.layout_length == expected_layout[i]);
+        assert(view.asset_data == nullptr);
+        assert(view.asset_data_length == expected_asset_bytes[i]);
+        assert(view.asset_count == expected_assets[i]);
+        assert(view.layout_offset == 64 + expected_manifest[i]);
+        assert(view.asset_data_offset ==
+               64 + expected_manifest[i] + expected_layout[i]);
+        assert(view.source.context == &memory);
+        assert(std::memcmp(view.payload_sha256, bytes.data() + 24, 32) == 0);
+        assert(validate_json_syntax(view.manifest_json, view.manifest_length).ok());
+        assert(memory.read_calls > 1);
+    }
+}
+
+void test_stream_reader_rejects_missing_buffers_and_readers() {
+    const auto bytes = read_file("tests/fixtures/wfs-v1-golden.wfs");
+    MemoryPackage memory{&bytes};
+    PackageSource source{bytes.size(), memory_package_read, &memory};
+    StreamBuffers buffers{};
+    PackageView view{};
+
+    auto workspace = buffers.workspace();
+    workspace.manifest_capacity = 1;
+    assert(parse_package_source(source, workspace, openssl_sha256_range,
+                                nullptr, &view) ==
+           PackageError::kManifestBufferTooSmall);
+
+    workspace = buffers.workspace();
+    workspace.layout_capacity = 1;
+    assert(parse_package_source(source, workspace, openssl_sha256_range,
+                                nullptr, &view) ==
+           PackageError::kLayoutBufferTooSmall);
+
+    workspace = buffers.workspace();
+    workspace.io_buffer = nullptr;
+    workspace.io_capacity = 0;
+    assert(parse_package_source(source, workspace, openssl_sha256_range,
+                                nullptr, &view) ==
+           PackageError::kIoScratchTooSmall);
+
+    assert(parse_package_source(source, buffers.workspace(), nullptr,
+                                nullptr, &view) ==
+           PackageError::kSha256Unavailable);
+
+    PackageSource missing_reader{bytes.size(), nullptr, nullptr};
+    assert(parse_package_source(missing_reader, buffers.workspace(),
+                                openssl_sha256_range, nullptr, &view) ==
+           PackageError::kSourceReadFailure);
+
+    MemoryPackage failing{&bytes, true};
+    PackageSource failing_source{bytes.size(), memory_package_read, &failing};
+    assert(parse_package_source(failing_source, buffers.workspace(),
+                                openssl_sha256_range, nullptr, &view) ==
+           PackageError::kSourceReadFailure);
+}
+
+void test_stream_reader_rejects_payload_digest_mismatch() {
+    auto bytes = read_file("tests/fixtures/wfs-v1-golden-image.wfs");
+    bytes.back() ^= 0x01;
+    MemoryPackage memory{&bytes};
+    PackageSource source{bytes.size(), memory_package_read, &memory};
+    StreamBuffers buffers{};
+    PackageView view{};
+    assert(parse_package_source(
+               source, buffers.workspace(), openssl_sha256_range,
+               nullptr, &view) == PackageError::kPayloadSha256Mismatch);
+    assert(view.manifest_json == nullptr);
+    assert(view.layout_json == nullptr);
+    assert(view.source.read_at == nullptr);
 }
 
 void test_crc32_reference_vectors() {
