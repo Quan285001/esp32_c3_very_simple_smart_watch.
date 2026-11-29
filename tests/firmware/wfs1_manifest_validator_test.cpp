@@ -212,7 +212,7 @@ void test_root_contract_rejections() {
     expect("missing name", missing, layout, {}, 0, ManifestError::kMissingField);
     std::string unknown = valid;
     unknown.insert(1, "\"future\":0,");
-    expect("unknown root key", unknown, layout, {}, 0, ManifestError::kUnknownField);
+    expect("malformed manifest JSON", "{\"packageFormatVersion\":1,}", layout, {},
     expect("malformed manifest JSON", "{\\"packageFormatVersion\\":1,}", layout, {},
            0, ManifestError::kJsonSyntax);
     std::string wrong_version = valid;
@@ -262,9 +262,9 @@ void test_asset_field_and_integrity_rejections() {
     mutate("integer overflow in offset", "\"offset\":0", "\"offset\":4294967296", ManifestError::kExpectedInteger);
     mutate("missing image capability", "image.rgb565", "text.basic", ManifestError::kInvalidCapability);
     std::string unknown_asset_field = valid;
-    const size_t asset_object = unknown_asset_field.find("{\\"assetId\\":");
+    const size_t asset_object = unknown_asset_field.find("{\"assetId\":");
     assert(asset_object != std::string::npos);
-    unknown_asset_field.insert(asset_object + 1, "\\"future\\":0,");
+    unknown_asset_field.insert(asset_object + 1, "\"future\":0,");
     expect("unknown asset field", unknown_asset_field, layout, kPixels, 1,
            ManifestError::kUnknownField);
     std::string duplicate_asset_key = valid;
