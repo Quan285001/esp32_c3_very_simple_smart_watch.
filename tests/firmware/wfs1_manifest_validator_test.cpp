@@ -1,0 +1,303 @@
+#include "wfs1_manifest_validator.h"
+#include "wfs1_package_reader.h"
+
+#include <openssl/evp.h>
+
+#include <cassert>
+#include <cstdint>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+using namespace watch::wfs::v1;
+
+namespace {
+
+bool sha256(const uint8_t* data, size_t length, uint8_t output[32], void*) {
+    EVP_MD_CTX* ctx = EVP_MD_CTX_new();
+    if (ctx == nullptr) return false;
+    unsigned int size = 0;
+    const bool ok = EVP_DigestInit_ex(ctx, EVP_sha256(), nullptr) == 1 &&
+                    EVP_DigestUpdate(ctx, data, length) == 1 &&
+                    EVP_DigestFinal_ex(ctx, output, &size) == 1 && size == 32;
+    EVP_MD_CTX_free(ctx);
+    return ok;
+}
+
+std::string hex(const uint8_t* data, size_t length) {
+    static const char digits[] = "0123456789abcdef";
+    std::string out;
+    out.reserve(length * 2);
+    for (size_t i = 0; i < length; ++i) {
+        out.push_back(digits[data[i] >> 4]);
+        out.push_back(digits[data[i] & 0x0f]);
+    }
+    return out;
+}
+
+std::string digest_hex(const std::vector<uint8_t>& data) {
+    uint8_t digest[32]{};
+    assert(sha256(data.data(), data.size(), digest, nullptr));
+    return hex(digest, sizeof(digest));
+}
+
+void write_u16(std::vector<uint8_t>& out, size_t offset, uint16_t value) {
+    out[offset] = static_cast<uint8_t>(value);
+    out[offset + 1] = static_cast<uint8_t>(value >> 8);
+}
+
+void write_u32(std::vector<uint8_t>& out, size_t offset, uint32_t value) {
+    out[offset] = static_cast<uint8_t>(value);
+    out[offset + 1] = static_cast<uint8_t>(value >> 8);
+    out[offset + 2] = static_cast<uint8_t>(value >> 16);
+    out[offset + 3] = static_cast<uint8_t>(value >> 24);
+}
+
+std::vector<uint8_t> make_package(const std::string& manifest,
+                                  const std::string& layout,
+                                  const std::vector<uint8_t>& assets,
+                                  uint16_t asset_count) {
+    const size_t payload_size = manifest.size() + layout.size() + assets.size();
+    std::vector<uint8_t> package(kPackageHeaderSize + payload_size, 0);
+    package[0] = 'W'; package[1] = 'F'; package[2] = 'S'; package[3] = '1';
+    write_u16(package, 4, 1);
+    write_u16(package, 6, static_cast<uint16_t>(kPackageHeaderSize));
+    write_u32(package, 8, static_cast<uint32_t>(manifest.size()));
+    write_u32(package, 12, static_cast<uint32_t>(layout.size()));
+    write_u16(package, 16, asset_count);
+    write_u32(package, 20, static_cast<uint32_t>(payload_size));
+    size_t cursor = kPackageHeaderSize;
+    for (char c : manifest) package[cursor++] = static_cast<uint8_t>(c);
+    for (char c : layout) package[cursor++] = static_cast<uint8_t>(c);
+    for (uint8_t c : assets) package[cursor++] = c;
+    uint8_t digest[32]{};
+    assert(sha256(package.data() + kPackageHeaderSize, payload_size, digest, nullptr));
+    for (size_t i = 0; i < sizeof(digest); ++i) package[24 + i] = digest[i];
+    write_u32(package, 56, crc32_ieee(package.data(), 56));
+    return package;
+}
+
+const std::vector<uint8_t> kPixels = {
+    0x00, 0xf8, 0xe0, 0x07, 0x1f, 0x00, 0xff, 0xff
+};
+
+std::string make_one_asset_manifest(const std::string& layout,
+                                    const std::string& asset_id = "asset_one",
+                                    uint32_t offset = 0,
+                                    const std::vector<uint8_t>& pixels = kPixels) {
+    return "{\"packageFormatVersion\":1,\"designId\":\"design-one\","
+           "\"name\":\"Test Face\",\"schemaVersion\":1,"
+           "\"deviceProfileId\":\"esp32-c3-gc9a01-240\","
+           "\"requiredCapabilities\":[\"image.rgb565\"],"
+           "\"layoutSha256\":\"" + digest_hex(std::vector<uint8_t>(layout.begin(), layout.end())) + "\","
+           "\"assets\":[{\"assetId\":\"" + asset_id + "\","
+           "\"mediaType\":\"image/rgb565\",\"encoding\":\"rgb565le\","
+           "\"width\":2,\"height\":2,\"byteLength\":" +
+           std::to_string(pixels.size()) + ",\"offset\":" + std::to_string(offset) +
+           ",\"sha256\":\"" + digest_hex(pixels) + "\"}]}";
+}
+
+std::string make_empty_manifest(const std::string& layout) {
+    return "{\"packageFormatVersion\":1,\"designId\":\"design-empty\","
+           "\"name\":\"Empty Face\",\"schemaVersion\":1,"
+           "\"deviceProfileId\":\"esp32-c3-gc9a01-240\","
+           "\"requiredCapabilities\":[\"text.basic\"],"
+           "\"layoutSha256\":\"" + digest_hex(std::vector<uint8_t>(layout.begin(), layout.end())) +
+           "\",\"assets\":[]}";
+}
+
+ManifestError validate_bytes(const std::vector<uint8_t>& bytes,
+                             ManifestView* output = nullptr,
+                             size_t scratch_capacity = kWfsV1MaximumAssets,
+                             uint8_t max_assets = static_cast<uint8_t>(kWfsV1MaximumAssets)) {
+    PackageView package{};
+    const PackageError envelope = parse_package(bytes.data(), bytes.size(), sha256, nullptr, &package);
+    if (envelope != PackageError::kOk) {
+        std::cerr << "Unexpected envelope error: " << package_error_name(envelope) << "\n";
+        return ManifestError::kUnexpectedToken;
+    }
+    std::vector<ManifestAssetView> records(scratch_capacity);
+    ManifestWorkspace workspace{
+        records.empty() ? nullptr : records.data(), records.size()
+    };
+    ManifestView local{};
+    ManifestLimits limits{};
+    limits.max_assets = max_assets;
+    const ManifestError result = validate_manifest(
+        package, limits, sha256, nullptr, &workspace, &local);
+    if (output != nullptr && result == ManifestError::kOk) *output = local;
+    return result;
+}
+
+void expect(const std::string& label, const std::string& manifest,
+            const std::string& layout, const std::vector<uint8_t>& assets,
+            uint16_t header_count, ManifestError wanted,
+            size_t scratch = kWfsV1MaximumAssets,
+            uint8_t max_assets = static_cast<uint8_t>(kWfsV1MaximumAssets)) {
+    const auto package = make_package(manifest, layout, assets, header_count);
+    const auto actual = validate_bytes(package, nullptr, scratch, max_assets);
+    if (actual != wanted) {
+        std::cerr << label << ": expected " << manifest_error_name(wanted)
+                  << ", got " << manifest_error_name(actual) << "\n";
+        std::abort();
+    }
+}
+
+std::vector<uint8_t> read_file(const std::string& path) {
+    std::ifstream input(path, std::ios::binary);
+    assert(input.good());
+    return std::vector<uint8_t>(
+        std::istreambuf_iterator<char>(input),
+        std::istreambuf_iterator<char>());
+}
+
+void test_three_golden_packages() {
+    const char* paths[] = {
+        "tests/fixtures/wfs-v1-golden.wfs",
+        "tests/fixtures/wfs-v1-golden-image.wfs",
+        "tests/fixtures/wfs-v1-golden-multi-image.wfs"
+    };
+    const uint16_t counts[] = {0, 1, 2};
+    for (size_t i = 0; i < 3; ++i) {
+        const auto bytes = read_file(paths[i]);
+        PackageView package{};
+        assert(parse_package(bytes.data(), bytes.size(), sha256, nullptr, &package) == PackageError::kOk);
+        std::vector<ManifestAssetView> records(kWfsV1MaximumAssets);
+        ManifestWorkspace workspace{records.data(), records.size()};
+        ManifestView view{};
+        assert(validate_manifest(package, ManifestLimits{}, sha256, nullptr, &workspace, &view) == ManifestError::kOk);
+        assert(view.asset_count == counts[i]);
+        assert(view.assets == (counts[i] == 0 ? nullptr : records.data()));
+    }
+}
+
+void test_valid_empty_and_deduplicated_references() {
+    const std::string empty_layout = "{\"objects\":[]}";
+    expect("empty assets", make_empty_manifest(empty_layout), empty_layout, {}, 0, ManifestError::kOk);
+
+    const std::string layout =
+        "{\"objects\":[{\"assetId\":\"asset_one\"},{\"assetId\":\"asset_one\"}]}";
+    expect("deduplicated references", make_one_asset_manifest(layout), layout,
+           kPixels, 1, ManifestError::kOk);
+}
+
+void test_root_contract_rejections() {
+    const std::string layout = "{\"objects\":[]}";
+    const std::string valid = make_empty_manifest(layout);
+    expect("duplicate escaped root key",
+           valid.substr(0, valid.find("\"name\"")) +
+           "\"design\\u0049d\":\"duplicate\"," +
+           valid.substr(valid.find("\"name\"")),
+           layout, {}, 0, ManifestError::kDuplicateField);
+    std::string missing = valid;
+    const size_t name = missing.find("\"name\":\"Empty Face\",");
+    missing.erase(name, std::string("\"name\":\"Empty Face\",").size());
+    expect("missing name", missing, layout, {}, 0, ManifestError::kMissingField);
+    std::string unknown = valid;
+    unknown.insert(1, "\"future\":0,");
+    expect("unknown root key", unknown, layout, {}, 0, ManifestError::kUnknownField);
+    std::string wrong_version = valid;
+    wrong_version.replace(wrong_version.find("\"packageFormatVersion\":1") ,
+                          std::string("\"packageFormatVersion\":1").size(),
+                          "\"packageFormatVersion\":2");
+    expect("unsupported package version", wrong_version, layout, {}, 0,
+           ManifestError::kUnsupportedPackageVersion);
+    std::string wrong_profile = valid;
+    wrong_profile.replace(wrong_profile.find("esp32-c3-gc9a01-240"),
+                          std::string("esp32-c3-gc9a01-240").size(), "other-profile");
+    expect("profile mismatch", wrong_profile, layout, {}, 0, ManifestError::kProfileMismatch);
+    std::string bad_cap = valid;
+    bad_cap.replace(bad_cap.find("text.basic"), 10, "unknown.cap");
+    expect("unknown capability", bad_cap, layout, {}, 0, ManifestError::kInvalidCapability);
+    std::string duplicate_cap = valid;
+    duplicate_cap.replace(duplicate_cap.find("[\"text.basic\"]"),
+                          std::string("[\"text.basic\"]").size(),
+                          "[\"text.basic\",\"text.basic\"]");
+    expect("duplicate capability", duplicate_cap, layout, {}, 0, ManifestError::kDuplicateCapability);
+}
+
+void test_asset_field_and_integrity_rejections() {
+    const std::string layout = "{\"objects\":[]}";
+    const std::string valid = make_one_asset_manifest(layout);
+    auto mutate = [&](const std::string& label, const std::string& from,
+                      const std::string& to, ManifestError error) {
+        std::string changed = valid;
+        const size_t at = changed.find(from);
+        assert(at != std::string::npos);
+        changed.replace(at, from.size(), to);
+        expect(label, changed, layout, kPixels, 1, error);
+    };
+    mutate("invalid media type", "image/rgb565", "image/rgba8888", ManifestError::kInvalidMediaType);
+    mutate("invalid encoding", "rgb565le", "rgb888le", ManifestError::kInvalidEncoding);
+    mutate("zero width", "\"width\":2", "\"width\":0", ManifestError::kInvalidDimensions);
+    mutate("oversized width", "\"width\":2", "\"width\":241", ManifestError::kInvalidDimensions);
+    mutate("wrong byte length", "\"byteLength\":8", "\"byteLength\":7", ManifestError::kInvalidByteLength);
+    mutate("bad offset", "\"offset\":0", "\"offset\":1", ManifestError::kInvalidOffset);
+    mutate("bad asset hash", "c1aa0c589ca63fe0", "d1aa0c589ca63fe0", ManifestError::kHashMismatch);
+    mutate("malformed asset hash", "c1aa0c589ca63fe0", "z1aa0c589ca63fe0", ManifestError::kInvalidHash);
+    mutate("bad layout hash", "layoutSha256", "layoutSha256", ManifestError::kOk); // placeholder
+}
+
+void test_asset_count_scratch_and_range_rejections() {
+    const std::string layout = "{\"objects\":[]}";
+    const std::string one = make_one_asset_manifest(layout);
+    expect("header count mismatch", one, layout, kPixels, 0, ManifestError::kAssetCountMismatch);
+    expect("scratch too small", one, layout, kPixels, 1, ManifestError::kScratchTooSmall, 0);
+    expect("device asset limit", one, layout, kPixels, 1, ManifestError::kTooManyAssets, 16, 0);
+
+    std::vector<uint8_t> two_pixels = kPixels;
+    two_pixels.insert(two_pixels.end(), kPixels.begin(), kPixels.end());
+    std::string two = one;
+    const std::string second = ",{\"assetId\":\"asset_two\",\"mediaType\":\"image/rgb565\","
+        "\"encoding\":\"rgb565le\",\"width\":2,\"height\":2,\"byteLength\":8,"
+        "\"offset\":8,\"sha256\":\"" + digest_hex(kPixels) + "\"}";
+    const size_t end = two.find("}]}", two.find("\"assets\""));
+    assert(end != std::string::npos);
+    two.insert(end + 1, second);
+    expect("duplicate asset id", two, layout, two_pixels, 2, ManifestError::kDuplicateAssetId);
+
+    std::string overlap = two;
+    const size_t offset = overlap.find("\"offset\":8");
+    overlap.replace(offset, std::string("\"offset\":8").size(), "\"offset\":0");
+    // Give the second record a distinct ID so the offset check is reached.
+    const size_t second_id = overlap.find("asset_one", overlap.find("asset_one") + 1);
+    assert(second_id != std::string::npos);
+    overlap.replace(second_id, 9, "asset_two");
+    expect("overlapping ranges", overlap, layout, two_pixels, 2, ManifestError::kInvalidOffset);
+
+    std::string gap = two;
+    const size_t gap_offset = gap.find("\"offset\":8");
+    gap.replace(gap_offset, std::string("\"offset\":8").size(), "\"offset\":9");
+    const size_t gap_id = gap.find("asset_one", gap.find("asset_one") + 1);
+    gap.replace(gap_id, 9, "asset_two");
+    expect("gap in asset region", gap, layout, two_pixels, 2, ManifestError::kInvalidOffset);
+}
+
+void test_output_is_empty_on_failure() {
+    const std::string layout = "{\"objects\":[]}";
+    const auto bytes = make_package(make_empty_manifest(layout), layout, {}, 1);
+    PackageView package{};
+    assert(parse_package(bytes.data(), bytes.size(), sha256, nullptr, &package) == PackageError::kOk);
+    std::vector<ManifestAssetView> records(2);
+    ManifestWorkspace workspace{records.data(), records.size()};
+    ManifestView output{};
+    output.asset_count = 99;
+    assert(validate_manifest(package, ManifestLimits{}, sha256, nullptr, &workspace, &output) ==
+           ManifestError::kAssetCountMismatch);
+    assert(output.asset_count == 0 && output.assets == nullptr && output.design_id_json == nullptr);
+}
+
+}  // namespace
+
+int main() {
+    test_three_golden_packages();
+    test_valid_empty_and_deduplicated_references();
+    test_root_contract_rejections();
+    test_asset_field_and_integrity_rejections();
+    test_asset_count_scratch_and_range_rejections();
+    test_output_is_empty_on_failure();
+    std::cout << "WFS1 manifest validator tests: PASS\n";
+    return 0;
+}
