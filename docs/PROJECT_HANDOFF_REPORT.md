@@ -80,7 +80,7 @@ Snapshot cập nhật ngày 2026-11-29:
 - Đọc blob dùng truy vấn kích thước trước; chỉ `ESP_ERR_NVS_NOT_FOUND` được xem là key chưa tồn tại. Ghi giới hạn đúng 308 byte, gọi `nvs_set_blob()` rồi `nvs_commit()`; state machine thực hiện read-back verification.
 - Nếu thao tác ghi hoặc commit lỗi, adapter instance bị khóa để tránh tiếp tục dùng trạng thái không chắc chắn. Application phải đóng handle, mở lại namespace và tạo backend/store mới trước khi retry.
 - Host test mới có NVS stub để kiểm tra ánh xạ hai key, missing key, oversized blob không bị copy, lỗi đọc/ghi/commit và trường hợp commit báo lỗi nhưng dữ liệu có thể đã tồn tại sau khi mở handle mới.
-- Host strict + ASan/UBSan CI đã PASS trong [run 46269615876](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269615876). ESP-IDF 5.3.2 build [46269606456](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269606456) vẫn đang chạy; chưa được đánh dấu target build PASS trước khi workflow hoàn tất.
+- Host strict + ASan/UBSan CI đã PASS trong [run 46269615876](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269615876). ESP-IDF 5.3.2 compile/link build đã PASS trong [run 46269606456](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269606456). Đây không phải bằng chứng runtime, lưu flash thực tế hoặc khả năng chịu mất điện.
 - Chưa có NVS initialization trong bootstrap, chưa có kiểm thử flash vật lý, mất điện, wear/fragmentation hoặc phần cứng. Không được coi đây là bằng chứng power-loss safety của NVS.
 
 ## 0.4. Cách đọc các phần tương lai
