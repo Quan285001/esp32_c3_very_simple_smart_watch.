@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://quan285001.github.io/esp32_c3_very_simple_smart_watch/schemas/wfs-v1-capabilities.schema.json",
+  "title": "WFS v1 CAPABILITIES response",
+  "description": "Strict JSON payload returned in WF message type 0x04. All fields are required. Zero has an explicit meaning; missing or malformed values must never be replaced with permissive defaults.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "upload",
+    "pid",
+    "cw",
+    "ch",
+    "cs",
+    "bw",
+    "bh",
+    "obj",
+    "assets",
+    "json",
+    "img",
+    "stage",
+    "el",
+    "wc"
+  ],
+  "properties": {
+    "v": {
+      "const": 1,
+      "description": "CAPABILITIES schema version. Independent of the WF frame protocol major."
+    },
+    "upload": {
+      "type": "boolean",
+      "description": "Whether this device currently accepts WFS face-package uploads."
+    },
+    "pid": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+      "description": "Stable device display-profile identifier."
+    },
+    "cw": {
+      "const": 240,
+      "description": "Logical canvas width in pixels. WFS v1 exporter currently supports 240 only."
+    },
+    "ch": {
+      "const": 240,
+      "description": "Logical canvas height in pixels. WFS v1 exporter currently supports 240 only."
+    },
+    "cs": {
+      "const": "circle",
+      "description": "Logical canvas shape. WFS v1 exporter currently supports circle only."
+    },
+    "bw": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 240,
+      "description": "Maximum accepted RGB565 bitmap width. Zero means image assets are unsupported."
+    },
+    "bh": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 240,
+      "description": "Maximum accepted RGB565 bitmap height. Zero means image assets are unsupported."
+    },
+    "obj": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 128,
+      "description": "Maximum number of layout objects accepted in one face. Zero means no objects are accepted."
+    },
+    "assets": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16,
+      "description": "Maximum number of distinct image assets accepted. Zero means no image assets are accepted."
+    },
+    "json": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "Maximum layout JSON size in UTF-8 bytes. Zero means no layout JSON can be uploaded."
+    },
+    "img": {
+      "type": "boolean",
+      "description": "Whether RGB565 image assets are supported."
+    },
+    "stage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "Currently available staging capacity in bytes, including the 64-byte WFS package header. Zero means package upload is unavailable."
+    },
+    "el": {
+      "type": "string",
+      "pattern": "^(|t|dc|ac|d|w|s|i|v)(,(t|dc|ac|d|w|s|i|v))*$",
+      "description": "Comma-separated, unique element codes supported by the renderer: t=text, dc=digital clock, ac=analog clock, d=date, w=weather, s=shape, i=image, v=wave. Empty string means no element types are supported."
+    },
+    "wc": {
+      "type": "integer",
+      "enum": [0, 1],
+      "description": "Weather-condition field support: 0=unsupported, 1=supported."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "img": { "const": true } }, "required": ["img"] },
+      "then": {
+        "properties": {
+          "bw": { "minimum": 1 },
+          "bh": { "minimum": 1 },
+          "assets": { "minimum": 1 },
+          "el": { "pattern": "(^|,)i(,|$)" }
+        }
+      },
+      "else": {
+        "properties": {
+          "bw": { "const": 0 },
+          "bh": { "const": 0 },
+          "assets": { "const": 0 },
+          "el": { "not": { "pattern": "(^|,)i(,|$)" } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "wc": { "const": 1 } }, "required": ["wc"] },
+      "then": { "properties": { "el": { "pattern": "(^|,)w(,|$)" } } }
+    },
+    {
+      "if": { "properties": { "upload": { "const": true } }, "required": ["upload"] },
+      "then": {
+        "properties": {
+          "json": { "minimum": 1 },
+          "stage": { "minimum": 65 }
+        }
+      },
+      "else": {
+        "properties": {
+          "stage": { "const": 0 }
+        }
+      }
+    }
+  ]
+}
