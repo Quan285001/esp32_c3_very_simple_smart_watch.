@@ -88,8 +88,8 @@
     if (!Number.isInteger(value.obj) || value.obj < 0 || value.obj > 128) {
       throw new RangeError('WFS obj must be an integer from 0 to 128.');
     }
-    if (!Number.isInteger(value.assets) || value.assets < 0 || value.assets > 16) {
-      throw new RangeError('WFS assets must be an integer from 0 to 16.');
+    if (!Number.isInteger(value.assets) || value.assets < 0 || value.assets > 65535) {
+      throw new RangeError('WFS assets must be an integer from 0 to 65535.');
     }
     for (const key of ['json','stage']) {
       if (!Number.isInteger(value[key]) || value[key] < 0 || value[key] > 0xffffffff) {
