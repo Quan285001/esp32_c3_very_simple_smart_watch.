@@ -302,7 +302,7 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 ### Roadmap
 
 1. R0 — source audit: SOURCE-INSPECTED.
-2. R1 — semantics, bounded C++ tile primitives, multiline text layout, stable scene composition, bundled/hash-pinned WFS Mono font và WFS layout-to-scene adapter đã có. Optional R1 workspace giữ nguyên RAM cost của generic package verification. Strict host + ASan/UBSan và ESP-IDF build PASS; WFS JSON fixture qua validator + adapter cho RGB565 golden byte-identical với native scene. Web editor/exporter feature enforcement và full Device Preview integration còn pending: IN PROGRESS.
+2. R1 — semantics, bounded C++ tile primitives, multiline text layout, stable scene composition, bundled/hash-pinned WFS Mono font và WFS layout-to-scene adapter đã có. Optional R1 workspace giữ nguyên RAM cost của generic package verification. Strict host + ASan/UBSan và ESP-IDF build PASS; WFS JSON fixture qua validator + adapter cho RGB565 golden byte-identical với native scene. Web editor/exporter feature enforcement và full Device Preview integration còn pending. Web Studio text preview now draws WFS Mono from the same generated bitmap glyph asset for compatible R1 text styles: IN PROGRESS.
 3. R2 — native + WASM prototype đã có Emscripten build/test workflow; đang kiểm tra byte-identical RGB565 golden output và đo bundle/build trade-offs: IN PROGRESS.
 4. R3 — quyết định shared core/fallback dựa trên số đo; mở rộng ảnh, alpha, rotation, arcs và effects theo từng feature gate: NOT STARTED.
 5. R4 — Web preview migration sau khi R2/R3 chứng minh hướng đi phù hợp: NOT STARTED.

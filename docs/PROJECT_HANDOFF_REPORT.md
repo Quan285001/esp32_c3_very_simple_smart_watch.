@@ -1,9 +1,10 @@
 # Project Handoff Snapshot — ESP32-C3 Smart Watch
 
 > **Branch:** firmware/phase0-foundation  
-> **Latest implementation commit:** `6e45eb5e5b45c0c5e97a7e03c9fd3c80d774d0a4`  
+> **Latest implementation commit:** `ec3abf6168de90e31815e77d577a1bb8610a7531`  
 > **Latest ESP-IDF build:** PASS — [run 46292361535](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46292361535)  
-> **Latest host + ASan/UBSan suite:** PASS — [run 46292563701](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46292563701).  
+> **Latest host + ASan/UBSan suite:** PASS — [run 46292818126](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46292818126).  
+> **Latest frontend regression suite:** PASS — [run 46292988594](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46292988594).  
 > **Snapshot date:** 2026-11-30  
 > **Purpose:** concise transfer status and verification index; not a second architecture handbook.
 
