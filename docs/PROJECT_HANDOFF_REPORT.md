@@ -1926,3 +1926,10 @@ Read `docs/security/SECURITY_DESIGN.md` for the full policy. In short: BLE stays
 Secure Boot V2, Flash Encryption, NVS Encryption, irreversible eFuse provisioning/debug lockdown, signed WFS packages and complex key infrastructure are deferred. Do not burn eFuses or enable irreversible production settings during ordinary development. Existing CRC/SHA-256 checks are integrity checks, not proof of package authorship.
 
 This policy is a design decision only. BLE session authorization, storage recovery, runtime resource use and all physical-board behavior remain unverified until implemented and tested. Do not claim security completion from host tests or compile-only CI.
+
+
+## Storage implementation update — two-copy metadata store
+
+The portable two-copy metadata state machine now exists in `main/storage/active_face_metadata_store.h/.cpp`. It uses two backend copy indexes, independently validates records, rejects backend read errors as distinct from missing keys, selects records with wrap-safe generations, writes only the non-selected copy, commits, and verifies by reading back. The initial generation is 0; subsequent saves must be exactly current generation + 1 (uint32 wrap supported).
+
+Host fake-backend tests cover initialization, alternating copies, one-invalid-copy recovery, both-invalid rejection, read/write/commit failures, readback corruption and generation wrap. The fake backend models pending writes until commit. The ESP-IDF NVS adapter is deliberately a separate next slice; do not claim NVS persistence or power-fail safety yet. NVS initialization/erase remains owned by application bootstrap, not this store. Follow `docs/phase0/STORAGE_DESIGN.md` for the contract and evidence boundary.
