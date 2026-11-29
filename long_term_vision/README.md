@@ -1,5 +1,7 @@
 # Long-Term Vision
 
+Project-wide technical map: [Project Technical Handbook](../docs/handbook/index.html). Rendering engineering direction: [Rendering Reference](../docs/handbook/RENDERING.md).
+
 This directory stores ideas and capabilities that may shape the project beyond the current implementation phase.
 
 It is a planning memory, not an implementation backlog and not an authorization to change the current architecture.
@@ -59,7 +61,7 @@ Ideas in this directory do not automatically enter the active development plan. 
 
 | ID | Idea | Importance | Current priority | Status | Suggested timing |
 |---|---|---:|---:|---|---|
-| RENDER-001 | Shared JavaScript watch-face source for Web and ESP32 | HIGH | LOW | DEFERRED | Retained as history; see active `docs/RENDERING_PARITY_PLAN.md` |
-| FONT-001 | Shared bitmap font assets for Web and ESP32 | HIGH | LOW | IDEA | Research after Phase 0 and WFS asset contract are stable |
+| RENDER-001 | Shared JavaScript watch-face source for Web and ESP32 | HIGH | LOW | DEFERRED | Retained as history; see `docs/handbook/RENDERING.md` |
+| FONT-001 | Shared bitmap font assets for Web and ESP32 | HIGH | LOW | IDEA | Research after Phase 0 and WFS asset contract are stable; details consolidated in `docs/handbook/RENDERING.md` |
 
 Use stable IDs in filenames and document headings. Do not reuse an ID for a different idea.
