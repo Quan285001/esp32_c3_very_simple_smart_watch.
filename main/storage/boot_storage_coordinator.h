@@ -30,6 +30,7 @@ enum class BootFaceSource : uint8_t {
 
 enum class BootSelectionReason : uint8_t {
     kCustomFaceReady,
+    kPreviousGenerationReady,
     kFilesystemUnavailable,
     kMetadataEmpty,
     kMetadataUnavailable,
@@ -38,6 +39,11 @@ enum class BootSelectionReason : uint8_t {
     kFaceFileInvalid,
     kFaceFileIoError,
     kInvalidArgument,
+};
+
+struct BootMetadataCandidates {
+    uint8_t count = 0;
+    ActiveFaceMetadata records[2] = {};
 };
 
 struct BootFaceSelection {
@@ -56,8 +62,11 @@ class BootStorageBackend {
 public:
     virtual ~BootStorageBackend() = default;
     virtual bool mount_filesystem_without_format() = 0;
-    virtual BootMetadataStatus load_active_metadata(
-        ActiveFaceMetadata* output) = 0;
+    // Returns one or two valid records ordered newest-first. The backend
+    // must preserve metadata-store errors instead of treating read failures
+    // as an empty candidate set.
+    virtual BootMetadataStatus load_active_metadata_candidates(
+        BootMetadataCandidates* output) = 0;
     virtual BootFaceFileStatus validate_face_file(
         const ActiveFaceMetadata& metadata) = 0;
 };
