@@ -25,7 +25,7 @@ MetadataStoreError read_copy(MetadataBlobBackend* backend,
         return MetadataStoreError::kBackendReadFailed;
     }
     if (actual_size != sizeof(encoded)) {
-        return MetadataStoreError::kInvalidRecord;
+        return MetadataStoreError::kOk;  // Existing but wrong-sized copy.
     }
 
     const MetadataCodecError decode =
