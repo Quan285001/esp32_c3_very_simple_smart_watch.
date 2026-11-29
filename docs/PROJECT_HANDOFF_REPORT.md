@@ -356,70 +356,126 @@ repository-root/
 
 **Inventory note:** Danh sách trên phản ánh các file và thư mục đã xác nhận ở source snapshot. Khi thêm/xóa/đổi tên file, cập nhật phần inventory này. Không tự giả định một file từng được nhắc trong hội thoại vẫn còn tồn tại: ví dụ `docs/phase0/MEMORY_BUDGET.md` không xuất hiện trong directory listing được rà soát ở snapshot này; nếu tài liệu đó được tạo lại sau này thì thêm vào cây và cập nhật link.
 
-## 5.1. Vai trò các file quan trọng
+## 5. Cấu trúc repository hiện tại
 
-### Root và build
+Danh sách dưới đây là **đường dẫn trực tiếp tới từng file** trên branch `firmware/phase0-foundation`. Meta/Gemini có thể mở từng liên kết để đọc source gốc; không cần dựa vào phần mô tả ngắn trong báo cáo. Link dùng branch thay vì commit cố định nên sẽ trỏ tới phiên bản mới nhất trên branch này sau các lần cập nhật.
 
-| File | Vai trò |
+**Quy tắc đọc:** mô tả vai trò trong bảng chỉ là chỉ dẫn nhanh. Khi review code, hãy mở file và kiểm tra commit/branch mới nhất; không coi mô tả ở đây là thay thế source.
+
+### Root và cấu hình build
+
+| File (mở source) | Vai trò |
 |---|---|
-| `README.md` | Giới thiệu repo, build firmware, chạy frontend, link handoff và long-term vision. |
-| `CMakeLists.txt` | Root ESP-IDF CMake project. |
-| `sdkconfig.defaults` | Cấu hình mặc định ESP-IDF/FreeRTOS; hiện có cấu hình Arduino component và tick rate. |
-| `dependencies.lock` | Khóa dependency graph của baseline. |
-| `.gitignore` | Bỏ qua build artifacts và file không cần commit; không được bỏ qua lockfile. |
-| `.vscode/extensions.json` | Gợi ý extension cho VS Code. |
+| [`.gitignore`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/.gitignore) | Quy tắc loại trừ file/build artifacts; dependencies.lock được giữ trong Git. |
+| [`CMakeLists.txt`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/CMakeLists.txt) | Root ESP-IDF CMake project. |
+| [`README.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/README.md) | Giới thiệu repo, cách build/chạy frontend và liên kết tài liệu. |
+| [`dependencies.lock`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/dependencies.lock) | Khóa phiên bản dependency đã resolve; không đồng nghĩa mọi component đều được firmware sử dụng. |
+| [`index.html`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/index.html) | Entry point của Watch Face Studio. |
+| [`sdkconfig.defaults`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/sdkconfig.defaults) | Cấu hình mặc định ESP-IDF và FreeRTOS. |
+| [`.vscode/extensions.json`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/.vscode/extensions.json) | Danh sách extension VS Code gợi ý. |
+
+### GitHub Actions
+
+| File (mở source) | Vai trò |
+|---|---|
+| [`.github/workflows/firmware-build.yml`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/.github/workflows/firmware-build.yml) | CI build firmware ESP-IDF. |
+| [`.github/workflows/firmware-host-tests.yml`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/.github/workflows/firmware-host-tests.yml) | CI biên dịch/chạy C++ host tests. |
+| [`.github/workflows/frontend-tests.yml`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/.github/workflows/frontend-tests.yml) | CI kiểm thử frontend. |
+
+### Tài liệu dự án và Phase 0
+
+| File (mở source) | Vai trò |
+|---|---|
+| [`docs/PROJECT_HANDOFF_REPORT.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/docs/PROJECT_HANDOFF_REPORT.md) | Báo cáo bàn giao tổng thể; file hiện tại. |
+| [`docs/phase0/BOARD_CONFIGURATION.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/docs/phase0/BOARD_CONFIGURATION.md) | Cấu hình board, pin map và các giả định phần cứng. |
+| [`docs/phase0/DISPLAY_BENCHMARK.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/docs/phase0/DISPLAY_BENCHMARK.md) | Kế hoạch benchmark driver, SPI, DMA và dựng hình. |
+| [`docs/phase0/HARDWARE_BOOT_CHECKLIST.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/docs/phase0/HARDWARE_BOOT_CHECKLIST.md) | Checklist kiểm tra boot và chân strapping. |
+| [`docs/phase0/HARDWARE_PREFLIGHT.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/docs/phase0/HARDWARE_PREFLIGHT.md) | Các bước preflight phần cứng, chip và flash trước khi nạp. |
+| [`docs/phase0/PHASE0_STATUS.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/docs/phase0/PHASE0_STATUS.md) | Tiến độ, bằng chứng kiểm thử và các phần còn bị chặn của Phase 0. |
+| [`docs/phase0/WFS_JSON_PARSER_DECISION.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/docs/phase0/WFS_JSON_PARSER_DECISION.md) | Quyết định thiết kế và các gate của JSON parser. |
+| [`docs/phase0/WFS_V1_AUDIT.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/docs/phase0/WFS_V1_AUDIT.md) | Audit hợp đồng WFS v1 giữa exporter và firmware. |
+
+### Kế hoạch dài hạn
+
+| File (mở source) | Vai trò |
+|---|---|
+| [`long_term_vision/IDEA_TEMPLATE.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/long_term_vision/IDEA_TEMPLATE.md) | Mẫu ghi nhận ý tưởng dài hạn. |
+| [`long_term_vision/README.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/long_term_vision/README.md) | Chỉ mục và quy tắc quản lý ý tưởng dài hạn. |
+| [`long_term_vision/rendering/FONT-001-shared-bitmap-font-assets.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/long_term_vision/rendering/FONT-001-shared-bitmap-font-assets.md) | Ý tưởng chia sẻ bitmap font asset giữa web và firmware. |
+| [`long_term_vision/rendering/RENDER-001-shared-javascript-watch-face.md`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/long_term_vision/rendering/RENDER-001-shared-javascript-watch-face.md) | Ý tưởng nghiên cứu dùng chung JavaScript watch-face logic. |
+
+### Firmware
+
+| File (mở source) | Vai trò |
+|---|---|
+| [`main/CMakeLists.txt`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/CMakeLists.txt) | Đăng ký các source file thuộc ESP-IDF component; hiện gồm app_main, package reader và JSON syntax validator. |
+| [`main/app_main.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/app_main.cpp) | Entry point smoke test; đo M0/M1, init Arduino và log board. |
+| [`main/idf_component.yml`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/idf_component.yml) | Khai báo component dependency trực tiếp của firmware. |
+| [`main/include/board_config.h`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/include/board_config.h) | Cấu hình tập trung chân GPIO, màn hình, pixel format và SPI clock. |
+| [`main/wfs/wfs1_json_validator.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_json_validator.cpp) | Bộ kiểm tra cú pháp JSON không cấp phát động, có giới hạn độ sâu. |
+| [`main/wfs/wfs1_json_validator.h`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_json_validator.h) | API, kiểu lỗi và kết quả của JSON syntax validator. |
+| [`main/wfs/wfs1_package_reader.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_package_reader.cpp) | Đọc/kiểm tra WFS1 envelope 64 byte và tạo PackageView. |
+| [`main/wfs/wfs1_package_reader.h`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_package_reader.h) | Khai báo package header, PackageView, hash callback và API reader. |
+
+### Shared schemas
+
+| File (mở source) | Vai trò |
+|---|---|
+| [`shared/schemas/device-profile.schema.json`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/shared/schemas/device-profile.schema.json) | JSON Schema cho device profile. |
+| [`shared/schemas/examples/minimal-watch-face-project-v1.json`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/shared/schemas/examples/minimal-watch-face-project-v1.json) | Ví dụ project Watch Face Studio tối giản. |
+| [`shared/schemas/examples/minimal-watch-face-v1.json`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/shared/schemas/examples/minimal-watch-face-v1.json) | Ví dụ watch-face design tối giản. |
+| [`shared/schemas/watch-face-project.schema.json`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/shared/schemas/watch-face-project.schema.json) | Schema cho project/document của Watch Face Studio. |
+| [`shared/schemas/watch-face.schema.json`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/shared/schemas/watch-face.schema.json) | Schema cho watch-face design. |
+| [`shared/schemas/wfs-v1-capabilities.schema.json`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/shared/schemas/wfs-v1-capabilities.schema.json) | Schema CAPABILITIES JSON của WFS v1. |
 
 ### Frontend
 
-| File | Vai trò |
+| File (mở source) | Vai trò |
 |---|---|
-| `index.html` | Entry point, layout và thứ tự nạp các script frontend. |
-| `web/app.js` | Điều phối ứng dụng, WFS protocol, exporter `buildWfsPackage()`, transfer flow và các chức năng giao diện chính. |
-| `web/device-compatibility.js` | Kiểm tra thiết kế có tương thích với capabilities/giới hạn thiết bị không; có validator CAPABILITIES runtime. |
-| `web/device-profile.js` | Định nghĩa và kiểm tra device profile. |
-| `web/glyph-atlas.js` | Các tiện ích liên quan glyph atlas/font ở phía web; chưa đồng nghĩa firmware đã hỗ trợ custom glyph asset. |
-| `web/watch-face-catalog.js` | Catalog/template mặt đồng hồ, tạo object và preview. |
-| `web/template-studio.js` | Logic Template Studio, chọn/xử lý ảnh nền và tạo thiết kế. |
-| `web/styles.css` | CSS giao diện chính. |
-| `web/template-studio.css` | CSS riêng Template Studio. |
+| [`web/app.js`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/web/app.js) | Điều phối UI, WFS protocol, exporter buildWfsPackage() và luồng transfer. |
+| [`web/device-compatibility.js`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/web/device-compatibility.js) | Kiểm tra device capabilities và compatibility; có validateCapabilities(). |
+| [`web/device-profile.js`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/web/device-profile.js) | Định nghĩa và kiểm tra device profile. |
+| [`web/glyph-atlas.js`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/web/glyph-atlas.js) | Tiện ích glyph atlas/font phía web; chưa được firmware runtime sử dụng. |
+| [`web/styles.css`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/web/styles.css) | CSS giao diện chính. |
+| [`web/template-studio.css`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/web/template-studio.css) | CSS cho Template Studio. |
+| [`web/template-studio.js`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/web/template-studio.js) | Logic Template Studio và xử lý thiết kế/ảnh. |
+| [`web/watch-face-catalog.js`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/web/watch-face-catalog.js) | Catalog template, tạo object và preview mặt đồng hồ. |
 
-### Shared contracts
+### Firmware host tests
 
-| File | Vai trò |
+| File (mở source) | Vai trò |
 |---|---|
-| `shared/schemas/watch-face.schema.json` | Schema cho watch-face design version 1. |
-| `shared/schemas/watch-face-project.schema.json` | Schema cho project/document của Watch Face Studio. |
-| `shared/schemas/device-profile.schema.json` | Schema cho device profile. |
-| `shared/schemas/wfs-v1-capabilities.schema.json` | Hợp đồng JSON CAPABILITIES của WFS v1. |
-| `shared/schemas/examples/` | Ví dụ dữ liệu theo các schema; kiểm tra nội dung folder trước khi dùng. |
+| [`tests/firmware/wfs1_json_validator_test.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_json_validator_test.cpp) | Kiểm thử cú pháp JSON, UTF-8, escape, số và giới hạn nesting. |
+| [`tests/firmware/wfs1_package_reader_test.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_package_reader_test.cpp) | Kiểm thử WFS1 envelope bằng golden packages và dữ liệu lỗi. |
 
-### Firmware hiện có
+### Frontend tests, helpers và fixture generators
 
-| File | Vai trò hiện tại |
+| File (mở source) | Vai trò |
 |---|---|
-| `main/app_main.cpp` | Entry point smoke test; in thông tin chip/board, đo M0/M1 heap, gọi `initArduino()`, sau đó suspend task. |
-| `main/include/board_config.h` | Một nguồn cấu hình pin, kích thước màn hình, RGB565 và SPI clock ứng viên. |
-| `main/wfs/wfs1_package_reader.h` | Khai báo WFS1 header, error enum, `PackageView`, hash callback và API đọc envelope. |
-| `main/wfs/wfs1_package_reader.cpp` | Kiểm tra envelope 64 byte, header fields, CRC32, section length và payload SHA-256. |
-| `main/CMakeLists.txt` | Đăng ký source hiện có vào ESP-IDF component; hiện mới có `app_main.cpp` và package reader. |
-| `main/idf_component.yml` | Khai báo ESP-IDF target và Arduino-ESP32 component. |
+| [`tests/frontend/wave-background.test.cjs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/frontend/wave-background.test.cjs) | Regression test quy tắc wave khi có custom background. |
+| [`tests/frontend/wfs-capabilities.test.cjs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/frontend/wfs-capabilities.test.cjs) | Test CAPABILITIES validator và parity với schema. |
+| [`tests/frontend/wfs-chunk-size.test.cjs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/frontend/wfs-chunk-size.test.cjs) | Test giới hạn chunk size phía frontend. |
+| [`tests/frontend/wfs-golden-package.test.cjs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/frontend/wfs-golden-package.test.cjs) | Test package không có image từ exporter thật. |
+| [`tests/frontend/wfs-image-package.test.cjs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/frontend/wfs-image-package.test.cjs) | Test package có một image asset. |
+| [`tests/frontend/wfs-multi-image-package.test.cjs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/frontend/wfs-multi-image-package.test.cjs) | Test package có nhiều image assets. |
+| [`tests/helpers/wfs-exporter-harness.cjs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/helpers/wfs-exporter-harness.cjs) | Harness chạy exporter trong môi trường test. |
+| [`tests/tools/generate-wfs-v1-golden-image.cjs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/tools/generate-wfs-v1-golden-image.cjs) | Tạo lại golden fixture một image qua exporter/harness. |
+| [`tests/tools/generate-wfs-v1-golden-multi-image.cjs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/tools/generate-wfs-v1-golden-multi-image.cjs) | Tạo lại golden fixture nhiều image qua exporter/harness. |
+| [`tests/tools/generate-wfs-v1-golden.cjs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/tools/generate-wfs-v1-golden.cjs) | Tạo lại golden fixture không image qua exporter/harness. |
 
-### Tests và fixtures
+### Test fixtures
 
-| File/nhóm | Vai trò |
+| File (mở source) | Vai trò |
 |---|---|
-| `tests/firmware/wfs1_package_reader_test.cpp` | Host test cho C++ WFS1 envelope reader. |
-| `tests/frontend/wfs-capabilities.test.cjs` | Test CAPABILITIES validator và schema field parity. |
-| `tests/frontend/wfs-chunk-size.test.cjs` | Test giới hạn chunk size phía web. |
-| `tests/frontend/wfs-golden-package.test.cjs` | Test package text-only từ exporter thật. |
-| `tests/frontend/wfs-image-package.test.cjs` | Test package có một image asset. |
-| `tests/frontend/wfs-multi-image-package.test.cjs` | Test package có hai image assets. |
-| `tests/frontend/wave-background.test.cjs` | Regression test quy tắc wave khi có custom background. |
-| `tests/helpers/wfs-exporter-harness.cjs` | Harness gọi exporter thật trong môi trường test. |
-| `tests/tools/generate-wfs-v1-golden*.cjs` | Script tạo lại các golden fixture qua exporter/harness. |
-| `tests/fixtures/*.wfs` | Binary golden packages dùng làm dữ liệu kiểm thử. |
-| `tests/fixtures/*design.json` | Thiết kế nguồn tạo golden package. |
-| `tests/fixtures/wfs-v1-capabilities.json` | CAPABILITIES JSON hợp lệ chuẩn. |
+| [`tests/fixtures/wfs-v1-capabilities.json`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/fixtures/wfs-v1-capabilities.json) | CAPABILITIES JSON hợp lệ chuẩn. |
+| [`tests/fixtures/wfs-v1-golden-design.json`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/fixtures/wfs-v1-golden-design.json) | Thiết kế nguồn cho golden package không image. |
+| [`tests/fixtures/wfs-v1-golden-image-design.json`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/fixtures/wfs-v1-golden-image-design.json) | Thiết kế nguồn cho golden package một image. |
+| [`tests/fixtures/wfs-v1-golden-image.wfs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/fixtures/wfs-v1-golden-image.wfs) | Binary golden package một image. |
+| [`tests/fixtures/wfs-v1-golden-multi-image-design.json`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/fixtures/wfs-v1-golden-multi-image-design.json) | Thiết kế nguồn cho golden package nhiều image. |
+| [`tests/fixtures/wfs-v1-golden-multi-image.wfs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/fixtures/wfs-v1-golden-multi-image.wfs) | Binary golden package nhiều image. |
+| [`tests/fixtures/wfs-v1-golden.wfs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/fixtures/wfs-v1-golden.wfs) | Binary golden package không image. |
+
+**Kiểm kê:** 63 file được Git track tại snapshot cập nhật báo cáo này. Các file binary `.wfs` cũng có liên kết riêng; nếu giao diện GitHub không hiển thị nội dung nhị phân, tải file hoặc dùng fixture trong host tests để kiểm tra.
 
 ---
 
