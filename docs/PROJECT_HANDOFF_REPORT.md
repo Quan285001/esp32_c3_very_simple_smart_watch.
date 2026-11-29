@@ -1845,7 +1845,7 @@ Still open: implement a LittleFS-backed `read_at` adapter, test real file reads 
 
 ## Gate E.2 handoff — POSIX/VFS file-backed source
 
-A generic POSIX file-descriptor adapter is now available for a future ESP-IDF VFS-backed staging file. `init_posix_fd_package_source()` obtains file length with `fstat` and exposes exact random-access reads using `lseek` + `read`. It loops over partial reads, retries `EINTR`, and treats unexpected EOF as failure. It does not own the fd; both fd and context must outlive verification. The same descriptor must not be used concurrently because its file position is shared.
+A generic POSIX file-descriptor adapter is now available for a future ESP-IDF VFS-backed staging file. `init_posix_fd_package_source()` obtains file length with `fstat` and exposes exact random-access reads using `pread()` (not `lseek()+read()`), preserving the shared file position. It loops over partial reads, retries `EINTR`, and treats unexpected EOF as failure. It does not own the fd; both fd and context must outlive verification. The same descriptor must not be used concurrently because its file position is shared.
 
 Host strict + ASan/UBSan run [46244718192](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244718192) passed the POSIX source unit tests and the complete WFS streaming verifier against a host temporary file. ESP-IDF build [46244619863](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244619863) passed with the source adapter compiled into the main component.
 
