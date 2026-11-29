@@ -1234,7 +1234,7 @@ private:
                 } else if (std::strcmp(key,"text")==0) {
                     if (!parser_.next_is('"')) return LayoutError::kExpectedString;
                     if (!parser_.string(&text_span)) return LayoutError::kExpectedString;
-                    if (!valid_printable_ascii_json_string(text_value,256))
+                    if (!valid_printable_ascii_json_string(text_span,256))
                         return LayoutError::kUnsupportedProperty;
                     has_text=true;
                 } else if (std::strcmp(key,"textStyle")==0) {
