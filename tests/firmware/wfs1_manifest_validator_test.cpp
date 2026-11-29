@@ -211,9 +211,9 @@ void test_root_contract_rejections() {
     expect("unsupported package version", wrong_version, layout, {}, 0,
            ManifestError::kUnsupportedPackageVersion);
     std::string overflowing_number = valid;
-    overflowing_number.replace(overflowing_number.find("\\"packageFormatVersion\\":1"),
-                               std::string("\\"packageFormatVersion\\":1").size(),
-                               "\\"packageFormatVersion\\":184467440737095516160000");
+    overflowing_number.replace(overflowing_number.find("\"packageFormatVersion\":1"),
+                               std::string("\"packageFormatVersion\":1").size(),
+                               "\"packageFormatVersion\":184467440737095516160000");
     expect("integer overflow", overflowing_number, layout, {}, 0, ManifestError::kExpectedInteger);
     std::string wrong_profile = valid;
     wrong_profile.replace(wrong_profile.find("esp32-c3-gc9a01-240"),
@@ -248,12 +248,12 @@ void test_asset_field_and_integrity_rejections() {
     mutate("bad offset", "\"offset\":0", "\"offset\":1", ManifestError::kInvalidOffset);
     mutate("bad asset hash", "c1aa0c589ca63fe0", "d1aa0c589ca63fe0", ManifestError::kHashMismatch);
     mutate("malformed asset hash", "c1aa0c589ca63fe0", "z1aa0c589ca63fe0", ManifestError::kInvalidHash);
-    mutate("integer overflow in offset", "\\"offset\\":0", "\\"offset\\":4294967296", ManifestError::kExpectedInteger);
+    mutate("integer overflow in offset", "\"offset\":0", "\"offset\":4294967296", ManifestError::kExpectedInteger);
     mutate("missing image capability", "image.rgb565", "text.basic", ManifestError::kInvalidCapability);
     std::string duplicate_asset_key = valid;
-    const size_t width_field = duplicate_asset_key.find("\\"width\\":2");
-    duplicate_asset_key.insert(width_field + std::string("\\"width\\":2").size(),
-                               ",\\"wi\\u0064th\\":2");
+    const size_t width_field = duplicate_asset_key.find("\"width\":2");
+    duplicate_asset_key.insert(width_field + std::string("\"width\":2").size(),
+                               ",\"wi\\u0064th\":2");
     expect("duplicate escaped asset key", duplicate_asset_key, layout, kPixels, 1,
            ManifestError::kDuplicateField);
     const std::string layout_hash = digest_hex(std::vector<uint8_t>(layout.begin(), layout.end()));
