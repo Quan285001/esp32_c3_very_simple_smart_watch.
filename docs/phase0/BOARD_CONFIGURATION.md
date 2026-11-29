@@ -61,7 +61,7 @@ Do not copy the old PlatformIO build configuration wholesale. The old framework,
 
 ## Current implementation and verification
 
-- `main/include/board_config.h` defines the ESP32-C3 DevKitM-1 identity, provisional display/button GPIOs, 240×240 geometry, RGB565 format and 40 MHz bring-up SPI clock.
+- `main/include/board_config.h` defines the ESP32-C3 DevKitM-1 identity, provisional display/button GPIOs, 240×240 geometry, RGB565 format and 20 MHz initial bring-up SPI clock.
 - The active pin assignments are checked at compile time for duplicate pins, GPIO range and GPIO12–17 (reserved for SPI0/1 flash connections).
 - `main/app_main.cpp` includes this header and logs the board configuration during startup.
 - CI build passed on commit `04c7d43b4fbedde4c17db756323f0b01d20d44b3`: [GitHub Actions run 46163297377](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46163297377).
