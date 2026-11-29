@@ -21,16 +21,21 @@ inline constexpr int kWidth = 240;
 inline constexpr int kHeight = 240;
 inline constexpr int kBitsPerPixel = 16;  // RGB565.
 
-// Legacy configuration used 40 MHz. Treat this as a test candidate, not a
-// validated maximum for the new ESP-IDF driver and display module.
-inline constexpr unsigned int kSpiClockHz = 40'000'000U;
+// Start hardware bring-up at 20 MHz to reduce signal-integrity variables.
+// Benchmark 40 MHz later; the legacy setting is a candidate, not a guarantee.
+inline constexpr unsigned int kSpiClockHz = 20'000'000U;
 }  // namespace display
 
 namespace buttons {
 inline constexpr int kBoot = 9;  // GPIO9 is a strapping / BOOT pin.
 }  // namespace buttons
 
-constexpr bool active_gpio_assignments_are_unique() {
+constexpr bool gpio_is_available_for_board_use(int pin) {
+    // GPIO12..GPIO17 are normally connected to the module's SPI flash.
+    return pin >= 0 && pin <= 21 && !(pin >= 12 && pin <= 17);
+}
+
+constexpr bool active_gpio_assignments_are_valid_and_unique() {
     // -1 means a signal is intentionally not connected (currently MISO).
     constexpr int pins[] = {
         display::kSclk,
@@ -46,7 +51,7 @@ constexpr bool active_gpio_assignments_are_unique() {
         if (pins[i] == -1) {
             continue;
         }
-        if (pins[i] < 0 || pins[i] > 21) {
+        if (!gpio_is_available_for_board_use(pins[i])) {
             return false;
         }
         for (unsigned int j = i + 1; j < sizeof(pins) / sizeof(pins[0]); ++j) {
@@ -58,7 +63,7 @@ constexpr bool active_gpio_assignments_are_unique() {
     return true;
 }
 
-static_assert(active_gpio_assignments_are_unique(),
-              "Board GPIO assignments must be valid and unique");
+static_assert(active_gpio_assignments_are_valid_and_unique(),
+              "Board GPIO assignments must be available and unique");
 
 }  // namespace board
