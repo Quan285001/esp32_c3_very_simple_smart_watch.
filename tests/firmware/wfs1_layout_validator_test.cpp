@@ -145,6 +145,76 @@ void test_capability_and_type_specific_fields() {
            LayoutError::kUnsupportedProperty);
 }
 
+
+void test_duplicate_keys_and_type_order() {
+    std::string duplicate = text_object();
+    duplicate.insert(duplicate.find("\\"transform\\""), "\\"name\\":\\"Second\\",");
+    assert(validate(base("[" + duplicate + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kDuplicateField);
+
+    const std::string transform_duplicate =
+        "{\\"id\\":\\"x\\",\\"type\\":\\"text\\",\\"name\\":\\"X\\","
+        "\\"transform\\":{\\"x\\":1,\\"x\\":2,\\"y\\":1,\\"width\\":10,\\"height\\":10}}";
+    assert(validate(base("[" + transform_duplicate + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kDuplicateField);
+
+    const std::string shape_before_type =
+        "{\\"id\\":\\"shape1\\",\\"shape\\":\\"rounded-rect\\","
+        "\\"type\\":\\"shape\\",\\"name\\":\\"Shape\\","
+        "\\"transform\\":{\\"x\\":0,\\"y\\":0,\\"width\\":20,\\"height\\":20}}";
+    assert(validate(base("[" + shape_before_type + "]"), kManifestCapabilityShapeBasic) ==
+           LayoutError::kOk);
+
+    const std::string wave_before_type =
+        "{\\"id\\":\\"wave1\\",\\"waveConfig\\":{\\"lineCount\\":8},"
+        "\\"type\\":\\"wave\\",\\"name\\":\\"Wave\\","
+        "\\"transform\\":{\\"x\\":0,\\"y\\":0,\\"width\\":20,\\"height\\":20}}";
+    assert(validate(base("[" + wave_before_type + "]"), kManifestCapabilityWaveParametric) ==
+           LayoutError::kOk);
+}
+
+void test_asset_dedup_and_unsupported_combinations() {
+    ManifestAssetView asset{};
+    std::strcpy(asset.asset_id, "asset_one");
+    const std::string first =
+        "{\\"id\\":\\"photo1\\",\\"type\\":\\"image\\",\\"name\\":\\"Photo 1\\","
+        "\\"assetId\\":\\"asset_one\\",\\"transform\\":{\\"x\\":0,\\"y\\":0,\\"width\\":2,\\"height\\":2}}";
+    const std::string second =
+        "{\\"id\\":\\"photo2\\",\\"type\\":\\"image\\",\\"name\\":\\"Photo 2\\","
+        "\\"assetId\\":\\"asset_one\\",\\"transform\\":{\\"x\\":2,\\"y\\":2,\\"width\\":2,\\"height\\":2}}";
+    LayoutView view{};
+    assert(validate(base("[" + first + "," + second + "]"), kManifestCapabilityImageRgb565,
+                    &asset, 1, 128, 128, &view) == LayoutError::kOk);
+    assert(view.object_count == 2 && view.referenced_asset_mask == 1);
+    assert(view.objects[0].asset_index == 0 && view.objects[1].asset_index == 0);
+
+    std::string non_image_asset = text_object();
+    non_image_asset.insert(non_image_asset.find("\\"transform\\""), "\\"assetId\\":\\"asset_one\\",");
+    assert(validate(base("[" + non_image_asset + "]"), kManifestCapabilityTextBasic,
+                    &asset, 1) == LayoutError::kUnsupportedProperty);
+
+    std::string children = text_object();
+    children.insert(children.find("\\"transform\\""), "\\"children\\":[{}],");
+    assert(validate(base("[" + children + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    std::string wrong_shape = text_object();
+    wrong_shape.insert(wrong_shape.find("\\"transform\\""), "\\"shape\\":\\"circle\\",");
+    assert(validate(base("[" + wrong_shape + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+}
+
+void test_failure_clears_output() {
+    LayoutView view{};
+    view.object_count = 77;
+    view.actual_capabilities = 0xffff;
+    assert(validate(base("[" + text_object("same") + "," + text_object("same") + "]"),
+                    kManifestCapabilityTextBasic, nullptr, 0, 128, 128, &view) ==
+           LayoutError::kDuplicateObjectId);
+    assert(view.object_count == 0 && view.actual_capabilities == 0 &&
+           view.objects == nullptr && view.referenced_asset_mask == 0);
+}
+
 void test_syntax_and_depth() {
     assert(validate("{", 0) == LayoutError::kJsonSyntax);
     std::string deep = base("[]");
@@ -161,6 +231,9 @@ int main() {
     test_object_limit_and_scratch();
     test_image_reference_and_asset_usage();
     test_capability_and_type_specific_fields();
+    test_duplicate_keys_and_type_order();
+    test_asset_dedup_and_unsupported_combinations();
+    test_failure_clears_output();
     test_syntax_and_depth();
     std::cout << "WFS1 layout validator tests: PASS\n";
     return 0;
