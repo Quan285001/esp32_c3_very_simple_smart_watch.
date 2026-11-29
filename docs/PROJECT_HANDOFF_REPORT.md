@@ -8,7 +8,7 @@
 >
 > **Branch đang phát triển:** `firmware/phase0-foundation`
 >
-> **Ngày rà soát nội dung:** 2026-11-29
+> **Ngày rà soát nội dung:** 2026-11-29 (cập nhật rendering parity)
 >
 > **Source snapshot code mới nhất được rà soát:** có bao gồm các commit hardening POSIX writer `b1ad207`, `0a6ba37`, `0be729e`; các cập nhật tài liệu tiếp theo được ghi riêng ở các mục audit.
 >
@@ -26,13 +26,14 @@
 
 1. `README.md` — mục tiêu, build system và cách chạy cơ bản.
 2. File này — ngữ cảnh tổng thể, hiện trạng, mục tiêu, vấn đề và kế hoạch.
-3. `docs/phase0/PHASE0_STATUS.md` — trạng thái Phase 0 và bằng chứng CI.
-4. `docs/phase0/WFS_V1_AUDIT.md` — hợp đồng WFS v1 được soi từ frontend.
-5. `docs/phase0/WFS_JSON_PARSER_DECISION.md` — quyết định thử nghiệm parser manifest.
-6. `docs/phase0/STORAGE_DESIGN.md` — hợp đồng thiết kế staging, A/B slot, metadata và phục hồi (chưa phải code triển khai).
-7. `docs/phase0/DISPLAY_BENCHMARK.md` — kế hoạch chọn driver, buffer và benchmark màn hình.
-8. `docs/phase0/BOARD_CONFIGURATION.md`, `HARDWARE_PREFLIGHT.md`, `HARDWARE_BOOT_CHECKLIST.md` — cấu hình và kiểm tra phần cứng.
-9. Đọc source thực tế trước khi sửa: đặc biệt `main/app_main.cpp`, `main/wfs/wfs1_package_reader.*`, `web/app.js`, `web/device-compatibility.js`.
+3. `docs/RENDERING_PARITY_PLAN.md` — yêu cầu đồng bộ đồ họa Web↔ESP32, audit renderer và roadmap R0–R6.
+4. `docs/phase0/PHASE0_STATUS.md` — trạng thái Phase 0 và bằng chứng CI.
+5. `docs/phase0/WFS_V1_AUDIT.md` — hợp đồng WFS v1 được soi từ frontend.
+6. `docs/phase0/WFS_JSON_PARSER_DECISION.md` — quyết định thử nghiệm parser manifest.
+7. `docs/phase0/STORAGE_DESIGN.md` — hợp đồng thiết kế staging, A/B slot, metadata và phục hồi (chưa phải code triển khai).
+8. `docs/phase0/DISPLAY_BENCHMARK.md` — kế hoạch chọn driver, buffer và benchmark màn hình.
+9. `docs/phase0/BOARD_CONFIGURATION.md`, `HARDWARE_PREFLIGHT.md`, `HARDWARE_BOOT_CHECKLIST.md` — cấu hình và kiểm tra phần cứng.
+10. Đọc source thực tế trước khi sửa: đặc biệt `main/app_main.cpp`, `main/wfs/wfs1_package_reader.*`, `web/app.js`, `web/device-compatibility.js`.
 
 Không chỉ đọc hồ sơ rồi tự triển khai. Hãy kiểm tra branch và commit hiện tại trước khi thay đổi code.
 
