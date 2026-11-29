@@ -424,14 +424,34 @@ void test_string_length_boundaries() {
 
 void test_repeated_validation_after_failures() {
     const std::string layout = "{\"objects\":[]}";
-    const std::string valid = make_empty_manifest(layout);
-    std::string invalid = valid;
-    invalid.replace(invalid.find("\"text.basic\""), 12, "\"unknown.cap\"");
+    const std::string valid_manifest = make_one_asset_manifest(layout);
+    std::string invalid_manifest = valid_manifest;
+    const std::string asset_hash = digest_hex(kPixels);
+    const size_t hash_at = invalid_manifest.rfind(asset_hash);
+    assert(hash_at != std::string::npos);
+    invalid_manifest[hash_at] = invalid_manifest[hash_at] == '0' ? '1' : '0';
+
+    std::vector<ManifestAssetView> records(kWfsV1MaximumAssets);
+    ManifestWorkspace workspace{records.data(), records.size()};
+    ManifestLimits limits{};
     for (size_t i = 0; i < 100; ++i) {
-        expect("repeated invalid validation", invalid, layout, {}, 0,
-               ManifestError::kInvalidCapability);
-        expect("valid validation after failure", valid, layout, {}, 0,
-               ManifestError::kOk);
+        const auto invalid_bytes = make_package(invalid_manifest, layout, kPixels, 1);
+        PackageView package{};
+        assert(parse_package(invalid_bytes.data(), invalid_bytes.size(),
+                             sha256, nullptr, &package) == PackageError::kOk);
+        ManifestView output{};
+        assert(validate_manifest(package, limits, sha256, nullptr,
+                                 &workspace, &output) == ManifestError::kHashMismatch);
+        assert(output.asset_count == 0 && output.assets == nullptr &&
+               output.design_id_json == nullptr);
+        assert(records[0].asset_id[0] == '\0');
+
+        const auto valid_bytes = make_package(valid_manifest, layout, kPixels, 1);
+        assert(parse_package(valid_bytes.data(), valid_bytes.size(),
+                             sha256, nullptr, &package) == PackageError::kOk);
+        assert(validate_manifest(package, limits, sha256, nullptr,
+                                 &workspace, &output) == ManifestError::kOk);
+        assert(output.asset_count == 1 && output.assets == records.data());
     }
 }
 
