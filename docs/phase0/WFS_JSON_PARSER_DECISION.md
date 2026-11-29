@@ -7,7 +7,7 @@ Date: 2026-11-29
 
 Prototype a small, allocation-free, forward-only JSON reader dedicated to the WFS1 manifest. Do not use a general-purpose DOM as the first firmware implementation.
 
-The reader will consume the manifest byte span already exposed by `PackageView`. It will use a caller-owned bounded scratch buffer (no hidden heap allocation), a fixed maximum nesting depth, and a forward cursor. It will not copy the manifest or build a tree. It will extract only fields needed for package validation and skip unrelated JSON values safely.
+The reader will consume the manifest byte span already exposed by `PackageView`. It will use a caller-owned bounded scratch buffer (no hidden heap allocation), a fixed maximum nesting depth, and a forward cursor. It will not copy the manifest or build a tree. It extracts only fields needed for package validation. The frozen v1 manifest is closed to unknown fields, so unrecognized root/asset properties are rejected rather than silently skipped.
 
 This is a prototype choice, not a claim that a custom parser is automatically safer. It must be tested against malformed JSON, escaped strings, nesting limits, truncation and token/resource exhaustion. If complexity or correctness becomes poor, reconsider a maintained parser with an explicit memory cap and measured heap impact.
 
@@ -23,7 +23,7 @@ No conclusion is made here about ArduinoJson correctness or quality; it remains 
 - Reject invalid UTF-8, invalid JSON grammar, malformed escapes, trailing non-whitespace bytes and nesting beyond the configured limit. Duplicate required contract keys are rejected by the manifest-specific semantic parser (Gate B), because duplicate object names are syntactically valid JSON.
 - No recursion proportional to input; nesting depth is fixed and checked.
 - No heap allocation; caller supplies scratch storage and the API reports insufficient scratch capacity explicitly.
-- Parse top-level manifest fields and each asset record incrementally; do not store a token for every JSON value.
+- Parse top-level manifest fields and each asset record incrementally; do not store a token for every JSON value. Reject unknown manifest/asset fields because the current v1 contract is closed.
 - Compare hashes as exactly 64 hexadecimal characters, case-insensitively if the wire contract permits; otherwise freeze lowercase only after confirming exporter output.
 - Verify layout SHA-256 and each asset SHA-256 using the same injected hash callback model as the envelope reader.
 - Validate asset IDs are unique, encodings/media types are exactly those emitted by the exporter, dimensions are nonzero and within negotiated bitmap bounds, and `byteLength == width * height * 2` using overflow-safe arithmetic.
