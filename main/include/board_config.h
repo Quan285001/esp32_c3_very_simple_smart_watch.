@@ -1,9 +1,18 @@
 #pragma once
 
 // Central hardware configuration for the ESP32-C3 DevKitM-1 watch prototype.
-// Pin values are carried over as provisional references from the legacy
-// platformio.ini. Confirm the actual wiring and ESP32-C3 strap levels before
-// treating them as electrically approved.
+// Pin values are provisional references from the legacy platformio.ini.
+// Confirm actual wiring and reset-time strap levels before electrical approval.
+//
+// Board resource notes:
+// - GPIO2, GPIO8 and GPIO9 are strapping pins. GPIO2 is recommended pulled up
+//   due to reset-time glitches; GPIO8/9 also affect boot-mode selection.
+// - GPIO8 drives the DevKitM-1 addressable RGB LED.
+// - GPIO4..GPIO7 are JTAG signals; this design repurposes GPIO4/6/7.
+// - GPIO18/19 are USB D-/D+; GPIO20/21 are UART0 RX/TX.
+// - GPIO12..GPIO17 are normally used by SPI0/1 flash and are rejected below.
+// These multiplexing notes are not a substitute for checking the exact board
+// revision and peripheral configuration.
 
 namespace board {
 
