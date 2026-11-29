@@ -64,7 +64,7 @@ Strict host and ASan/UBSan tests cover no-auto-erase recovery statuses, one-time
 - Small persistent selection metadata is intended for NVS; package and face files are intended for LittleFS.
 - `PackageSource` and the POSIX/VFS reader provide bounded positional reads through `pread()`.
 - `PosixFdPackageWriter` provides sequential bounded writes through `pwrite()`, checks the expected final length, calls `fsync()`, and verifies file size.
-- The writer rejects `O_APPEND` descriptors. Its descriptor is caller-owned.
+- The writer rejects `O_APPEND` descriptors. Its descriptor is caller-owned. The LittleFS volume adapter also has host tests for invalid arguments, external-mount ownership, failed registration, idempotent same-path mount, conflicting mount rejection, no-auto-format/no-grow flags, volume-info outputs and unmount ownership. Strict host + ASan/UBSan passed in [run 46273339955](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46273339955). This tests the adapter's decisions through a stub, not a real LittleFS mount.
 - The storage layer must keep a verified package file immutable while a `PackageVerifyView` or any non-owning view into its bytes is in use.
 - Mount failure must not trigger automatic formatting. Use `format_if_mount_failed=false`.
 
