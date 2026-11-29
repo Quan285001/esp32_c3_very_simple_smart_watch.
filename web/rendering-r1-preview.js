@@ -36,7 +36,9 @@
       if (source.length > 256) return false;
       for (let i = 0; i < source.length; i += 1) {
         const code = source.charCodeAt(i);
-        if (code < 0x20 || code > 0x7e) return false;
+        if (code < 0x20 || code > 0x7e ||
+            (metrics.jsonEscapePolicy === 'reject-backslash-and-quote' &&
+             (code === 0x22 || code === 0x5c))) return false;
       }
     }
     const fontSize = Number(style.fontSize ?? metrics.lineHeight);

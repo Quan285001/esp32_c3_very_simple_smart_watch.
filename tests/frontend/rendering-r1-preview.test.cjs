@@ -90,6 +90,10 @@ test('drawText creates a bounded SVG path without HTML string injection', () => 
   }
 });
 
+test('R1 rejects JSON-escaped quote and backslash glyphs without a decode buffer', () => {
+  assert.equal(preview.buildPath('"', baseStyle, { width: 16, height: 16 }), null);
+  assert.equal(preview.buildPath('\\\\', baseStyle, { width: 16, height: 16 }), null);
+});
 test('unsupported characters, invalid boxes and oversized text are rejected', () => {
   assert.equal(preview.buildPath('é', baseStyle, { width: 40, height: 20 }), null);
   assert.equal(preview.buildPath('A', baseStyle, { width: 0, height: 20 }), null);

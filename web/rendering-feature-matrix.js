@@ -66,6 +66,7 @@ window.WFS_RENDERING_FEATURES = Object.freeze({
       "right"
     ],
     "lineBreak": "single-line-only",
-    "characterSet": "printable-ascii"
+    "characterSet": "printable-ascii",
+    "jsonEscapePolicy": "reject-backslash-and-quote"
   }
 });
