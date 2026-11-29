@@ -15,6 +15,7 @@ on:
     paths:
       - "main/wfs/**"
       - "main/storage/**"
+      - "main/rendering/**"
       - "tests/firmware/**"
       - "tests/fixtures/*.wfs"
       - ".github/workflows/firmware-host-tests.yml"

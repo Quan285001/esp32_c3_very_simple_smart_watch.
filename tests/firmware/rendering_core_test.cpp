@@ -191,6 +191,39 @@ void test_scene_composition_and_validation() {
     assert(render_scene_tile(tile, bad_type_scene) ==
            RenderError::kInvalidObjectType);
 
+    // Text objects resolve a bounded byte range and are prevalidated before
+    // the scene clears or draws into the destination tile.
+    uint8_t glyph_table[kBitmapFontTableBytes] = {};
+    const uint8_t glyph_a[7] = {
+        0x0eU, 0x11U, 0x11U, 0x1fU, 0x11U, 0x11U, 0x11U};
+    set_test_glyph(glyph_table, static_cast<uint8_t>('A'), glyph_a);
+    static constexpr char text_bytes[] = "A";
+    RenderObject text_object{};
+    text_object.z_index = 1;
+    text_object.type = RenderObjectType::kText;
+    text_object.flags = kRenderObjectVisible;
+    text_object.color_rgb565 = 0xffffU;
+    text_object.x = 120;
+    text_object.y = 120;
+    text_object.width = 16;
+    text_object.height = 16;
+    text_object.text_offset = 0U;
+    text_object.text_length = 1U;
+    text_object.text_scale = 1U;
+    text_object.text_alignment = TextAlign::kLeft;
+    const RenderSceneView text_scene{
+        0U, &text_object, 1U, text_bytes, 1U, glyph_table};
+    assert(render_scene_tile(tile, text_scene) == RenderError::kOk);
+    assert(pixels[4U * 16U + 1U] == 0xffffU);
+
+    for (uint16_t& pixel : pixels) pixel = 0x7777U;
+    text_object.text_offset = 1U;
+    const RenderSceneView bad_text_ref{
+        0U, &text_object, 1U, text_bytes, 1U, glyph_table};
+    assert(render_scene_tile(tile, bad_text_ref) ==
+           RenderError::kInvalidTextReference);
+    for (uint16_t pixel : pixels) assert(pixel == 0x7777U);
+
     RenderObject bad_flags = objects[0];
     bad_flags.flags = 0x80U;
     const RenderSceneView bad_flags_scene{0U, &bad_flags, 1U, nullptr, 0U, nullptr};
