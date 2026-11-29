@@ -398,7 +398,7 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 
 ## Gate D.7 — clock modes and text payload validation (2026-11-29)
 
-- **SOURCE + HOST TESTS COMMITTED / CI VERIFICATION PENDING.**
+- **SOURCE + TEST CASES COMMITTED / CI VERIFICATION PENDING.**
 - `clockMode` now accepts only the frontend's `analog`/`digital` pairing for the corresponding clock element; `hybrid` is rejected for the current firmware profile.
 - `timeFormat` is restricted to `12h` or `24h`. `showSeconds` and `showAmPm` require booleans and are digital-clock-only. AM/PM true requires 12-hour format; AM/PM false with 12-hour format is rejected, matching the browser compatibility gate.
 - `text` is limited to 256 decoded printable ASCII characters. JSON-escaped printable ASCII remains accepted; control escapes and non-ASCII text are rejected.
