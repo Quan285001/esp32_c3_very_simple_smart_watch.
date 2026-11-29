@@ -20,6 +20,13 @@ enum class PackageVerifyError : uint8_t {
     kLayoutFailure,
 };
 
+// Maximum caller-owned scratch arrays for the current WFS v1 limits. This is
+// computed from target ABI sizes at compile time; it excludes the package
+// input buffer, returned view descriptors, and the caller's task stack.
+constexpr size_t kWfsV1MaximumPackageVerifyWorkspaceBytes =
+    sizeof(ManifestAssetView) * kWfsV1MaximumAssets +
+    sizeof(LayoutObjectView) * kWfsV1MaximumLayoutObjects;
+
 struct PackageVerifyWorkspace {
     ManifestWorkspace manifest{};
     LayoutWorkspace layout{};
