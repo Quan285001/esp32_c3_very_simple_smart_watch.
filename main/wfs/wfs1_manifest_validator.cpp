@@ -37,6 +37,8 @@ public:
 
     ManifestError run(ManifestView* output) {
         if (data_ == nullptr || length_ == 0) return ManifestError::kNullInput;
+        if (length_ > limits_.max_manifest_bytes) return ManifestError::kManifestTooLarge;
+        if (package_.layout_length > limits_.max_layout_bytes) return ManifestError::kLayoutTooLarge;
         if (limits_.expected_profile_id == nullptr || limits_.max_assets > kWfsV1MaximumAssets ||
             limits_.max_bitmap_width == 0 || limits_.max_bitmap_height == 0) {
             return ManifestError::kUnexpectedToken;
@@ -126,7 +128,7 @@ public:
 
         uint8_t digest[32]{};
         if (!sha256_(package_.layout_json, package_.layout_length, digest, sha_context_)) {
-            return ManifestError::kHashMismatch;
+            return ManifestError::kSha256Failure;
         }
         if (!digest_matches_hex(digest, layout_hash_)) return ManifestError::kHashMismatch;
 
@@ -138,7 +140,7 @@ public:
             if (end > package_.asset_data_length) return ManifestError::kInvalidOffset;
             if (!sha256_(package_.asset_data + asset.offset, asset.byte_length,
                          digest, sha_context_)) {
-                return ManifestError::kHashMismatch;
+                return ManifestError::kSha256Failure;
             }
             StringToken hash_token{asset.sha256_hex, 64, nullptr, 0};
             if (!digest_matches_hex(digest, hash_token)) return ManifestError::kHashMismatch;
@@ -281,8 +283,9 @@ private:
             data_[position_] < '0' || data_[position_] > '9') return false;
         uint64_t value = 0;
         while (position_ < length_ && data_[position_] >= '0' && data_[position_] <= '9') {
-            value = value * 10U + static_cast<uint32_t>(data_[position_] - '0');
-            if (value > std::numeric_limits<uint32_t>::max()) return false;
+            const uint32_t digit = static_cast<uint32_t>(data_[position_] - '0');
+            if (value > (std::numeric_limits<uint32_t>::max() - digit) / 10U) return false;
+            value = value * 10U + digit;
             ++position_;
         }
         *output = static_cast<uint32_t>(value);
@@ -515,6 +518,9 @@ const char* manifest_error_name(ManifestError error) {
         case ManifestError::kNullOutput: return "null_output";
         case ManifestError::kNullWorkspace: return "null_workspace";
         case ManifestError::kSha256Unavailable: return "sha256_unavailable";
+        case ManifestError::kSha256Failure: return "sha256_failure";
+        case ManifestError::kManifestTooLarge: return "manifest_too_large";
+        case ManifestError::kLayoutTooLarge: return "layout_too_large";
         case ManifestError::kJsonSyntax: return "json_syntax";
         case ManifestError::kExpectedObject: return "expected_object";
         case ManifestError::kExpectedArray: return "expected_array";
