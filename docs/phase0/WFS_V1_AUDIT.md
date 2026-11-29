@@ -231,7 +231,7 @@ Run `node tests/tools/generate-wfs-v1-golden-image.cjs --write` to regenerate th
 
 CI: initial generation run [46214385590](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46214385590) passed all 16 frontend tests. After committing the image binary, run [46214483267](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46214483267) passed all 16 tests against both checked-in golden packages.
 
-**Scope limitation:** the current image fixture contains one asset at offset 0. Multiple assets, non-zero asset offsets, overlapping/out-of-range asset metadata, real browser Canvas rendering and the C++ firmware parser remain unverified.
+**Scope limitation:** this one-image fixture verifies a single asset at offset 0. The multi-image fixture below verifies a second asset at offset 8. Unequal-size assets, malformed asset metadata, real browser Canvas rendering and the C++ firmware parser remain unverified.
 
 ### Multiple-image WFS1 golden package — sequential asset offsets
 
@@ -262,13 +262,12 @@ Run `node tests/tools/generate-wfs-v1-golden-multi-image.cjs --write` to regener
 5. Keep firmware acceptance, storage durability, rollback and runtime rendering marked NOT VERIFIED until corresponding firmware and hardware tests exist.
 
 
-### Additional protocol-contract risks found in the capability handshake
+### Protocol-handshake constraints — current state
 
-- `connectWfsProtocol()` parses the CAPABILITIES response as JSON and stores it directly; no schema/type/range validator is run before upload code consumes it.
-- `buildWfsPackage()` uses truthy fallbacks for `bw`, `bh`, `assets` and `json` (`Number(value) || default`). Consequently, an advertised numeric zero is treated as “missing” for these fields and replaced with a default (240 for bitmap dimensions, 16 assets, 16,384 JSON bytes). By contrast, `obj` explicitly preserves integer zero, and a missing/non-positive `stage` blocks packaging.
-- `img` is coerced to boolean. The intended wire types, required/optional fields, meaning of zero, and behavior for malformed/unknown capability fields are not defined by a checked-in schema.
-- `waitForWfsMessage()` stores one waiter per response message type. The current upload flow is sequential, but concurrent requests expecting the same response type would replace the previous waiter. Firmware/client protocol use must preserve one in-flight request per response type unless the correlation model is redesigned.
-- Before firmware advertises capabilities, define and test a versioned capability schema. Decide explicitly whether zero means “unsupported”, “zero capacity” or “not supplied”; reject malformed numeric values rather than silently substituting a permissive fallback. Add handshake fixtures for missing, zero, negative, fractional, string and out-of-range values.
+- CAPABILITIES now has a strict 15-field version-1 JSON Schema and a runtime validator. `connectWfsProtocol()` validates the decoded response immediately and fails the WFS handshake closed on malformed or contradictory values.
+- `buildWfsPackage()` consumes the validated `bw`, `bh`, `obj`, `assets`, `json`, `img`, `stage`, `el` and `wc` values directly; missing/zero values are no longer replaced by permissive defaults.
+- The canonical valid CAPABILITIES fixture and malformed-response tests are recorded in section 7 below. Firmware-side CAPABILITIES construction is still pending.
+- `waitForWfsMessage()` stores one waiter per response message type. The current upload flow is sequential, but concurrent requests expecting the same response type would replace the previous waiter. Preserve one in-flight request per response type unless the correlation model is redesigned; this constraint still needs protocol-level tests.
 
 
 ## 7. CAPABILITIES contract — implemented in frontend
