@@ -90,8 +90,11 @@ Snapshot cập nhật ngày 2026-11-29:
 - `ESP_ERR_NVS_NO_FREE_PAGES` và `ESP_ERR_NVS_NEW_VERSION_FOUND` được báo thành trạng thái cần phục hồi. Không tự động erase/format.
 - Nếu namespace open thất bại sau khi NVS init thành công, có thể gọi lại `begin()` để thử open mà không chạy init lần nữa.
 - Nếu write/commit khiến backend không còn usable, session đóng và mở lại namespace trước khi trả lỗi gốc. Caller vẫn phải coi thao tác save là thất bại.
-- Host strict + ASan/UBSan PASS: [46271967156](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271967156). ESP-IDF 5.3.2 compile/link PASS: [46271821872](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271821872).
-- Chưa tích hợp helper vào `app_main()`; chưa kiểm tra NVS trên flash vật lý hoặc tình huống mất điện.
+- `app_main()` đã gọi session sau Arduino initialization để load metadata read-only; không tạo record mặc định và không erase NVS. ESP-IDF 5.3.2 compile/link cho boot integration PASS: [46272961497](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46272961497).
+- Host strict + ASan/UBSan cho session và kiểm tra không tự động erase trên hai trạng thái recovery PASS: [46272907094](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46272907094). ESP-IDF build trước đó cho session PASS: [46271821872](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271821872).
+- LittleFS volume mount ownership tests strict + ASan/UBSan PASS: [46273339955](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46273339955). Chỉ kiểm tra adapter bằng stub; chưa mount flash vật lý.
+- LittleFS 1.23.3 VFS source audit xác nhận `pread`, `pwrite`, `fsync`, `fcntl(F_GETFL)` và `fstat` (nếu `CONFIG_LITTLEFS_USE_ONLY_HASH=n`, mặc định). Vì vậy có thể tái sử dụng POSIX package reader/writer hiện tại trên descriptor từ LittleFS VFS, tránh tạo bản sao code I/O.
+- Chưa kiểm tra NVS/LittleFS trên flash vật lý, tình huống mất điện, wear/fragmentation hoặc khả năng chịu lỗi thực tế.
 
 ## 0.4. Cách đọc các phần tương lai
 
