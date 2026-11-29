@@ -42,7 +42,7 @@ Added `main/storage/nvs_metadata_session.h/.cpp` as the application-facing owner
 - `end()` closes only the namespace handle; it does not deinitialize or erase global NVS. The destructor closes an open handle.
 - This module is not yet called by `app_main()`. Boot integration, error policy/UI, and actual flash persistence remain future work.
 
-Strict host and ASan/UBSan tests cover no-auto-erase recovery statuses, one-time global initialization, retrying a failed namespace open, empty load, alternating saves, readback selection, commit failure followed by handle reopen, and reading the persisted winner. ESP-IDF build status is pending CI.
+Strict host and ASan/UBSan tests cover no-auto-erase recovery statuses, one-time global initialization, retrying a failed namespace open, empty load, alternating saves, readback selection, commit failure followed by handle reopen, and reading the persisted winner. Host strict + ASan/UBSan passed in [run 46271967156](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271967156); ESP-IDF 5.3.2 compile/link passed in [run 46271821872](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271821872).
 
 ## 2B. ESP-IDF NVS metadata backend
 
