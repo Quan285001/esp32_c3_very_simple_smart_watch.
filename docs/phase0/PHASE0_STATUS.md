@@ -580,7 +580,21 @@ Added `main/storage/boot_storage_coordinator.h/.cpp`.
 - Host tests cover newest-first ordering, equal-generation collapse/conflict, ambiguous generation order, NVS session candidate access and rollback to the previous valid face.
 
 Evidence:
-- Firmware host strict + ASan/UBSan: PASS — [run 46286650737](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286650737).
+- Firmware host strict + ASan/UBSan: PASS — [run 46286974145](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286974145).
 - ESP-IDF 5.3.2 compile/link: PASS — [run 46286385545](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286385545). This build includes the new metadata candidate API and boot coordinator source, but proves compile/link only.
 
 **Still incomplete:** no concrete backend currently joins LittleFS mount, NVS candidate loading, package verification and the coordinator in `app_main()`. Stale `.part` cleanup, full apply/rollback, visible built-in fallback rendering and physical degraded boot remain unimplemented. The partition label/size must not be guessed; read actual flash capacity with `esptool --chip esp32c3 -p PORT flash-id` before final partition sizing. Physical LittleFS/NVS persistence and power-cut behavior remain BLOCKED.
+
+
+## Rendering R1 semantics baseline — 2026-11-29
+
+**DOCUMENTED / IMPLEMENTATION NOT STARTED.**
+
+`docs/handbook/RENDERING.md` now defines deterministic R1 rules for:
+- 240×240 coordinates, round-half-away-from-zero, half-open rectangle bounds and circular-aperture pixel-center clipping;
+- stable object order (ascending integer z-index, source order tie-break), opaque-only objects and identity transforms;
+- opaque RGB888 colors, high-bit RGB565 truncation and little-endian golden byte serialization;
+- filled axis-aligned rectangles, filled circles and fixed bitmap text;
+- WFS Mono 5x7 v1 metrics: printable ASCII U+0020–U+007E, 5×7 glyphs, 6-pixel advance, 8-pixel line height, integer scales 1–4 and explicit alignment.
+
+The proposed font source is Adafruit GFX classic 5x7 ASCII under BSD 3-Clause. Only the font data is a candidate; no Adafruit GFX runtime dependency is selected. The converted project font asset is not yet committed or hash-pinned. R1 still needs the C/C++ raster implementation, shared feature matrix enforcement in exporter/validator, and golden test scenes before acceptance. R2 native/WASM parity has not started.
