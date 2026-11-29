@@ -59,7 +59,7 @@ Ideas in this directory do not automatically enter the active development plan. 
 
 | ID | Idea | Importance | Current priority | Status | Suggested timing |
 |---|---|---:|---:|---|---|
-| RENDER-001 | Shared JavaScript watch-face source for Web and ESP32 | HIGH | LOW | IDEA | Research after the Phase 0 foundation is stable |
+| RENDER-001 | Shared JavaScript watch-face source for Web and ESP32 | HIGH | LOW | DEFERRED | Retained as history; see active `docs/RENDERING_PARITY_PLAN.md` |
 | FONT-001 | Shared bitmap font assets for Web and ESP32 | HIGH | LOW | IDEA | Research after Phase 0 and WFS asset contract are stable |
 
 Use stable IDs in filenames and document headings. Do not reuse an ID for a different idea.
