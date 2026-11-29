@@ -235,3 +235,14 @@ Workspace: `long_term_vision/`
 - **Current-phase rule:** do not add `lv_font_conv` or LVGL to firmware, or change the WFS asset format, during Phase 0.
 
 The vision workspace records possible futures. Phase 0 remains governed only by its existing gates and evidence.
+
+
+## P0-D — manifest validation planning update (2026-11-29)
+
+- [x] Source-inspect the actual `buildWfsPackage()` manifest and RGB565LE asset-table construction; findings recorded in `docs/phase0/WFS_V1_AUDIT.md` section 8.
+- [x] Record the exact distinction between package payload SHA-256, layout SHA-256 and per-asset SHA-256, plus asset offsets relative to the concatenated asset region.
+- [ ] Implement bounded manifest parsing and semantic validation in C++.
+- [ ] Verify layout hash, asset hashes, asset ranges/overlap, header asset count and deduplicated references.
+- [ ] Add malformed-manifest/asset fixtures and host tests before wiring this into transfer/storage.
+
+Current reader remains an envelope/integrity reader only. No manifest semantics, JSON layout validation, storage integration or hardware behavior is claimed. Keep Phase 0 hardware checks marked pending until the actual ESP32-C3 is available.
