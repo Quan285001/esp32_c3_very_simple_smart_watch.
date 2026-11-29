@@ -26,12 +26,13 @@
 
 1. `README.md` — mục tiêu, build system và cách chạy cơ bản.
 2. File này — ngữ cảnh tổng thể, hiện trạng, mục tiêu, vấn đề và kế hoạch.
-3. `docs/RENDERING_PARITY_PLAN.md` — yêu cầu đồng bộ đồ họa Web↔ESP32, audit renderer và roadmap R0–R6.
-4. `docs/phase0/PHASE0_STATUS.md` — trạng thái Phase 0 và bằng chứng CI.
-5. `docs/phase0/WFS_V1_AUDIT.md` — hợp đồng WFS v1 được soi từ frontend.
-6. `docs/phase0/WFS_JSON_PARSER_DECISION.md` — quyết định thử nghiệm parser manifest.
-7. `docs/phase0/STORAGE_DESIGN.md` — hợp đồng thiết kế staging, A/B slot, metadata và phục hồi (chưa phải code triển khai).
-8. `docs/phase0/DISPLAY_BENCHMARK.md` — kế hoạch chọn driver, buffer và benchmark màn hình.
+3. `docs/handbook/index.html` — Project Technical Handbook: bản đồ kiến trúc, cấu trúc repository, luồng dữ liệu, trạng thái và hướng dẫn reviewer.
+4. `docs/handbook/RENDERING.md` — Rendering Specification & Engineering Plan chi tiết, gồm parity contract và roadmap R0–R6.
+5. `docs/phase0/PHASE0_STATUS.md` — trạng thái Phase 0 và bằng chứng CI.
+6. `docs/phase0/WFS_V1_AUDIT.md` — hợp đồng WFS v1 được soi từ frontend.
+7. `docs/phase0/WFS_JSON_PARSER_DECISION.md` — quyết định thử nghiệm parser manifest.
+8. `docs/phase0/STORAGE_DESIGN.md` — hợp đồng thiết kế staging, A/B slot, metadata và phục hồi (chưa phải code triển khai).
+9. `docs/phase0/DISPLAY_BENCHMARK.md` — kế hoạch chọn driver, buffer và benchmark màn hình.
 9. `docs/phase0/BOARD_CONFIGURATION.md`, `HARDWARE_PREFLIGHT.md`, `HARDWARE_BOOT_CHECKLIST.md` — cấu hình và kiểm tra phần cứng.
 10. Đọc source thực tế trước khi sửa: đặc biệt `main/app_main.cpp`, `main/wfs/wfs1_package_reader.*`, `web/app.js`, `web/device-compatibility.js`.
 
@@ -1998,7 +1999,7 @@ The current branch was source-inspected on 2026-11-29. The rendering path has **
 
 ## Updated technical direction
 
-See `docs/RENDERING_PARITY_PLAN.md` for the normative requirement, audit, architecture, staged plan and acceptance criteria.
+See `docs/handbook/RENDERING.md` for the normative requirement, audit, architecture, staged plan and acceptance criteria.
 
 Preferred prototype: a small project-owned C/C++ rasterization core compiled to WebAssembly for the browser preview and native C++ for firmware/host tests. It must use a bounded API and must not depend on DOM, browser APIs or privileged device services. This is a candidate to validate, not a frozen decision: measure WASM size/integration and ESP32-C3 RAM, Flash, stack and CPU. If unsuitable, use separate renderers that conform to the same versioned Rendering Specification and pass the same golden-image tests.
 
