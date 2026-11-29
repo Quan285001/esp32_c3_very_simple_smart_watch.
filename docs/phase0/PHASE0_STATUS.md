@@ -46,11 +46,11 @@ Source references:
 
 ## P0-D Gate A — bounded JSON syntax validation
 
-- **IMPLEMENTED / INITIAL HOST TEST PASS / GOLDEN PACKAGE INTEGRATION PENDING.**
+- **IMPLEMENTED / HOST TEST PASS / GOLDEN PACKAGE INTEGRATION PASS / ESP-IDF BUILD PENDING.**
 - Added `main/wfs/wfs1_json_validator.h/.cpp`: no heap allocation, no DOM/token array, explicit byte span, maximum nesting depth 8, JSON grammar, UTF-8 and escape/surrogate validation.
 - Added `tests/firmware/wfs1_json_validator_test.cpp` for grammar, Unicode, number syntax, trailing data and depth boundary.
 - Initial host run [46223301344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223301344) passed under C++17 strict warnings.
-- Follow-up tests now also validate the manifest JSON spans in all three golden WFS1 packages. The corresponding latest workflow is pending.
+- Follow-up host run [46223361245](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223361245) passed with the validator linked into the package-reader tests; manifest spans in all three golden WFS1 packages are syntax-checked.
 - Duplicate required-key detection belongs to Gate B: duplicate JSON object names are syntactically legal, but duplicate WFS contract fields must be rejected by the semantic parser.
 - Gate B field extraction, version/type checks, layout/asset hashes and Gate C adversarial range/count tests are not implemented yet.
 
