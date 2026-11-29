@@ -465,3 +465,4 @@ Host verification: run [46237199584](https://github.com/Quan285001/esp32_c3_very
 4. Add a package verification orchestrator that runs envelope → manifest → layout in order and only publishes a complete verified view on success.
 5. Wire the ESP-IDF mbedTLS SHA callback, then measure target stack/heap/CPU with maximum negotiated limits. Keep BLE/storage/apply integration blocked until this verifier is complete.
 
+ESP-IDF build integration for the first layout structural pass also passed on run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504), source snapshot `e2b3228b0aca2359d044da9decc778c7ec918982`. This does not close the nested-property or target-resource gates.
