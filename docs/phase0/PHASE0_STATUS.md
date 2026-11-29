@@ -432,3 +432,13 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 - Host strict + ASan/UBSan workflow [46244319225](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244319225) passed source-read boundary tests, streaming reader tests for all three golden packages, existing manifest/layout suites, complete streaming verification, asset/layout hash mismatch cases, workspace reuse, and 768 deterministic package mutations.
 - ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build [46244241620](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244241620) passed for source snapshot `59dcc1a56f797c300db6f78826980541f519d4e3` (compile/link only).
 - **Still open:** implement and test the LittleFS-backed `read_at` adapter; execute the SHA known-answer test on hardware; measure actual peak stack/heap/CPU and read latency; integrate Verify as a hard gate after BLE staging. BLE transfer, storage lifecycle, apply/rollback and physical-board behavior remain unimplemented or unverified.
+
+
+## Gate E.2 — POSIX VFS file-backed package source (2026-11-29)
+
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PASS / ACTUAL LITTLEFS RUNTIME BLOCKED.**
+- Added `PosixFdPackageSourceContext` and `init_posix_fd_package_source()`. It wraps an already-open regular VFS file descriptor as a `PackageSource`, obtains its length with `fstat`, and uses bounded `lseek` + exact `read` loops. `EINTR` is retried; EOF/short read fails closed.
+- The adapter does not own or close the descriptor. The descriptor and context must remain alive for the entire verification. Because `lseek()+read()` share the file position, the descriptor must be exclusively owned during verification; concurrent reads on the same descriptor are not supported.
+- Host tests cover regular-file offset reads, exact tail reads, invalid descriptor/arguments, short reads after truncation, and offsets that cannot be represented by `off_t`. The full streaming verifier was also exercised against a real host temporary file descriptor.
+- Host strict + ASan/UBSan run [46244718192](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244718192) passed the complete suite, including POSIX file-backed streaming verification. Firmware build [46244619863](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244619863) passed with the adapter registered in the ESP-IDF component (compile/link only).
+- **Boundary:** this is a generic POSIX/VFS adapter compatible in principle with an ESP-IDF LittleFS VFS descriptor. No LittleFS partition has been mounted and no physical flash file has been read on the board. Target-specific seek/read behavior and latency remain unverified.
