@@ -15,6 +15,10 @@ using namespace watch::wfs::v1;
 
 namespace {
 
+bool fail_sha256(const uint8_t*, size_t, uint8_t[32], void*) {
+    return false;
+}
+
 bool sha256(const uint8_t* data, size_t length, uint8_t output[32], void*) {
     EVP_MD_CTX* ctx = EVP_MD_CTX_new();
     if (ctx == nullptr) return false;
@@ -305,6 +309,22 @@ void test_asset_count_scratch_and_range_rejections() {
     const size_t gap_offset = gap.find("\"offset\":8");
     gap.replace(gap_offset, std::string("\"offset\":8").size(), "\"offset\":9");
     expect("gap in asset region", gap, layout, two_pixels, 2, ManifestError::kInvalidOffset);
+    std::vector<uint8_t> trailing = kPixels;
+    trailing.push_back(0xaa);
+    expect("trailing asset bytes", one, layout, trailing, 1,
+           ManifestError::kAssetDataLengthMismatch);
+}
+
+void test_hash_callback_failure() {
+    const std::string layout = "{\\"objects\\":[]}";
+    const auto bytes = make_package(make_empty_manifest(layout), layout, {}, 0);
+    PackageView package{};
+    assert(parse_package(bytes.data(), bytes.size(), sha256, nullptr, &package) == PackageError::kOk);
+    ManifestWorkspace workspace{};
+    ManifestView output{};
+    assert(validate_manifest(package, ManifestLimits{}, fail_sha256, nullptr,
+                             &workspace, &output) == ManifestError::kSha256Failure);
+    assert(output.design_id_json == nullptr && output.asset_count == 0);
 }
 
 void test_output_is_empty_on_failure() {
@@ -329,6 +349,7 @@ int main() {
     test_root_contract_rejections();
     test_asset_field_and_integrity_rejections();
     test_asset_count_scratch_and_range_rejections();
+    test_hash_callback_failure();
     test_output_is_empty_on_failure();
     std::cout << "WFS1 manifest validator tests: PASS\n";
     return 0;
