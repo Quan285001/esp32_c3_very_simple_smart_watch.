@@ -30,6 +30,20 @@ The host fake backend models writes as pending until commit and tests empty init
 
 The NVS adapter must use a dedicated namespace and two short keys, must not initialize or erase the global NVS partition itself, and must preserve the distinction between `ESP_ERR_NVS_NOT_FOUND` and actual read errors. Use `nvs_set_blob()`, `nvs_commit()`, and read-back verification. Espressif documents that set operations are not guaranteed persistent until commit; a successful commit is the required success boundary. No two-key atomicity guarantee is assumed. See the ESP-IDF 5.3.2 NVS API reference: https://docs.espressif.com/projects/esp-idf/en/v5.3.2/esp32/api-reference/storage/nvs_flash.html.
 
+## 2C. NVS metadata session and handle lifecycle
+
+Added `main/storage/nvs_metadata_session.h/.cpp` as the application-facing owner for the NVS namespace handle.
+
+- `begin()` calls `nvs_flash_init()` once per session object, then opens the dedicated `watch_face` namespace in read/write mode.
+- `ESP_ERR_NVS_NO_FREE_PAGES` and `ESP_ERR_NVS_NEW_VERSION_FOUND` are surfaced as `kRecoveryRequired`. The module never calls `nvs_flash_erase()` or formats NVS automatically.
+- If global initialization fails, the same session object does not silently retry it. If namespace opening fails after successful global initialization, a later `begin()` can retry only the namespace open.
+- `load()` and `save()` construct the portable two-copy store over the owned NVS handle. Calls must be serialized.
+- If a write/commit error poisons the backend, the session closes and reopens the namespace before returning. The original store error is still returned; the caller must not treat the requested update as successful. A later load can inspect whichever record actually survived.
+- `end()` closes only the namespace handle; it does not deinitialize or erase global NVS. The destructor closes an open handle.
+- This module is not yet called by `app_main()`. Boot integration, error policy/UI, and actual flash persistence remain future work.
+
+Strict host and ASan/UBSan tests cover no-auto-erase recovery statuses, one-time global initialization, retrying a failed namespace open, empty load, alternating saves, readback selection, commit failure followed by handle reopen, and reading the persisted winner. ESP-IDF build status is pending CI.
+
 ## 2B. ESP-IDF NVS metadata backend
 
 Added `main/storage/nvs_active_face_metadata_backend.h/.cpp` and registered it with the firmware component.
