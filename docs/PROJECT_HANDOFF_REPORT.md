@@ -1,7 +1,7 @@
 # Project Handoff Snapshot — ESP32-C3 Smart Watch
 
 > **Branch:** firmware/phase0-foundation  
-> **Audited source baseline:** f69e7d9abb49b90ca6c4e1e415e35f3615c1e803  
+> **Audited source baseline:** 019d8d2cadfa19c3839cb7b5352a64a098d4bdb9  
 > **Snapshot date:** 2026-11-29  
 > **Purpose:** concise transfer status and verification index; not a second architecture handbook.
 
@@ -47,7 +47,6 @@ Source presence is not proof of target runtime. app_main.cpp currently initializ
 |---|---|
 | Source inventory / API review | SOURCE-INSPECTED |
 | Firmware host tests + ASan/UBSan | PASS — run [46283322347](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322347), including 65,535 asset-count rejection and non-owning view lifetime scope tests |
-| ESP-IDF compile/link | PASS — run [46283005704](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283005704), compile/link only |
 | Face staging strict host tests + ASan/UBSan | PASS — run [46283322346](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322346) |
 | ESP-IDF 5.3.2 compile/link after ownership-contract changes | PASS — run [46283005704](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283005704); test-only follow-up does not change firmware objects |
 | Hardware tests | BLOCKED — board unavailable |
@@ -56,12 +55,11 @@ Do not copy old workflow PASS claims forward without checking the exact commit/r
 
 ## Immediate next work
 
-1. Complete lifetime contract and adversarial header tests for the WFS package verifier.
-2. Keep LittleFS mount failure non-destructive; later integrate a no-reboot degraded/fallback boot path and test it at application level.
-3. Keep the active face selected until verified inactive-slot publication and metadata commit can be made one recoverable lifecycle.
-4. Implement BLE only after storage/ACK boundaries are clear; decide pairing/bonding from the selected stack's actual cost and capabilities.
-5. Start Rendering R1 with a narrow exact-match subset: solid background, bitmap-font text, filled rectangle and circle. See the rendering reference for acceptance criteria.
-6. Before final flash/partition sizing or flashing, obtain actual flash capacity with esptool --chip esp32c3 -p PORT flash-id.
+1. Integrate the existing LittleFS adapter into a boot/storage coordinator with a no-reboot degraded mode and independent built-in fallback face; add application-level failure tests.
+2. Complete the recoverable inactive-slot → metadata commit → apply/rollback lifecycle without modifying the active face before verification.
+3. Implement BLE only after storage/ACK boundaries are clear; decide pairing/bonding from the selected stack's actual cost and capabilities.
+4. Start Rendering R1 with the narrow exact-match subset: solid background, bundled bitmap-font text, filled rectangle/circle and RGB565; proceed to R2 only after semantics are explicit.
+5. When the board is available, run flash-id before final partition sizing, then perform hardware boot, NVS/LittleFS, panel and resource measurements.
 
 ## Evidence and handoff rules
 
