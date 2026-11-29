@@ -32,6 +32,29 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libssl-dev
 
+      - name: Compile bounded random-access package source tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \\
+            -Imain/wfs \\
+            main/wfs/wfs1_package_source.cpp \\
+            tests/firmware/wfs1_package_source_test.cpp \\
+            -o /tmp/wfs1_package_source_test
+
+      - name: Run bounded random-access package source tests
+        run: /tmp/wfs1_package_source_test
+
+      - name: Compile and run package source tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \\
+            -fsanitize=address,undefined -fno-omit-frame-pointer \\
+            -Imain/wfs \\
+            main/wfs/wfs1_package_source.cpp \\
+            tests/firmware/wfs1_package_source_test.cpp \\
+            -o /tmp/wfs1_package_source_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \\
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \\
+            /tmp/wfs1_package_source_sanitized
+
       - name: Compile portable C++ package reader
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
