@@ -55,7 +55,7 @@
     'v','upload','pid','cw','ch','cs','bw','bh','obj','assets','json',
     'img','stage','el','wc'
   ]);
-  const ELEMENT_CODES = new Set(['t','dc','ac','d','w','s','i','v']);
+  const CAPABILITY_ELEMENT_CODES = new Set(['t','dc','ac','d','w','s','i','v']);
 
   function validateCapabilities(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -100,7 +100,7 @@
       throw new TypeError('WFS el must be a comma-separated element-code string.');
     }
     const elementCodes = value.el === '' ? [] : value.el.split(',');
-    if (elementCodes.some(code => !ELEMENT_CODES.has(code)) ||
+    if (elementCodes.some(code => !CAPABILITY_ELEMENT_CODES.has(code)) ||
         new Set(elementCodes).size !== elementCodes.length ||
         elementCodes.some(code => code.trim() !== code)) {
       throw new RangeError('WFS el contains an unknown, repeated or non-canonical element code.');
