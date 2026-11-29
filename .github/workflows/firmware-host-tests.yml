@@ -185,7 +185,6 @@ jobs:
             -Imain/rendering \
             main/rendering/rendering_core.cpp \
             tests/firmware/rendering_golden_scene.cpp \
-            tests/firmware/rendering_golden_scene.cpp \
             tests/firmware/rendering_golden_test.cpp \
             -lcrypto -o /tmp/rendering_golden_test
           /tmp/rendering_golden_test
@@ -196,6 +195,7 @@ jobs:
             -fsanitize=address,undefined -fno-omit-frame-pointer \
             -Imain/rendering \
             main/rendering/rendering_core.cpp \
+            tests/firmware/rendering_golden_scene.cpp \
             tests/firmware/rendering_golden_test.cpp \
             -lcrypto -o /tmp/rendering_golden_sanitized
           ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
