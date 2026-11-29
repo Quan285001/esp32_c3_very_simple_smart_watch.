@@ -49,24 +49,12 @@ test('single-glyph SVG path uses the same R1 centering and bitmap rows', () => {
     'M' + (5 + firstColumn) + ' 4h1v1h-1Z'));
 });
 
-test('multiline layout uses R1 line advance and vertical block centering', () => {
-  const geometry = preview.buildPath(
-    'A\n1',
-    { ...baseStyle, textAlign: 'left' },
-    { width: 24, height: 20 }
-  );
-  assert.ok(geometry);
-  const font = global.WFS_RENDERING_ASSETS.wfsMono5x7V1;
-  const firstSetColumn = (character) => {
-    const offset = (character.charCodeAt(0) - font.firstCodepoint) * font.glyphHeight;
-    const bits = font.rows[offset];
-    for (let column = 0; column < font.glyphWidth; column += 1) {
-      if ((bits & (1 << (font.glyphWidth - 1 - column))) !== 0) return column;
-    }
-    return -1;
-  };
-  assert.ok(geometry.path.includes('M' + firstSetColumn('A') + ' 2'));
-  assert.ok(geometry.path.includes('M' + firstSetColumn('1') + ' 10'));
+test('R1 WFS layout preview rejects escaped line breaks', () => {
+  assert.equal(preview.isCompatible(baseStyle, 'A\\n1'), false);
+  assert.equal(preview.buildPath('A\\n1', baseStyle,
+    { width: 24, height: 20 }), null);
+  assert.ok(preview.buildPath('A1', baseStyle,
+    { width: 24, height: 20 }));
 });
 
 test('drawText creates a bounded SVG path without HTML string injection', () => {

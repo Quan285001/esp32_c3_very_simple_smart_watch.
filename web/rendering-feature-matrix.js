@@ -64,7 +64,7 @@ window.WFS_RENDERING_FEATURES = Object.freeze({
       "center",
       "right"
     ],
-    "lineBreak": "LF",
+    "lineBreak": "single-line-only",
     "characterSet": "printable-ascii"
   }
 });

@@ -17,7 +17,7 @@
     return Math.sign(value) * Math.floor(Math.abs(value) + 0.5);
   }
 
-  function isCompatible(style) {
+  function isCompatible(style, text) {
     const font = getAssets();
     const metrics = getMetrics();
     if (!font || !metrics || !style || style.fontFamily !== FONT_ID ||
@@ -30,6 +30,14 @@
         !Array.isArray(font.rows) ||
         font.rows.length !== metrics.glyphCount * metrics.glyphHeight) {
       return false;
+    }
+    if (arguments.length > 1) {
+      const source = String(text ?? '');
+      if (source.length > 256) return false;
+      for (let i = 0; i < source.length; i += 1) {
+        const code = source.charCodeAt(i);
+        if (code < 0x20 || code > 0x7e) return false;
+      }
     }
     const fontSize = Number(style.fontSize ?? metrics.lineHeight);
     const scale = fontSize / metrics.lineHeight;
@@ -44,7 +52,7 @@
   }
 
   function buildPath(text, style, box) {
-    if (!isCompatible(style) || !box) return null;
+    if (!isCompatible(style, text) || !box) return null;
     const font = getAssets();
     const metrics = getMetrics();
     const width = roundHalfAwayFromZero(Number(box.width));

@@ -63,7 +63,7 @@
       "center",
       "right"
     ],
-    "lineBreak": "LF",
+    "lineBreak": "single-line-only",
     "characterSet": "printable-ascii"
   }
 }
