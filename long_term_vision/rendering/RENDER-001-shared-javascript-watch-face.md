@@ -1,5 +1,7 @@
 # RENDER-001 — Shared JavaScript Watch-Face Source for Web and ESP32
 
+> Historical exploration. The current rendering parity requirements and accepted research direction are maintained in [Project Technical Handbook](../../docs/handbook/index.html#rendering) and [Rendering Engineering Reference](../../docs/handbook/RENDERING.md). This idea remains DEFERRED; do not treat it as an implementation proposal.
+
 - **Status:** DEFERRED — replaced as primary parity direction by a bounded shared C/C++ raster-core feasibility study
 - **Importance:** HIGH
 - **Current priority:** LOW (do not implement an embedded JS engine for visual parity)
