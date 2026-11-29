@@ -359,3 +359,12 @@ Source evidence: `web/app.js` blob `c3970733618dae31ca8337d55ad6f4e7e8a3172a`, `
 **Important:** the C++ reader currently validates only the 64-byte envelope, payload length, header CRC32 and payload SHA-256. It exposes the manifest/layout/asset byte spans but does not parse the manifest, verify `layoutSha256`, check asset offsets/ranges/overlap, validate per-asset SHA-256, or correlate header asset count with the manifest. Those are explicitly pending; a valid envelope is not yet a semantically valid watch-face package.
 
 Next implementation unit: a bounded, allocation-controlled manifest parser/validator. Before selecting a JSON library, compare its allocation behavior and memory cost against the ESP32-C3 budget; do not introduce an unbounded DOM parser by default. The validator must reject duplicate asset IDs, unknown encodings/media types, zero or excessive dimensions, multiplication overflow in width×height×2, out-of-range/overlapping asset spans, incorrect per-asset hashes, incorrect layout hash, and header/manifest asset-count mismatch. It must also accept legitimate deduplicated object references to the same asset record.
+
+
+## 9. Gate A JSON syntax validator — 2026-11-29
+
+A dedicated no-allocation JSON syntax validator now exists at `main/wfs/wfs1_json_validator.h/.cpp`. It validates the manifest as a bounded byte span with maximum container depth 8, strict JSON number grammar, UTF-8 validity, escape handling and Unicode surrogate pairing. It does not construct a DOM or allocate a token list.
+
+The generic syntax layer intentionally accepts duplicate object keys because JSON grammar itself permits them. The WFS1 manifest-specific parser in Gate B must reject duplicate required/recognized contract keys, including duplicates expressed through escaped key spellings.
+
+Initial host test run [46223301344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223301344) passed. A follow-up host test now also runs syntax validation against the manifest section of all three golden packages; its result is pending. This validator does not yet establish manifest semantic validity or asset safety.
