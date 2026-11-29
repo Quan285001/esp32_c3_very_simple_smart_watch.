@@ -150,7 +150,7 @@ public:
         output->name_json_length = name_.quoted_length;
         output->required_capabilities = capabilities_;
         output->asset_count = asset_count_;
-        output->assets = workspace_.assets;
+        output->assets = asset_count_ == 0 ? nullptr : workspace_.assets;
         return ManifestError::kOk;
     }
 
@@ -232,6 +232,7 @@ private:
             } else if (c >= 0x80U) {
                 return false;
             }
+            if (c == 0) return false;
             if (out + 1 >= capacity) return false;
             output[out++] = static_cast<char>(c);
         }
@@ -254,7 +255,7 @@ private:
                         first = static_cast<uint16_t>((first << 4U) | hex_value(h));
                     }
                     if (first >= 0xd800U && first <= 0xdbffU) {
-                        if (token.length - i - 6 < 6 ||
+                        if (token.length - i - 1 < 6 ||
                             token.content[i + 1] != '\\' ||
                             token.content[i + 2] != 'u') return 0;
                         i += 2;
@@ -342,6 +343,8 @@ private:
         while (true) {
             if (asset_count_ >= limits_.max_assets ||
                 asset_count_ >= kWfsV1MaximumAssets) return ManifestError::kTooManyAssets;
+            if (workspace_.assets == nullptr ||
+                asset_count_ >= workspace_.asset_capacity) return ManifestError::kScratchTooSmall;
             ManifestAssetView asset{};
             const ManifestError error = parse_asset(&asset);
             if (error != ManifestError::kOk) return error;
@@ -479,7 +482,7 @@ ManifestError validate_manifest(
     if (output == nullptr) return ManifestError::kNullOutput;
     *output = ManifestView{};
     if (workspace == nullptr) return ManifestError::kNullWorkspace;
-    *workspace = ManifestWorkspace{};
+    // The workspace storage belongs to the caller; do not replace its pointer/capacity.
     if (package.manifest_json == nullptr || package.layout_json == nullptr ||
         (package.asset_data == nullptr && package.asset_data_length != 0)) {
         return ManifestError::kNullInput;
@@ -490,7 +493,13 @@ ManifestError validate_manifest(
     const ManifestError result = parser.run(output);
     if (result != ManifestError::kOk) {
         *output = ManifestView{};
-        *workspace = ManifestWorkspace{};
+        // Clear only records the parser could have touched, preserving the
+        // caller's scratch pointer and capacity for a subsequent attempt.
+        if (workspace->assets != nullptr) {
+            for (size_t i = 0; i < workspace->asset_capacity && i < kWfsV1MaximumAssets; ++i) {
+                workspace->assets[i] = ManifestAssetView{};
+            }
+        }
     }
     return result;
 }
@@ -520,6 +529,7 @@ const char* manifest_error_name(ManifestError error) {
         case ManifestError::kDuplicateCapability: return "duplicate_capability";
         case ManifestError::kTooManyCapabilities: return "too_many_capabilities";
         case ManifestError::kTooManyAssets: return "too_many_assets";
+        case ManifestError::kScratchTooSmall: return "scratch_too_small";
         case ManifestError::kAssetCountMismatch: return "asset_count_mismatch";
         case ManifestError::kInvalidAssetId: return "invalid_asset_id";
         case ManifestError::kDuplicateAssetId: return "duplicate_asset_id";
