@@ -5,6 +5,7 @@ idf_component_register(
         "storage/active_face_metadata.cpp"
         "storage/active_face_metadata_store.cpp"
         "storage/nvs_active_face_metadata_backend.cpp"
+        "storage/nvs_metadata_session.cpp"
         "wfs/wfs1_package_source.cpp"
         "wfs/wfs1_posix_package_source.cpp"
         "wfs/wfs1_posix_package_writer.cpp"
