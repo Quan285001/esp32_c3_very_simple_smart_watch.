@@ -434,7 +434,7 @@ private:
             tokens = date_tokens;
             token_count = sizeof(date_tokens) / sizeof(date_tokens[0]);
         }
-        for (size_t i = 0; format[i] != '\\0';) {
+        for (size_t i = 0; format[i] != '\0';) {
             bool matched = false;
             for (size_t t = 0; t < token_count; ++t) {
                 const size_t n = std::strlen(tokens[t]);
