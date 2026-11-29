@@ -59,6 +59,7 @@ window.WFS_RENDERING_FEATURES = Object.freeze({
     "lineHeight": 8,
     "minScale": 1,
     "maxScale": 4,
+    "maxCharacters": 256,
     "alignment": [
       "left",
       "center",
