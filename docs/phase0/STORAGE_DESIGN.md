@@ -1,0 +1,166 @@
+# Storage design — WFS package staging and face slots
+
+Status: **DESIGN BASELINE / NOT IMPLEMENTED / TARGET VALIDATION BLOCKED**
+
+Repository: `Quan285001/esp32_c3_very_simple_smart_watch.`  
+Branch: `firmware/phase0-foundation`  
+Scope: local storage for WFS1 packages and active watch-face selection on ESP32-C3.
+
+This document defines the next implementation boundary. It does not claim that LittleFS is mounted, that a partition has been sized, or that power-loss behavior has been proven.
+
+## 1. Decisions already supported by the repository
+
+- `joltwallet/littlefs: 1.23.3` is a direct ESP-IDF component dependency and is linked by the firmware component.
+- Small persistent selection metadata is intended for NVS; package and face files are intended for LittleFS.
+- `PackageSource` and the POSIX/VFS reader provide bounded positional reads through `pread()`.
+- `PosixFdPackageWriter` provides sequential bounded writes through `pwrite()`, checks the expected final length, calls `fsync()`, and verifies file size.
+- The writer rejects `O_APPEND` descriptors. Its descriptor is caller-owned.
+- The storage layer must keep a verified package file immutable while a `PackageVerifyView` or any non-owning view into its bytes is in use.
+- Mount failure must not trigger automatic formatting. Use `format_if_mount_failed=false`.
+
+These are source/build-level facts. Actual LittleFS behavior on the ESP32-C3 remains unverified.
+
+## 2. Required invariants
+
+1. Never write, truncate, rename over, or delete the currently active face file during an update.
+2. Receive into a temporary file that belongs to the inactive slot.
+3. ACK a chunk only after the complete chunk write returns success. This ACK means accepted by the VFS write path, not guaranteed durable against immediate power loss.
+4. Do not consider a package complete until the expected byte count is written, `fsync()` succeeds, the descriptor is closed successfully, and the file is reopened read-only.
+5. Run streaming Package Verify against the reopened, immutable file.
+6. Do not change active-slot metadata until the inactive slot file has been fully verified.
+7. If any step fails, keep the old active slot selected. The incomplete temporary file may be removed on the next boot.
+8. The first implementation is **not resumable**. On reboot, an incomplete transfer is discarded; sequence checkpoints are not persisted.
+9. If metadata or the selected face cannot be trusted at boot, use the built-in fallback face, which must not depend on LittleFS.
+
+## 3. File layout proposal
+
+The logical layout is:
+
+```text
+/wfs/
+  /faces/
+    A.wfs
+    B.wfs
+    A.part
+    B.part
+```
+
+Only one update is active at a time. The `.part` file for the inactive slot is the receive target. This avoids a second full package copy and keeps the active slot untouched.
+
+The exact mount point, partition label, partition size, and whether directory creation is required depend on the selected LittleFS configuration. Do not commit a partition table until physical flash capacity is read with:
+
+```sh
+esptool --chip esp32c3 -p PORT flash-id
+```
+
+The above names are logical path proposals, not paths already created by firmware.
+
+## 4. Transaction state machine
+
+```text
+UNMOUNTED
+  -> MOUNTED
+  -> STAGING_OPEN
+  -> RECEIVING
+  -> FILE_FINALIZED
+  -> FILE_CLOSED
+  -> REOPENED_READ_ONLY
+  -> PACKAGE_VERIFIED
+  -> INACTIVE_SLOT_PUBLISHED
+  -> ACTIVE_METADATA_COMMITTED
+  -> COMPLETE
+```
+
+Failure before `ACTIVE_METADATA_COMMITTED` must leave the previous active-slot record unchanged.
+
+### Receive and verify
+
+1. Determine the inactive slot from validated active metadata.
+2. Open only that slot's `.part` file with create/truncate/write flags. Never open the active slot's file for writing.
+3. Initialize `PosixFdPackageWriter` with the expected package length from the validated transfer session.
+4. Write contiguous chunks. Any writer error aborts the session; do not continue using a poisoned writer.
+5. Finalize with `fsync()`; then close and check the close result.
+6. Reopen the `.part` file read-only and create a `PackageSource` from its descriptor.
+7. Run `verify_package_source()`. Keep the file immutable and the descriptor alive for the full lifetime of the returned view.
+8. Release all views and close the read descriptor before any rename/removal operation.
+
+### Publish inactive slot
+
+The preferred low-write path is to publish the verified `.part` file as the inactive slot file without copying its contents. A same-filesystem rename is a candidate, **not yet an accepted guarantee**.
+
+Before implementing publication, verify the selected LittleFS component's rename/replace semantics and add fault-injection tests. If safe replacement cannot be demonstrated, use a conservative two-file protocol that never touches the active slot and whose recovery rules are tested. Do not assume POSIX rename semantics imply power-fail atomicity on the target filesystem.
+
+### Commit active metadata
+
+Metadata should identify at least:
+- record format version;
+- monotonically increasing generation;
+- active slot identifier;
+- package/design identifier;
+- verified package digest;
+- record integrity check (CRC).
+
+Use two independently validated metadata records or another explicitly documented crash-consistent scheme. On boot, reject malformed records and select the newest valid record using a wrap-safe generation comparison. The exact NVS key layout and commit behavior must be tested before implementation is marked complete.
+
+After writing the new metadata record, read it back and validate it. Only then report the update complete. The previous valid metadata record must remain available as recovery history.
+
+## 5. Boot recovery policy
+
+1. Attempt to mount the existing filesystem with auto-format disabled.
+2. If mount fails, do not format. Continue with the built-in fallback face and report storage unavailable.
+3. Remove stale `.part` files only after confirming that neither is referenced by valid active metadata.
+4. Read and validate metadata records.
+5. Validate the referenced face file before exposing it to the renderer.
+6. If the newest metadata points to a missing or invalid face, try the previous valid metadata record.
+7. If no record references a valid face, use the built-in fallback face.
+8. Never infer that the highest-numbered slot is the active slot.
+
+## 6. Required tests before BLE integration
+
+### Host tests with a fake filesystem/metadata backend
+
+- create staging for inactive slot only;
+- reject attempt to stage into active slot;
+- sequential chunk writes and wrong offsets;
+- short write, `EINTR`, `fsync`, close, reopen and read failures;
+- truncated/corrupt package rejected by Verify;
+- stale `.part` cleanup;
+- metadata record CRC/version/generation validation;
+- interrupted metadata update leaves an older valid record;
+- power-cut simulation after every transaction transition;
+- rollback to prior valid face when the new slot is invalid;
+- both metadata records invalid selects built-in fallback;
+- no test path silently formats or overwrites active data.
+
+### ESP32-C3 tests (blocked until hardware is available)
+
+- mount existing LittleFS with formatting disabled;
+- create/write/fsync/close/reopen/read a golden WFS package;
+- confirm `pread()` behavior through LittleFS VFS;
+- verify same-filesystem rename behavior and interrupted rename recovery;
+- test NVS metadata update/readback across repeated power cuts;
+- measure write/read latency, peak heap, largest free block and flash wear proxy;
+- test filesystem-full and mount-corruption handling.
+
+## 7. Explicit non-goals for the first storage milestone
+
+- resumable BLE transfers;
+- multiple simultaneous staging sessions;
+- cloud synchronization;
+- copying every package into a second full-size slot;
+- automatic filesystem formatting after mount failure;
+- committing partition sizes based on assumed flash capacity.
+
+## 8. Exit criteria
+
+Storage lifecycle is ready for BLE integration only when:
+- host tests cover every state transition and failure branch;
+- strict compiler and ASan/UBSan tests pass;
+- ESP-IDF build passes;
+- the active face is never modified during staging;
+- metadata recovery and fallback behavior are deterministic;
+- LittleFS mount/read/write/fsync/close/rename behavior has been validated on the actual ESP32-C3;
+- ACK semantics are documented and tested;
+- no claim of power-loss safety exceeds the fault-injection evidence.
+
+Until those criteria are met, storage is **DESIGN BASELINE**, not completed firmware functionality.
