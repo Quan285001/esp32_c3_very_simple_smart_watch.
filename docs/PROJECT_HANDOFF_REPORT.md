@@ -1,7 +1,7 @@
 # Project Handoff Snapshot — ESP32-C3 Smart Watch
 
 > **Branch:** firmware/phase0-foundation  
-> **Latest branch commit:** `37b67f3cb59190cebe05d44ecbfb0bf35215420a`  
+> **Latest implementation commit:** `82062f62405c7ac0eba161a5200a5b5dc3e8789b`  
 > **Latest firmware build:** PENDING — [run 46287519906](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287519906)  
 > **Latest host + ASan/UBSan suite:** PASS — [run 46287528361](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287528361)  
 > **Snapshot date:** 2026-11-29  
