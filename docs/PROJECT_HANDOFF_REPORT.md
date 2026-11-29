@@ -1876,3 +1876,40 @@ Host strict + ASan/UBSan [46246004946](https://github.com/Quan285001/esp32_c3_ve
 Implementation: [writer header](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_posix_package_writer.h), [writer implementation](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_posix_package_writer.cpp), [writer tests](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_posix_package_writer_test.cpp).
 
 Not yet implemented or proven on hardware: actual LittleFS staging file lifecycle, power-loss cleanup, slot rename/commit, target timing/flash wear, BLE transfer manager and runtime ACK handling.
+
+
+---
+
+## Repository audit update — 2026-11-29
+
+A branch review found that the handoff had progressed through Gate E.4, while older Phase 0 status/audit introductions still described only the envelope/manifest prototype. The Phase 0 status and WFS audit documents have now been reconciled to distinguish implemented source from unimplemented runtime integration.
+
+### Confirmed source inventory
+
+- WFS1 envelope reader, bounded JSON validator, manifest/assets validator, layout validator and Verify orchestrator are present.
+- Streaming verification is the target-facing path; full contiguous package verification remains a reference/host path.
+- Incremental mbedTLS SHA-256 adapter is registered in the main ESP-IDF component.
+- POSIX/VFS source adapter uses `pread()` for bounded random-access reads. The descriptor and source bytes must remain alive/immutable for the returned views' lifetime.
+- POSIX staging writer performs bounded sequential `pwrite()`, final `fsync()` and size verification. It does not own/close the descriptor.
+- LittleFS 1.23.3 is directly pinned and linked. It is not yet mounted; no partition or flash-backed runtime test exists.
+
+### Writer correctness follow-up
+
+The staging writer was hardened to reject `O_APPEND` descriptors. Such descriptors are incompatible with the exact-offset positional-write contract. A new error value and regression test were committed:
+
+- `b1ad207` — error enum
+- `0a6ba37` — reject append mode
+- `0be729e` — regression test
+
+CI for these commits had not reported a result at the time of this update. The previous Gate E.4 green host and ESP-IDF workflows predate the change.
+
+### Remaining storage implementation
+
+1. Verify the new append-mode rejection with strict host tests and ASan/UBSan, then rebuild ESP-IDF.
+2. Add LittleFS mount/init with formatting disabled on mount failure.
+3. Implement staging-file lifecycle and cleanup after reset.
+4. Implement inactive A/B slot preparation, verification, promotion and crash-consistent active-slot metadata.
+5. Add host fault-injection tests for every transition; then validate actual LittleFS behavior on the board.
+6. Integrate BLE Stop-and-Wait only after storage lifecycle and ACK boundaries are tested.
+
+Partition sizing is intentionally blocked until the actual flash capacity is read with `esptool --chip esp32c3 -p PORT flash-id`. No hardware validation is claimed.
