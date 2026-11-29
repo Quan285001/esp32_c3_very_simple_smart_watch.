@@ -1855,3 +1855,11 @@ Boundary: this is generic POSIX/VFS evidence, not a LittleFS-on-board test. A re
 
 
 **Source immutability contract:** the backing package must not change from verification start until all returned views are discarded. The POSIX fd must be exclusively owned by the verifier; no concurrent readers/writers or other writer descriptors may mutate the backing file. The adapter does not provide locking.
+
+## Gate E.3 handoff — LittleFS dependency
+
+The storage direction is LittleFS for files and NVS for small metadata. The project now pins `joltwallet/littlefs: 1.23.3` as a direct dependency in `main/idf_component.yml`, explicitly requires `littlefs` in `main/CMakeLists.txt`, and has an updated `dependencies.lock` with LittleFS listed as direct. ESP-IDF 5.3.2 build [46245033985](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46245033985) passed with the component compiled and linked.
+
+The LittleFS component's POSIX/VFS layer matches the new file-descriptor package source adapter. ESP-IDF's filesystem guide recommends LittleFS for general embedded use, citing power-failure resilience, dynamic wear levelling and low RAM requirements; the component documents VFS/POSIX as its intended use path. See [ESP-IDF filesystem guide](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32c3/api-guides/file-system-considerations.html) and [LittleFS component 1.23.3](https://components.espressif.com/components/joltwallet/littlefs/versions/1.23.3/readme).
+
+This is not yet a mounted filesystem. No partition table or label has been committed, and no format or storage lifecycle code exists. Any future mount must set `format_if_mount_failed=false`. Partition sizing is blocked until actual flash capacity is recorded from `esptool --chip esp32c3 -p PORT flash-id`; CI's default partition size is not hardware evidence.
