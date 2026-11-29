@@ -514,3 +514,14 @@ The layout validator now reads `clockMode`, `timeFormat`, `showSeconds` and `sho
 The `text` field now checks decoded JSON string content: at most 256 printable ASCII characters. Escaped printable ASCII is accepted; control characters and non-ASCII code points are rejected.
 
 Adversarial tests were added for mismatched/hybrid clock modes, invalid/missing time format, AM/PM combinations, wrong element type, 256/257-character text, non-ASCII/control content and escaped printable text. Source commit [9bd4dad](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/9bd4dad0298add9272ad75314db073a478e90ca0); test commit [ec47eb1](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/ec47eb1728795ae54aa2e2eb3cb09ba19cee48ad). CI verification is still pending; do not treat this gate as passed yet.
+
+
+### 8.14. Package-level Verify orchestration
+
+Added `wfs1_package_verify.h/.cpp` as the single read-only entry point for a complete WFS1 package check. It calls the existing envelope reader first, then manifest/asset validation, then layout validation. It stops on the first failure and records both the failed stage and the underlying error enum. It does not allocate, mutate package bytes, or write storage.
+
+The caller provides two independent scratch regions: `ManifestAssetView[]` and `LayoutObjectView[]`. A successful `PackageVerifyView` contains non-owning pointers into the original package and these workspaces; their lifetimes must cover every use of the view. On any failure, the output view is cleared.
+
+Host tests verify all three existing golden packages end-to-end; envelope, manifest-workspace and layout-workspace failure paths; exact diagnostic stage/error; output clearing; and repeated workspace reuse through failure→failure→success. Host strict + ASan/UBSan run [46241681344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46241681344) passed. ESP-IDF build run [46241302873](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46241302873) passed on source snapshot `5c8729f509ce10df1387298e325c61f3ddb15085` (compile/link only).
+
+The pipeline currently receives a generic SHA-256 callback. The real ESP-IDF mbedTLS adapter is not wired yet. Target workspace/stack/heap/CPU measurements, fuzzing, BLE transfer gating, storage/apply integration and physical-board testing remain open; the orchestrator is not yet called by runtime code.
