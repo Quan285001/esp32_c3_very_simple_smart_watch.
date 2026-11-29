@@ -44,8 +44,9 @@ bool verify_expected(
     const char* expected = static_cast<const char*>(context);
     char buffer[64]{};
     if (source.length != std::strlen(expected) ||
-        !watch::wfs::v1::read_package_source(
-            source, 0, reinterpret_cast<uint8_t*>(buffer), source.length)) {
+        watch::wfs::v1::read_package_source(
+            source, 0, reinterpret_cast<uint8_t*>(buffer), source.length) !=
+            watch::wfs::v1::PackageSourceError::kOk) {
         return false;
     }
     return std::memcmp(buffer, expected, source.length) == 0;
