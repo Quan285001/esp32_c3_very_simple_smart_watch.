@@ -476,7 +476,7 @@ private:
         uint32_t all_seen = 0;
         static const char* const object_keys[] = {"id","type","name","visible","locked","transform","style","assetId","shape","waveConfig","dataBinding","clockMode","timeFormat","showSeconds","showAmPm","handConfig","text","textStyle","glyphOverrides","glyphAtlasAssetId","glyphFallback","weatherFields","children","renderHints"};
         Span id_span{}, asset_span{};
-        char id[65]{}, type[24]{}, name[512]{}, asset_id[65]{};
+        char id[65]{}, type[24]{}, asset_id[65]{};
         uint8_t type_code = 0;
         bool has_condition = false;
         bool has_asset = false;
@@ -622,7 +622,6 @@ private:
                 if (std::strcmp(asset_id,manifest_.assets[i].asset_id)==0)
                     record.asset_index=static_cast<uint8_t>(i);
         }
-        (void)name;
         return LayoutError::kOk;
     }
 
