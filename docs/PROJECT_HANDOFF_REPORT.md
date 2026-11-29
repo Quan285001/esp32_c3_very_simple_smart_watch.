@@ -708,7 +708,7 @@ Mỗi asset record:
 
 Ảnh trùng có thể được deduplicate: nhiều object trong layout có thể tham chiếu cùng asset ID. Điều đó hợp lệ; asset record bị trùng ID trong manifest thì không hợp lệ.
 
-C++ envelope reader hiện chưa kiểm tra bất kỳ semantics nào ở trên. Đây là phần việc kế tiếp.
+C++ envelope reader và Gate B manifest validator hiện đã kiểm tra cấu trúc manifest, asset metadata, giới hạn kích thước, offset liên tục, asset count và SHA-256. Layout object semantics, object-to-asset reference resolution và capability-to-layout consistency vẫn là phần việc kế tiếp.
 
 ## 7.8. Golden packages
 
@@ -735,7 +735,7 @@ Phần này giúp AI mới không lặp lại các cuộc điều tra hoặc t�
 | SPI 40 MHz có thể không ổn định | Chỉ là giá trị cũ trong PlatformIO; chưa benchmark với driver mới. | Đo 10/20/40 MHz trên cùng board/dây/màn hình; chọn theo độ ổn định và hiệu năng, không chọn theo cảm tính. |
 | Chưa chọn GC9A01 driver | esp_lcd GC9A01 2.0.4 compile/link ở nhánh riêng; chưa chạy hardware. | Giữ experiment riêng; benchmark API, callback, DMA buffer lifetime và màn hình thật trước khi merge. |
 | DMA buffer ownership | Chưa có display runtime. | Quy tắc FREE → COMPOSING → IN_FLIGHT → FREE; chỉ giải phóng/reuse sau completion đã xác nhận. Timeout không chứng minh DMA đã dừng. |
-| Manifest JSON chưa được parse | C++ hiện chỉ đọc envelope; chưa hiểu nội dung manifest. | Triển khai bounded parser, host tests, hash/asset validation trước khi làm BLE/storage integration. |
+| Manifest JSON / asset semantics | Gate A JSON syntax validator và Gate B manifest validator đã có; Gate C host boundary + sanitizer tests PASS. | Tiếp tục layout validator, sau đó mới tích hợp verify vào BLE/storage. Target resource measurements vẫn BLOCKED. |
 | Custom parser có thể có bug | Đã chọn prototype no-allocation forward-only parser nhưng chưa code. | Test kỹ UTF-8, `\\uXXXX`, surrogate pairs, escapes, number grammar, duplicate keys, nesting, truncation, trailing bytes. Nếu complexity/risk vượt mức chấp nhận, benchmark ArduinoJson có cap làm fallback. |
 | A/B slots và staging chưa có | Chỉ là thiết kế. | Sau parser, xác định filesystem/partition, write/flush/verify/copy/verify/metadata order và power-loss recovery. |
 | BLE chưa triển khai | Frontend có protocol; firmware chưa có stack/GATT. | Chọn một BLE host duy nhất; callback chỉ enqueue event/notify task, không ghi file/parse/render trong callback. |
@@ -1684,7 +1684,7 @@ Pinned source:
 - Full WFS1 C++ host tests: **PASS**, GitHub Actions run https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223016665 on commit `1d54a785285383dfdf50ef84efaa1820350b0bc7`. It passed all three golden packages, malformed-header cases and CRC32 reference cases under C++17 strict warnings.
 - ESP-IDF firmware build: **PASS** for the functional changes on runs https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46222874063 (commit `50bd3bc45c6716a93df339df8f6d5e8460eba010`) and https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46222790895 (commit `a91453aea87a74d61abcd90236bab666cc027f89`). The final app_main/log-label commit also passed run https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46222952462 (commit `1ec5a29908c5606a38d7e26fc4b70787b6f30641`); the board-header documentation-only code commit passed run https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46222948206.
 - No hardware is connected. GPIO strapping, actual SPI transfers at 20 MHz, panel output, Arduino runtime startup, flash JEDEC capacity and BLE behavior remain BLOCKED / NOT TESTED.
-- Gate A JSON syntax validation is implemented and host-tested; all three golden package manifest spans pass syntax validation in run https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223361245. The ESP-IDF build that includes the validator source is still pending. Gate B manifest semantics and Gate C adversarial/capacity validation are not implemented yet.
+- Gate A JSON syntax validation is implemented and host-tested; all three golden package manifest spans pass syntax validation in run https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223361245. The ESP-IDF build that includes the validator source is still pending. Gate B manifest semantics are implemented. Gate C host boundary tests and ASan/UBSan pass; target resource measurements remain blocked.
 
 
 
@@ -1725,3 +1725,30 @@ Verification:
 - Section 5 now links all **66 tracked files** and explicitly notes that Meta/Gemini need file contents or a review bundle because their current environments cannot open GitHub links directly.
 
 Not yet integrated into the transfer/apply flow. Layout schema/reference validation, ESP-IDF SHA callback wiring, target memory/stack/CPU measurements, storage and physical hardware tests remain pending.
+
+
+## Gate C handoff update — 2026-11-29
+
+Gate C đã được mở rộng và có bằng chứng host CI. Snapshot mã nguồn test: `3e68eb285129509dcf361d289c0cfae53be22beb`.
+
+### C1 — kiểm tra sát giới hạn
+
+- Manifest đúng 8.192 byte được chấp nhận; 8.193 byte bị từ chối.
+- 16 asset với scratch đúng 16 record được chấp nhận; scratch 15 record bị từ chối.
+- 17 asset bị từ chối theo giới hạn giao thức.
+- `designId` và `assetId` kiểm tra độ dài 64/65 ký tự.
+- `name` kiểm tra 80/81 Unicode code point, bao gồm emoji surrogate pair ở đúng biên.
+
+### C2 — dữ liệu bất thường và trạng thái sau lỗi
+
+- Kiểm tra mọi tiền tố bị cắt (từ 1 byte đến trước byte cuối) của một manifest hợp lệ; tất cả phải bị từ chối do JSON chưa hoàn chỉnh.
+- Chạy 100 vòng lỗi hash → thành công bằng cùng một workspace. Khi lỗi, output view và scratch record phải được xóa; lần gọi hợp lệ kế tiếp phải thành công.
+- CI compile/run manifest tests với AddressSanitizer và UndefinedBehaviorSanitizer. Strict host suite và sanitizer đều PASS tại run [46235252396](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235252396).
+
+### C3 — chưa thể kết luận
+
+- Chưa đo stack high-water, heap free/largest block, thời gian xử lý trường hợp lớn nhất hoặc chi phí callback mbedTLS trên ESP32-C3.
+- Không dùng kết quả host để suy ra tài nguyên runtime trên chip. C3 hiện **BLOCKED** do chưa có board.
+- Gate C chưa đóng hoàn toàn; layout validator cũng cần có bộ boundary/adversarial riêng trước khi tích hợp đường verify package đầy đủ.
+
+Các cập nhật trạng thái tiếng Việt mới nhất nằm trong `docs/phase0/PHASE0_STATUS.md`, `docs/phase0/WFS_JSON_PARSER_DECISION.md` và `docs/phase0/WFS_V1_AUDIT.md`. Các addendum tiếng Anh cũ trong hồ sơ vẫn cần được hợp nhất trong một đợt biên tập riêng; không nên coi chúng là nguồn trạng thái mới hơn phần cập nhật này.
