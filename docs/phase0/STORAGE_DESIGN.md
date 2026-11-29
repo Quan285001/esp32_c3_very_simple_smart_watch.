@@ -311,3 +311,16 @@ Only a fully successful path selects custom slot A or B. Every other outcome sel
 The backend interface intentionally has no format, erase, delete, or metadata-write method. This keeps the policy slice non-destructive by construction. It also means the coordinator cannot yet clean stale `.part` files or recover to a previous metadata generation.
 
 **Current boundary:** this is a portable, host-testable policy engine, not yet wired to the concrete LittleFS/NVS adapters or `app_main()`. It does not prove that a built-in face renderer exists, that the device can visibly render fallback, or that a physical mount failure can complete boot without reset. Those remain integration and hardware gates. The strict host and ASan/UBSan workflow covers the policy decisions.
+
+
+## 2G. Ordered metadata candidates and previous-face recovery — 2026-11-29
+
+The metadata store now exposes `load_candidates()`, which reads both NVS metadata copies once and returns valid records in wrap-safe newest-first order. The existing `load()` API remains compatible and returns the first candidate. A single valid copy is returned alone; two valid generations are returned newest-first; identical equal-generation records are collapsed; conflicting equal-generation records and half-range ambiguous generations remain hard errors. Backend read errors are never converted into an empty candidate set.
+
+`NvsMetadataSession::load_candidates()` exposes this bounded result without transferring ownership of the NVS handle or retaining metadata views.
+
+The portable boot coordinator now consumes one or two ordered candidates. It validates the newest referenced face first. If that file is missing or structurally invalid, it tries the previous valid metadata generation. A valid previous face is selected with reason `previous_generation_ready`. An I/O error does not trigger rollback because the newest file's state is unknown; it selects the built-in fallback instead. Malformed candidate fields and invalid candidate counts also fail closed to the built-in fallback.
+
+Host tests cover candidate ordering, identical-generation collapse, equal-generation conflict, ambiguous generation ordering, and boot rollback from an invalid newest face to a valid previous face. These tests establish the portable decision logic only.
+
+**Still not integrated:** there is not yet a concrete backend that connects LittleFS mounting, NVS candidate loading, WFS package verification and the boot coordinator in `app_main()`. Stale `.part` cleanup remains unimplemented. Physical LittleFS behavior, flash power-cut recovery and visible fallback rendering remain hardware/integration gates.
