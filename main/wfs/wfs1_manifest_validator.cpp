@@ -120,7 +120,7 @@ public:
         }
         if (seen != 0xffU) return ManifestError::kMissingField;
         if (asset_count_ != package_.asset_count) return ManifestError::kAssetCountMismatch;
-        const uint16_t image_capability = static_cast<uint16_t>(1U << 6);
+        const uint16_t image_capability = kManifestCapabilityImageRgb565;
         if ((asset_count_ != 0) != ((capabilities_ & image_capability) != 0)) {
             return ManifestError::kInvalidCapability;
         }
