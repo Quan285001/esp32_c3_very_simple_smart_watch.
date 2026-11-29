@@ -18,5 +18,6 @@ inline constexpr uint8_t kR1FontAdvance = 6U;
 inline constexpr uint8_t kR1FontLineHeight = 8U;
 inline constexpr uint8_t kR1FontMinScale = 1U;
 inline constexpr uint8_t kR1FontMaxScale = 4U;
+inline constexpr size_t kR1FontMaxCharacters = 256U;
 
 }  // namespace watch::rendering
