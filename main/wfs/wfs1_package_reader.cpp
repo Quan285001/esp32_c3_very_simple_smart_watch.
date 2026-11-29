@@ -1,10 +1,27 @@
 #include "wfs1_package_reader.h"
 
+#include <array>
 #include <cstring>
-#include <limits>
 
 namespace watch::wfs::v1 {
 namespace {
+
+constexpr std::array<uint32_t, 256> make_crc32_table() {
+    std::array<uint32_t, 256> table{};
+    for (uint32_t i = 0; i < table.size(); ++i) {
+        uint32_t value = i;
+        for (uint8_t bit = 0; bit < 8; ++bit) {
+            value = (value & 1U) != 0
+                        ? ((value >> 1U) ^ 0xedb88320U)
+                        : (value >> 1U);
+        }
+        table[i] = value;
+    }
+    return table;
+}
+
+// Compile-time table: 1 KiB of read-only data, no runtime allocation.
+constexpr auto kCrc32Table = make_crc32_table();
 
 uint16_t read_u16_le(const uint8_t* data) {
     return static_cast<uint16_t>(data[0]) |
@@ -40,12 +57,9 @@ uint32_t crc32_ieee(const uint8_t* data, size_t length) {
 
     uint32_t crc = 0xffffffffU;
     for (size_t i = 0; i < length; ++i) {
-        crc ^= data[i];
-        for (uint8_t bit = 0; bit < 8; ++bit) {
-            crc = (crc & 1U) != 0
-                      ? ((crc >> 1U) ^ 0xedb88320U)
-                      : (crc >> 1U);
-        }
+        const uint8_t table_index =
+            static_cast<uint8_t>((crc ^ data[i]) & 0xffU);
+        crc = kCrc32Table[table_index] ^ (crc >> 8U);
     }
     return crc ^ 0xffffffffU;
 }
@@ -90,8 +104,9 @@ PackageError parse_package(
     const uint16_t asset_count = read_u16_le(data + 16);
     const uint32_t payload_length = read_u32_le(data + 20);
 
-    if (length - kPackageHeaderSize > std::numeric_limits<uint32_t>::max() ||
-        payload_length != length - kPackageHeaderSize) {
+    const uint64_t actual_payload_length =
+        static_cast<uint64_t>(length - kPackageHeaderSize);
+    if (static_cast<uint64_t>(payload_length) != actual_payload_length) {
         return PackageError::kPayloadLengthMismatch;
     }
 
