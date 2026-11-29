@@ -20,7 +20,7 @@ No conclusion is made here about ArduinoJson correctness or quality; it remains 
 ## Initial bounded-parser constraints
 
 - Input is a non-owning byte span; never assume NUL termination.
-- Reject invalid UTF-8, invalid JSON grammar, duplicate required keys, malformed escapes, trailing non-whitespace bytes and nesting beyond the configured limit.
+- Reject invalid UTF-8, invalid JSON grammar, malformed escapes, trailing non-whitespace bytes and nesting beyond the configured limit. Duplicate required contract keys are rejected by the manifest-specific semantic parser (Gate B), because duplicate object names are syntactically valid JSON.
 - No recursion proportional to input; nesting depth is fixed and checked.
 - No heap allocation; caller supplies scratch storage and the API reports insufficient scratch capacity explicitly.
 - Parse top-level manifest fields and each asset record incrementally; do not store a token for every JSON value.
@@ -46,3 +46,36 @@ No conclusion is made here about ArduinoJson correctness or quality; it remains 
 ## Acceptance gate
 
 Host tests pass with strict compiler warnings; ESP-IDF build passes; no heap allocation is introduced by the manifest parser; stack/scratch size is documented; output structures remain empty on failure. Physical heap/stack measurements remain BLOCKED until the actual ESP32-C3 is available.
+
+
+## Gate A — JSON syntax validator implementation — 2026-11-29
+
+Status: **IMPLEMENTED / INITIAL HOST TEST PASS / GOLDEN-PACKAGE INTEGRATION IN PROGRESS**.
+
+Files:
+- `main/wfs/wfs1_json_validator.h`
+- `main/wfs/wfs1_json_validator.cpp`
+- `tests/firmware/wfs1_json_validator_test.cpp`
+
+Implementation properties:
+- Accepts a pointer + explicit byte length; no NUL termination assumption.
+- No heap allocation, token array, DOM or input copy.
+- Recursive descent is bounded by `kJsonMaximumNestingDepth = 8`; deeper input fails with `kNestingTooDeep`.
+- Validates JSON object/array/string/literal/number grammar and trailing whitespace only.
+- Validates raw UTF-8 (rejects overlong sequences, invalid continuations, surrogate encodings and code points above U+10FFFF).
+- Validates JSON escapes and Unicode surrogate pairing.
+- Returns a specific error enum and byte offset.
+- Duplicate object keys are intentionally not rejected by the generic syntax layer; Gate B must reject duplicate WFS contract keys after decoding key escapes, so equivalent spellings cannot bypass duplicate detection.
+
+Initial host CI:
+- Run [46223301344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223301344) passed the syntax validator tests with C++17 and `-Wall -Wextra -Werror -pedantic`.
+- Tests cover valid JSON, malformed grammar, invalid UTF-8, invalid escapes, unpaired surrogates, number grammar, trailing data and nesting boundary.
+- A subsequent change adds syntax validation of the manifest spans in all three golden WFS1 packages; that integration run is pending and must pass before Gate A is marked fully accepted.
+
+Not implemented by Gate A:
+- No manifest field extraction or semantic validation.
+- No duplicate-key policy for WFS fields yet.
+- No layout/asset hash verification.
+- No asset table/range/overlap/count validation.
+- No ESP32 runtime stack/CPU measurement.
+
