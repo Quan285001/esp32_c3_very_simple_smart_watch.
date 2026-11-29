@@ -4,6 +4,7 @@ idf_component_register(
         "storage/littlefs_volume.cpp"
         "storage/active_face_metadata.cpp"
         "storage/active_face_metadata_store.cpp"
+        "storage/nvs_active_face_metadata_backend.cpp"
         "wfs/wfs1_package_source.cpp"
         "wfs/wfs1_posix_package_source.cpp"
         "wfs/wfs1_posix_package_writer.cpp"
@@ -14,5 +15,5 @@ idf_component_register(
         "wfs/wfs1_package_verify.cpp"
         "wfs/wfs1_espidf_sha256.cpp"
     INCLUDE_DIRS "." "include" "wfs"
-    REQUIRES arduino-esp32 mbedtls littlefs
+    REQUIRES arduino-esp32 mbedtls littlefs nvs_flash
 )
