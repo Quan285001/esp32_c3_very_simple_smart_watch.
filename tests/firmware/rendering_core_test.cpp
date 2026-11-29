@@ -167,7 +167,7 @@ void test_bundled_wfs_mono_font_asset() {
     assert(draw_text_5x7(
         tile, rows, "A", 1U, TextBox{120, 120, 16, 16},
         TextAlign::kLeft, 1U, 0xffffU) == RenderError::kOk);
-    assert(pixels[12U * 16U + 9U] == 0xffffU);
+    assert(pixels[12U * 16U + 10U] == 0xffffU);
 }
 
 void test_scene_composition_and_validation() {
