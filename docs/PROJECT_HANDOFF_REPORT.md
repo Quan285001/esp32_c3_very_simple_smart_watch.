@@ -1363,7 +1363,7 @@ Bảng dưới mô tả liên kết trực tiếp đã xác định từ source/
 | main/include/board_config.h | Single source of truth tạm thời cho pin, kích thước màn hình, RGB565 và SPI clock candidate | C++ standard; không có thư viện ngoài | Được include bởi main/app_main.cpp; display/button modules tương lai phải đọc từ đây |
 | main/wfs/wfs1_package_reader.h | Public API, PackageView, PackageError, SHA callback và header constants | C++ standard cstddef/cstdint | Được include bởi .cpp, host test và dự kiến transfer/validator module gọi |
 | main/wfs/wfs1_package_reader.cpp | Kiểm tra WFS1 64-byte envelope, CRC32, section length, payload SHA-256 qua callback; trả zero-copy PackageView | C++ standard cstring/limits; không gọi JSON library | wfs1_package_reader.h; compile trong main/CMakeLists.txt; test bởi tests/firmware/wfs1_package_reader_test.cpp |
-| main/CMakeLists.txt | Đăng ký source firmware và component requirement | ESP-IDF CMake Component Manager | Compile app_main.cpp, wfs/wfs1_package_reader.cpp; include dirs . / include / wfs; REQUIRES arduino-esp32 |
+| main/CMakeLists.txt | Đăng ký source firmware và component requirement | ESP-IDF CMake Component Manager | Compile app_main.cpp, wfs/wfs1_package_reader.cpp, wfs/wfs1_json_validator.cpp and wfs/wfs1_manifest_validator.cpp; include dirs . / include / wfs; REQUIRES arduino-esp32 |
 | Root CMakeLists.txt | Entry point build ESP-IDF | ESP-IDF CMake project system | Nạp IDF_PATH/tools/cmake/project.cmake, đặt project name |
 | main/idf_component.yml | Khai báo component dependencies | ESP-IDF Component Manager; arduino-esp32 3.1.2, IDF constraint >=5.3 | Được Component Manager dùng khi resolve dependencies; kết quả ghi dependencies.lock |
 | dependencies.lock | Khóa kết quả resolve dependency | ESP-IDF Component Manager lock format | Liên quan main/idf_component.yml; không có nghĩa mọi component trong lock được link vào app |
@@ -1452,7 +1452,7 @@ Tên dưới đây là tên vai trò dự kiến, không phải cam kết phải
 | main/display/display_canvas.* | API vẽ cấp cao, clip, dirty region và backend | Display panel, renderer, tile buffer |
 | main/display/tile_renderer.* | Render scanline/tile, composite layer bottom-to-top | Canvas, watch-face model, asset reader |
 | main/display/dma_buffer.* | Ownership FREE/COMPOSING/IN_FLIGHT/FREE | esp_lcd completion callback, renderer |
-| main/wfs/wfs1_manifest_parser.* | Parse/validate JSON manifest có giới hạn, không DOM | wfs1_package_reader.*, parser scratch, hash provider |
+| main/wfs/wfs1_manifest_validator.* | Parse/validate manifest và asset metadata có giới hạn, không DOM; caller cung cấp scratch records | wfs1_package_reader.*, wfs1_json_validator.*, hash provider |
 | main/wfs/wfs1_asset_validator.* | Kiểm tra asset ID, offset, length, dimension và SHA | Manifest parser, package view, SHA provider |
 | main/wfs/wfs1_capabilities.* | Sinh CAPABILITIES từ khả năng thật firmware | Board config, memory/storage limits, supported elements |
 | main/ble/ble_service.* | Một BLE host duy nhất, GATT và event handoff | NimBLE nếu được chọn, transfer manager |
@@ -1642,7 +1642,7 @@ Danh sách dưới đây là inventory chính xác của branch tại snapshot n
 - long_term_vision/rendering/FONT-001-shared-bitmap-font-assets.md
 - long_term_vision/rendering/RENDER-001-shared-javascript-watch-face.md
 
-Tổng cộng tại snapshot gốc: **60 file được Git track**. Gate A sau đó bổ sung 3 file, nên inventory hiện tại cần tính là **63 file** (không tính file sinh ra local hoặc nhánh experiment). Ba file mới được liệt kê trong addendum Gate A bên dưới.
+Tổng cộng tại snapshot gốc: **60 file được Git track**. Gate A bổ sung 3 file và Gate B bổ sung thêm 3 file, nên inventory hiện tại là **66 file** (không tính file sinh ra local hoặc nhánh experiment). Các file mới được liệt kê trong các addendum tương ứng bên dưới.
 
 
 ---
@@ -1712,4 +1712,16 @@ Verification:
 Scope boundary:
 - Gate A validates JSON syntax only. It does not extract WFS manifest fields, reject duplicate contract keys, validate versions/types, verify layout or asset hashes, or validate asset offsets/ranges/counts.
 - Duplicate object keys are valid JSON syntax. The WFS-specific semantic parser in Gate B must reject duplicate recognized contract keys, including keys whose JSON escape spellings decode to the same name.
-- The current tracked-file count is 63, up from the original 60-file snapshot. The three new paths above account for the increase.
+- The current tracked-file count after Gate A was 63, up from the original 60-file snapshot. Gate B has since added the manifest validator source/header and its host test; the current count is 66.
+
+
+## Gate B handoff update — 2026-11-29
+
+Gate B now has a bounded C++ manifest validator in `main/wfs/wfs1_manifest_validator.h/.cpp`, plus `tests/firmware/wfs1_manifest_validator_test.cpp`. It validates the exact manifest/asset-record fields, rejects unknown and duplicate keys (including ASCII escaped aliases), checks versions/profile/capabilities, verifies layout and per-asset SHA-256, checks dimensions and RGB565 byte lengths, matches header asset count, and requires contiguous asset-data offsets. Asset records are stored in caller-provided bounded scratch; the validator itself does not allocate heap memory.
+
+Verification:
+- Host tests PASS: [run 46231648113](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46231648113).
+- ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build PASS: [run 46231356385](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46231356385).
+- Section 5 now links all **66 tracked files** and explicitly notes that Meta/Gemini need file contents or a review bundle because their current environments cannot open GitHub links directly.
+
+Not yet integrated into the transfer/apply flow. Layout schema/reference validation, ESP-IDF SHA callback wiring, target memory/stack/CPU measurements, storage and physical hardware tests remain pending.
