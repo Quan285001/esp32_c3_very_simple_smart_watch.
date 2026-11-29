@@ -20,20 +20,26 @@ enum class PackageVerifyError : uint8_t {
     kLayoutFailure,
 };
 
-// Maximum caller-owned scratch arrays for the current WFS v1 limits. This is
-// computed from target ABI sizes at compile time; it excludes the package
-// input buffer, returned view descriptors, and the caller's task stack.
+constexpr size_t kWfsV1ManifestBufferBytes = 8192;
+constexpr size_t kWfsV1LayoutBufferBytes = 16384;
+constexpr size_t kWfsV1PackageIoChunkBytes = 512;
+
+// Caller-owned buffers for streaming verification. Image/asset bytes are never
+// copied into RAM; only bounded JSON metadata and one I/O chunk are resident.
 constexpr size_t kWfsV1MaximumPackageVerifyWorkspaceBytes =
     sizeof(ManifestAssetView) * kWfsV1MaximumAssets +
-    sizeof(LayoutObjectView) * kWfsV1MaximumLayoutObjects;
+    sizeof(LayoutObjectView) * kWfsV1MaximumLayoutObjects +
+    kWfsV1ManifestBufferBytes + kWfsV1LayoutBufferBytes +
+    kWfsV1PackageIoChunkBytes;
 
 struct PackageVerifyWorkspace {
     ManifestWorkspace manifest{};
     LayoutWorkspace layout{};
+    PackageStreamWorkspace stream{};
 };
 
-// All nested views are non-owning. The original package bytes and both
-// caller-owned workspace arrays must remain alive while this result is used.
+// All nested views are non-owning. The package source context and every
+// caller-owned workspace buffer must remain alive while this result is used.
 struct PackageVerifyView {
     PackageView package{};
     ManifestView manifest{};
@@ -57,6 +63,17 @@ PackageVerifyError verify_package(
     const ManifestLimits& manifest_limits,
     const LayoutLimits& layout_limits,
     Sha256Function sha256,
+    void* sha256_context,
+    PackageVerifyWorkspace* workspace,
+    PackageVerifyView* output,
+    PackageVerifyDiagnostics* diagnostics = nullptr);
+
+
+PackageVerifyError verify_package_source(
+    const PackageSource& source,
+    const ManifestLimits& manifest_limits,
+    const LayoutLimits& layout_limits,
+    PackageSha256RangeFunction sha256_range,
     void* sha256_context,
     PackageVerifyWorkspace* workspace,
     PackageVerifyView* output,
