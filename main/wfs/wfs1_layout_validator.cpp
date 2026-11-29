@@ -651,8 +651,9 @@ LayoutError validate_layout(const PackageView& package, const ManifestView& mani
     LayoutParser parser(package,manifest,limits,*workspace);
     const LayoutError result = parser.run(output);
     if (result != LayoutError::kOk) {
-        std::memset(workspace->objects, 0,
-                    workspace->object_capacity * sizeof(LayoutObjectView));
+        for (size_t i = 0; i < workspace->object_capacity; ++i) {
+            workspace->objects[i] = LayoutObjectView{};
+        }
         *output = LayoutView{};
     }
     return result;
