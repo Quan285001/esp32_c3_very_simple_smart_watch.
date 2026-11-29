@@ -338,3 +338,13 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 - ESP-IDF build run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504) passed for source snapshot `e2b3228b0aca2359d044da9decc778c7ec918982` (compile/link only). No target memory/stack/CPU measurements or physical-board tests are claimed.
 
 **Gate D build result update:** ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build passed with the layout validator registered in `main/CMakeLists.txt`; run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504), source snapshot `e2b3228b0aca2359d044da9decc778c7ec918982`. This is compile/link evidence only; target runtime resource use and physical behavior remain unverified.
+
+## Gate D.1 — waveConfig semantic validation (2026-11-29)
+
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD IN PROGRESS.**
+- Firmware now parses the waveConfig object instead of merely skipping it.
+- Allowlist: `lineCount`, `segments`, `updateMs`, `speed`, `amplitude`, `phase`, `color`, `highlightColor`, `animate`. Unknown and duplicate keys are rejected.
+- Numeric boundaries mirror `WfsDeviceCompatibility.errors()`: lineCount 2–12 integer; segments 4–24 integer; updateMs 100–1000 integer; speed 0–4; amplitude 0–2; phase −6.2832..6.2832. Colors must be #RRGGBB; animate must be boolean.
+- Host run [46237877269](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237877269) passed package, manifest, layout and JSON syntax suites, including layout sanitizer execution. The ESP-IDF build for the same validator source snapshot `a4601c041ce5a3ba7876b41d048e23533e86240f` was still running at the time of this update.
+- This closes only waveConfig. Nested style/textStyle/handConfig, data-format tokens and renderHints remain open.
+
