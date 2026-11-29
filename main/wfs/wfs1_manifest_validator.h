@@ -11,6 +11,18 @@ constexpr size_t kWfsV1MaximumAssets = 16;
 constexpr size_t kWfsV1AssetIdCapacity = 65;
 constexpr const char* kWfsV1DefaultProfileId = "esp32-c3-gc9a01-240";
 
+enum ManifestCapability : uint16_t {
+    kManifestCapabilityTextBasic = 1U << 0,
+    kManifestCapabilityClockDigital = 1U << 1,
+    kManifestCapabilityClockAnalog = 1U << 2,
+    kManifestCapabilityDateBasic = 1U << 3,
+    kManifestCapabilityWeatherTemperature = 1U << 4,
+    kManifestCapabilityShapeBasic = 1U << 5,
+    kManifestCapabilityImageRgb565 = 1U << 6,
+    kManifestCapabilityWaveParametric = 1U << 7,
+    kManifestCapabilityWeatherCondition = 1U << 8,
+};
+
 enum class ManifestError : uint8_t {
     kOk = 0,
     kNullInput,
@@ -82,7 +94,7 @@ struct ManifestView {
     size_t design_id_json_length = 0;
     const uint8_t* name_json = nullptr;
     size_t name_json_length = 0;
-    uint16_t required_capabilities = 0;
+    uint16_t required_capabilities = 0;  // Bitset using ManifestCapability values.
     uint16_t asset_count = 0;
     const ManifestAssetView* assets = nullptr;  // Points into caller-owned workspace.
 };
