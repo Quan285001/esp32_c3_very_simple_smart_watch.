@@ -269,7 +269,7 @@ void test_asset_count_scratch_and_range_rejections() {
     expect("scratch too small", one, layout, kPixels, 1, ManifestError::kScratchTooSmall, 0);
     expect("device asset limit", one, layout, kPixels, 1, ManifestError::kTooManyAssets, 16, 0);
     expect("manifest size limit", one, layout, kPixels, 1, ManifestError::kManifestTooLarge, 16, 16, 1);
-    expect("layout size limit", one, layout, kPixels, 1, ManifestError::kLayoutTooLarge, 16, 16, 1);
+    expect("layout size limit", one, layout, kPixels, 1, ManifestError::kLayoutTooLarge, 16, 16, 8192, 1);
 
     std::vector<uint8_t> two_pixels = kPixels;
     two_pixels.insert(two_pixels.end(), kPixels.begin(), kPixels.end());
