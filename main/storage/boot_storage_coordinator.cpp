@@ -46,7 +46,8 @@ BootSelectionReason select_boot_face(
     // are checked. The normal NVS store returns decoded records, but this
     // coordinator remains safe against a faulty adapter.
     if (metadata.active_slot > 1U ||
-        metadata.design_id_length > kMetadataDesignIdCapacity) {
+        metadata.design_id_length > kMetadataDesignIdCapacity ||
+        metadata.design_id[metadata.design_id_length] != '\0') {
         output->reason = BootSelectionReason::kMetadataInvalid;
         return output->reason;
     }
