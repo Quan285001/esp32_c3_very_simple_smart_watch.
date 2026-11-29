@@ -522,3 +522,20 @@ Do not mark this latest change PASS until the host strict/sanitizer workflow and
 The new helper resolves A/B and `.part` paths, selects A for first install or the slot opposite the current active slot, writes sequential chunks through the existing POSIX/VFS package writer, finalizes and reopens the staging file read-only, invokes a caller-supplied package verification callback, and renames the verified package into the inactive slot. It does not touch the active slot. A failed verification removes only the temporary file and preserves the previous inactive file too.
 
 Added strict host + ASan/UBSan workflow `.github/workflows/face-staging-tests.yml` and tests in `tests/firmware/face_package_stager_test.cpp`. The workflow result must be checked before marking tests PASS. This implementation is not yet connected to NVS metadata save; metadata remains unchanged by design. LittleFS runtime, rename durability, power-cut behavior and hardware validation remain BLOCKED.
+
+
+## Rendering parity requirement and repository audit — 2026-11-29
+
+**Product requirement clarified:** The ESP32-C3 must reproduce the Watch Face Studio device preview according to the same rendering rules. The target is identical deterministic 240×240 RGB565 framebuffer output for the exact-match feature subset; approximate layout similarity is not sufficient. See `docs/RENDERING_PARITY_PLAN.md` for the normative contract and staged plan.
+
+**R0 source audit — SOURCE-INSPECTED:**
+- Web preview is currently mixed DOM/CSS (`renderCanvas()`), SVG (analog/shape), Canvas 2D (wave) and browser font rendering. It is not a single deterministic shared raster pipeline.
+- Web model/schema and WFS1 export exist, but package encoding does not itself define identical rasterization.
+- Firmware has package reader, JSON/manifest/layout validation, streaming verify and storage/staging foundations. No design-to-render adapter, firmware rasterizer, GC9A01 watch-face renderer, shared font reader or golden framebuffer parity suite was found in `main/` and `tests/`.
+- `main/CMakeLists.txt` has no renderer/display source registration.
+
+**Conclusion:** Current work has not passed through implementation of the rendering system. WFS1, validators, storage and staging are retained as foundations. Rendering is a major remaining workstream, not a completed or nearly completed feature.
+
+**Updated order:** R0 audit (done) → R1 Rendering Specification + editor/schema/exporter/firmware feature matrix → R2 shared C/C++ raster-core feasibility (WASM for Web, native for firmware; adopt only if measured resource/integration costs fit) → R3 primitives/fonts/images/color/alpha → R4 migrate Web device preview → R5 firmware Design Runtime + tile/scanline renderer + GC9A01 → R6 dynamic data, performance and hardware parity tests.
+
+Do not introduce an embedded JavaScript engine solely for parity. If a shared C/C++ core is unsuitable, use separate renderers conforming to one normative spec and golden-image suite. R1–R6 are NOT STARTED; no parity or hardware rendering is claimed. Existing Phase 0 storage/WFS foundations remain valid and need not be discarded.
