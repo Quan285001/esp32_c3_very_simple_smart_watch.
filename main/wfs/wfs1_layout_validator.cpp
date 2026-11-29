@@ -1083,6 +1083,9 @@ private:
             object_count_ >= kWfsV1MaximumLayoutObjects) return LayoutError::kTooManyObjects;
         if (workspace_.objects == nullptr || workspace_.object_capacity <= object_count_)
             return LayoutError::kScratchTooSmall;
+        if (workspace_.r1_objects != nullptr &&
+            workspace_.r1_object_capacity <= object_count_)
+            return LayoutError::kScratchTooSmall;
         if (!parser_.consume('{')) return LayoutError::kExpectedObject;
         const size_t object_start = parser_.position() - 1;
         uint16_t seen = 0;
@@ -1334,7 +1337,7 @@ private:
 
         if (workspace_.r1_objects != nullptr) {
             R1LayoutObjectView& r1_record =
-                workspace_.r1_objects[object_count_];
+                workspace_.r1_objects[object_count_ - 1U];
             r1_record = R1LayoutObjectView{};
             r1_record.type_code = type_code;
             r1_record.x = current_transform_.x;
