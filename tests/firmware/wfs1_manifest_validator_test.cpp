@@ -111,7 +111,9 @@ std::string make_empty_manifest(const std::string& layout) {
 ManifestError validate_bytes(const std::vector<uint8_t>& bytes,
                              ManifestView* output = nullptr,
                              size_t scratch_capacity = kWfsV1MaximumAssets,
-                             uint8_t max_assets = static_cast<uint8_t>(kWfsV1MaximumAssets)) {
+                             uint8_t max_assets = static_cast<uint8_t>(kWfsV1MaximumAssets),
+                             uint32_t max_manifest = 8192,
+                             uint32_t max_layout = 16384) {
     PackageView package{};
     const PackageError envelope = parse_package(bytes.data(), bytes.size(), sha256, nullptr, &package);
     if (envelope != PackageError::kOk) {
@@ -125,6 +127,8 @@ ManifestError validate_bytes(const std::vector<uint8_t>& bytes,
     ManifestView local{};
     ManifestLimits limits{};
     limits.max_assets = max_assets;
+    limits.max_manifest_bytes = max_manifest;
+    limits.max_layout_bytes = max_layout;
     const ManifestError result = validate_manifest(
         package, limits, sha256, nullptr, &workspace, &local);
     if (output != nullptr && result == ManifestError::kOk) *output = local;
@@ -135,9 +139,11 @@ void expect(const std::string& label, const std::string& manifest,
             const std::string& layout, const std::vector<uint8_t>& assets,
             uint16_t header_count, ManifestError wanted,
             size_t scratch = kWfsV1MaximumAssets,
-            uint8_t max_assets = static_cast<uint8_t>(kWfsV1MaximumAssets)) {
+            uint8_t max_assets = static_cast<uint8_t>(kWfsV1MaximumAssets),
+            uint32_t max_manifest = 8192,
+            uint32_t max_layout = 16384) {
     const auto package = make_package(manifest, layout, assets, header_count);
-    const auto actual = validate_bytes(package, nullptr, scratch, max_assets);
+    const auto actual = validate_bytes(package, nullptr, scratch, max_assets, max_manifest, max_layout);
     if (actual != wanted) {
         std::cerr << label << ": expected " << manifest_error_name(wanted)
                   << ", got " << manifest_error_name(actual) << "\n";
@@ -204,6 +210,11 @@ void test_root_contract_rejections() {
                           "\"packageFormatVersion\":2");
     expect("unsupported package version", wrong_version, layout, {}, 0,
            ManifestError::kUnsupportedPackageVersion);
+    std::string overflowing_number = valid;
+    overflowing_number.replace(overflowing_number.find("\\"packageFormatVersion\\":1"),
+                               std::string("\\"packageFormatVersion\\":1").size(),
+                               "\\"packageFormatVersion\\":184467440737095516160000");
+    expect("integer overflow", overflowing_number, layout, {}, 0, ManifestError::kExpectedInteger);
     std::string wrong_profile = valid;
     wrong_profile.replace(wrong_profile.find("esp32-c3-gc9a01-240"),
                           std::string("esp32-c3-gc9a01-240").size(), "other-profile");
@@ -237,6 +248,14 @@ void test_asset_field_and_integrity_rejections() {
     mutate("bad offset", "\"offset\":0", "\"offset\":1", ManifestError::kInvalidOffset);
     mutate("bad asset hash", "c1aa0c589ca63fe0", "d1aa0c589ca63fe0", ManifestError::kHashMismatch);
     mutate("malformed asset hash", "c1aa0c589ca63fe0", "z1aa0c589ca63fe0", ManifestError::kInvalidHash);
+    mutate("integer overflow in offset", "\\"offset\\":0", "\\"offset\\":4294967296", ManifestError::kExpectedInteger);
+    mutate("missing image capability", "image.rgb565", "text.basic", ManifestError::kInvalidCapability);
+    std::string duplicate_asset_key = valid;
+    const size_t width_field = duplicate_asset_key.find("\\"width\\":2");
+    duplicate_asset_key.insert(width_field + std::string("\\"width\\":2").size(),
+                               ",\\"wi\\\\u0064th\\":2");
+    expect("duplicate escaped asset key", duplicate_asset_key, layout, kPixels, 1,
+           ManifestError::kDuplicateField);
     const std::string layout_hash = digest_hex(std::vector<uint8_t>(layout.begin(), layout.end()));
     std::string wrong_layout_hash = layout_hash;
     wrong_layout_hash[0] = wrong_layout_hash[0] == '0' ? '1' : '0';
@@ -249,6 +268,8 @@ void test_asset_count_scratch_and_range_rejections() {
     expect("header count mismatch", one, layout, kPixels, 0, ManifestError::kAssetCountMismatch);
     expect("scratch too small", one, layout, kPixels, 1, ManifestError::kScratchTooSmall, 0);
     expect("device asset limit", one, layout, kPixels, 1, ManifestError::kTooManyAssets, 16, 0);
+    expect("manifest size limit", one, layout, kPixels, 1, ManifestError::kManifestTooLarge, 16, 16, 1);
+    expect("layout size limit", one, layout, kPixels, 1, ManifestError::kLayoutTooLarge, 16, 16, 1);
 
     std::vector<uint8_t> two_pixels = kPixels;
     two_pixels.insert(two_pixels.end(), kPixels.begin(), kPixels.end());
@@ -264,6 +285,11 @@ void test_asset_count_scratch_and_range_rejections() {
     assert(duplicate_id != std::string::npos);
     duplicate.replace(duplicate_id, 9, "asset_one");
     expect("duplicate asset id", duplicate, layout, two_pixels, 2, ManifestError::kDuplicateAssetId);
+    std::string escaped_duplicate = two;
+    const size_t escaped_id = escaped_duplicate.find("asset_two");
+    escaped_duplicate.replace(escaped_id, 9, "asset\\\\u005fone");
+    expect("escaped duplicate asset id", escaped_duplicate, layout, two_pixels, 2,
+           ManifestError::kDuplicateAssetId);
 
     std::string overlap = two;
     const size_t offset = overlap.find("\"offset\":8");
