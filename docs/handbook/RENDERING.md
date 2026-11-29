@@ -143,7 +143,7 @@ The prototype font is named `WFS Mono 5x7 v1`. It is a fixed 5-column × 7-row m
 - Each glyph row is one byte; bit 4 is the leftmost pixel and bit 0 is the rightmost pixel. Bits 7–5 must be zero.
 - Glyph rows are top-to-bottom. The glyph's top row is at the line origin; its baseline is the coordinate immediately below row 6. Space has no set pixels but retains the 6-pixel advance.
 - Scale is an integer from 1 through 4, represented by `fontSize = 8 × scale` logical pixels. Scaling is nearest-neighbor replication; fractional scaling is invalid.
-- Supported horizontal alignment is left, center or right within the object's transform box. The full text block is vertically centered in that box. Line breaks use LF; tabs and control characters are invalid.
+- Supported horizontal alignment is left, center or right within the object's transform box. The full text block is vertically centered in that box. For center alignment, an odd positive or negative leftover pixel is resolved by floor division (toward negative infinity), not by language-dependent rounding. Line breaks use LF; tabs and control characters are invalid.
 - The supported text style is fixed: font family `WFS Mono 5x7 v1`, weight 400, letter spacing 0, no stroke, no shadow, no background fill and no per-glyph kerning. Text pixels use one opaque RGB888 color.
 - Text is clipped by the logical canvas and circular aperture, not by the object's layout box. The layout box controls alignment only.
 - Missing glyphs or unsupported text-style properties are validation errors. No replacement glyph or platform fallback is permitted.
@@ -161,7 +161,7 @@ Before a design is accepted for device rendering, the exporter/validator must re
 | Gate | Work | Exit condition | Current status |
 |---|---|---|---|
 | R0 | Audit Web preview, schema/exporter, firmware renderer/display inventory | Source map and NOT IMPLEMENTED list | SOURCE-INSPECTED |
-| R1 | Freeze versioned semantics for solid background, bitmap text, filled rectangle/circle and RGB565; publish feature matrix | No ambiguous coordinate, glyph, edge, color or ordering rule for the initial subset | NOT STARTED |
+| R1 | Freeze versioned semantics for solid background, bitmap text, filled rectangle/circle and RGB565; publish feature matrix | No ambiguous coordinate, glyph, edge, color or ordering rule for the initial subset | IN PROGRESS — primitives and deterministic text layout implemented; font table and scene/export validation pending |
 | R2 | Build a tiny native + WASM feasibility prototype for only the R1 subset | Same deterministic scenes produce byte-identical RGB565 output; record WASM/build/resource trade-offs | NOT STARTED |
 | R3 | Decide adopt/fallback from measurements; extend primitives/assets only when justified | Written decision with measured constraints and next supported subset | NOT STARTED |
 | R4 | Migrate Web Device Preview to the chosen shared/conformant renderer; keep editor overlays separate | Preview output matches the approved golden scenes | NOT STARTED |
@@ -203,4 +203,4 @@ Later suites may add rotation, alpha, image crop/scale, arcs, wave state, dirty-
 
 ## 9. Current evidence boundary
 
-R0 is SOURCE-INSPECTED. R1 is IN PROGRESS: bounded tile raster primitives and a 5×7 glyph drawing primitive are implemented in C++, registered in the ESP-IDF component, and covered by strict host + ASan/UBSan tests. The full font table, text layout, scene ordering, exporter/validator feature-matrix enforcement and golden framebuffer fixtures are still pending. R2–R6 have not started. There is no complete firmware watch-face renderer, Web/native framebuffer parity, GC9A01 visual output or hardware performance result. Hardware checks remain BLOCKED until the board is available.
+R0 is SOURCE-INSPECTED. R1 is IN PROGRESS: bounded tile raster primitives and a 5×7 glyph drawing primitive are implemented in C++, registered in the ESP-IDF component, and covered by strict host + ASan/UBSan tests. The text-layout primitive is now implemented and host-tested with synthetic glyph fixtures. The production font table, scene ordering, exporter/validator feature-matrix enforcement and golden framebuffer fixtures are still pending. R2–R6 have not started. There is no complete firmware watch-face renderer, Web/native framebuffer parity, GC9A01 visual output or hardware performance result. Hardware checks remain BLOCKED until the board is available.

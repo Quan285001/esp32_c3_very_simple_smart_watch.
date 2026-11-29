@@ -23,6 +23,22 @@ uint64_t square_magnitude(int64_t value) {
     return magnitude * magnitude;
 }
 
+int64_t floor_divide_by_two(int64_t value) {
+    return value >= 0 ? value / 2 : -((-value + 1) / 2);
+}
+
+bool fits_int32(int64_t value) {
+    return value >= std::numeric_limits<int32_t>::min() &&
+           value <= std::numeric_limits<int32_t>::max();
+}
+
+bool glyph_rows_valid(const uint8_t* rows) {
+    for (uint8_t row = 0; row < 7U; ++row) {
+        if ((rows[row] & 0xe0U) != 0U) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 bool round_half_away_from_zero(double value, int32_t* output) {
@@ -157,11 +173,7 @@ RenderError draw_bitmap_glyph_5x7(
     if (!valid_tile(tile)) return RenderError::kInvalidTile;
     if (glyph_rows == nullptr) return RenderError::kNullGlyph;
     if (scale < 1U || scale > 4U) return RenderError::kInvalidScale;
-    for (uint8_t row = 0; row < 7U; ++row) {
-        if ((glyph_rows[row] & 0xe0U) != 0U) {
-            return RenderError::kInvalidGlyph;
-        }
-    }
+    if (!glyph_rows_valid(glyph_rows)) return RenderError::kInvalidGlyph;
 
     for (uint8_t row = 0; row < 7U; ++row) {
         for (uint8_t column = 0; column < 5U; ++column) {
@@ -201,6 +213,147 @@ RenderError draw_bitmap_glyph_5x7(
     return RenderError::kOk;
 }
 
+RenderError draw_text_5x7(
+    const TileView& tile,
+    const uint8_t* glyph_table_rows,
+    const char* text,
+    size_t text_length,
+    const TextBox& layout_box,
+    TextAlign alignment,
+    uint8_t scale,
+    uint16_t color) {
+    if (tile.pixels == nullptr) return RenderError::kNullPixels;
+    if (!valid_tile(tile)) return RenderError::kInvalidTile;
+    if (text_length == 0U) return RenderError::kOk;
+    if (text == nullptr) return RenderError::kNullText;
+    if (glyph_table_rows == nullptr) return RenderError::kNullGlyphTable;
+    if (layout_box.width <= 0 || layout_box.height <= 0) {
+        return RenderError::kInvalidTextBox;
+    }
+    if (alignment != TextAlign::kLeft &&
+        alignment != TextAlign::kCenter &&
+        alignment != TextAlign::kRight) {
+        return RenderError::kInvalidAlignment;
+    }
+    if (scale < 1U || scale > 4U ||
+        text_length > static_cast<size_t>(
+            std::numeric_limits<int32_t>::max())) {
+        return scale < 1U || scale > 4U
+            ? RenderError::kInvalidScale
+            : RenderError::kTextTooLarge;
+    }
+
+    int64_t line_count = 1;
+    int64_t current_line_chars = 0;
+    int64_t maximum_line_chars = 0;
+    for (size_t i = 0; i < text_length; ++i) {
+        const uint8_t character = static_cast<uint8_t>(text[i]);
+        if (character == static_cast<uint8_t>('\n')) {
+            if (current_line_chars > maximum_line_chars) {
+                maximum_line_chars = current_line_chars;
+            }
+            current_line_chars = 0;
+            ++line_count;
+            continue;
+        }
+        if (character < 0x20U || character > 0x7eU) {
+            return RenderError::kInvalidText;
+        }
+        const size_t glyph_offset =
+            static_cast<size_t>(character - 0x20U) *
+            kBitmapFontRowsPerGlyph;
+        if (!glyph_rows_valid(glyph_table_rows + glyph_offset)) {
+            return RenderError::kInvalidGlyph;
+        }
+        ++current_line_chars;
+    }
+    if (current_line_chars > maximum_line_chars) {
+        maximum_line_chars = current_line_chars;
+    }
+
+    const int64_t advance = 6 * scale;
+    const int64_t line_height = 8 * scale;
+    const int64_t block_height = line_count * line_height;
+    const int64_t maximum_line_width = maximum_line_chars * advance;
+    if (block_height > std::numeric_limits<int32_t>::max() ||
+        maximum_line_width > std::numeric_limits<int32_t>::max()) {
+        return RenderError::kTextTooLarge;
+    }
+
+    const int64_t block_top = static_cast<int64_t>(layout_box.y) +
+        floor_divide_by_two(
+            static_cast<int64_t>(layout_box.height) - block_height);
+    if (!fits_int32(block_top)) return RenderError::kTextTooLarge;
+
+    // Preflight every line origin before touching the tile. This keeps invalid
+    // geometry from producing a partially drawn string.
+    int64_t line_chars = 0;
+    for (size_t i = 0; i <= text_length; ++i) {
+        if (i < text_length &&
+            static_cast<uint8_t>(text[i]) != static_cast<uint8_t>('\n')) {
+            ++line_chars;
+            continue;
+        }
+        const int64_t line_width = line_chars * advance;
+        int64_t horizontal_offset = 0;
+        if (alignment == TextAlign::kCenter) {
+            horizontal_offset = floor_divide_by_two(
+                static_cast<int64_t>(layout_box.width) - line_width);
+        } else if (alignment == TextAlign::kRight) {
+            horizontal_offset =
+                static_cast<int64_t>(layout_box.width) - line_width;
+        }
+        const int64_t line_left =
+            static_cast<int64_t>(layout_box.x) + horizontal_offset;
+        if (!fits_int32(line_left)) return RenderError::kTextTooLarge;
+        line_chars = 0;
+    }
+
+    int64_t line_index = 0;
+    size_t line_start = 0U;
+    for (size_t i = 0; i <= text_length; ++i) {
+        if (i < text_length &&
+            static_cast<uint8_t>(text[i]) != static_cast<uint8_t>('\n')) {
+            continue;
+        }
+        const size_t line_end = i;
+        const int64_t line_width =
+            static_cast<int64_t>(line_end - line_start) * advance;
+        int64_t horizontal_offset = 0;
+        if (alignment == TextAlign::kCenter) {
+            horizontal_offset = floor_divide_by_two(
+                static_cast<int64_t>(layout_box.width) - line_width);
+        } else if (alignment == TextAlign::kRight) {
+            horizontal_offset =
+                static_cast<int64_t>(layout_box.width) - line_width;
+        }
+        const int64_t line_left =
+            static_cast<int64_t>(layout_box.x) + horizontal_offset;
+        const int64_t line_top = block_top + line_index * line_height;
+        for (size_t character_index = line_start;
+             character_index < line_end; ++character_index) {
+            const uint8_t character = static_cast<uint8_t>(text[character_index]);
+            const size_t glyph_offset =
+                static_cast<size_t>(character - 0x20U) *
+                kBitmapFontRowsPerGlyph;
+            const int64_t glyph_x = line_left +
+                static_cast<int64_t>(character_index - line_start) * advance;
+            const int64_t glyph_y = line_top;
+            if (!fits_int32(glyph_x) || !fits_int32(glyph_y)) {
+                return RenderError::kTextTooLarge;
+            }
+            const RenderError result = draw_bitmap_glyph_5x7(
+                tile, glyph_table_rows + glyph_offset,
+                static_cast<int32_t>(glyph_x), static_cast<int32_t>(glyph_y),
+                scale, color);
+            if (result != RenderError::kOk) return result;
+        }
+        ++line_index;
+        line_start = i + 1U;
+    }
+    return RenderError::kOk;
+}
+
 const char* render_error_name(RenderError error) {
     switch (error) {
         case RenderError::kOk: return "ok";
@@ -212,6 +365,12 @@ const char* render_error_name(RenderError error) {
         case RenderError::kInvalidGlyph: return "invalid_glyph";
         case RenderError::kInvalidScale: return "invalid_scale";
         case RenderError::kNullOutput: return "null_output";
+        case RenderError::kNullText: return "null_text";
+        case RenderError::kNullGlyphTable: return "null_glyph_table";
+        case RenderError::kInvalidText: return "invalid_text";
+        case RenderError::kInvalidTextBox: return "invalid_text_box";
+        case RenderError::kInvalidAlignment: return "invalid_alignment";
+        case RenderError::kTextTooLarge: return "text_too_large";
     }
     return "unknown";
 }

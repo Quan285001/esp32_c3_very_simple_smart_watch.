@@ -7,6 +7,10 @@ namespace watch::rendering {
 
 constexpr uint16_t kCanvasWidth = 240U;
 constexpr uint16_t kCanvasHeight = 240U;
+constexpr size_t kBitmapFontGlyphCount = 95U;
+constexpr size_t kBitmapFontRowsPerGlyph = 7U;
+constexpr size_t kBitmapFontTableBytes =
+    kBitmapFontGlyphCount * kBitmapFontRowsPerGlyph;
 
 struct TileView {
     uint16_t* pixels = nullptr;
@@ -24,6 +28,19 @@ struct PixelRect {
     int32_t height = 0;
 };
 
+struct TextBox {
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t width = 0;
+    int32_t height = 0;
+};
+
+enum class TextAlign : uint8_t {
+    kLeft = 0,
+    kCenter,
+    kRight,
+};
+
 enum class RenderError : uint8_t {
     kOk = 0,
     kNullPixels,
@@ -34,6 +51,12 @@ enum class RenderError : uint8_t {
     kInvalidGlyph,
     kInvalidScale,
     kNullOutput,
+    kNullText,
+    kNullGlyphTable,
+    kInvalidText,
+    kInvalidTextBox,
+    kInvalidAlignment,
+    kTextTooLarge,
 };
 
 // Rounds half away from zero. Returns false for non-finite or out-of-range
@@ -74,6 +97,20 @@ RenderError draw_bitmap_glyph_5x7(
     const uint8_t* glyph_rows,
     int32_t x,
     int32_t y,
+    uint8_t scale,
+    uint16_t color);
+
+// Draws a printable-ASCII text block using a caller-owned 95*7 byte glyph
+// table indexed from U+0020. LF starts a new line. Each line has a 6*scale
+// advance and each line has an 8*scale height. The layout box controls
+// alignment only; glyph pixels are clipped to tile/canvas/aperture.
+RenderError draw_text_5x7(
+    const TileView& tile,
+    const uint8_t* glyph_table_rows,
+    const char* text,
+    size_t text_length,
+    const TextBox& layout_box,
+    TextAlign alignment,
     uint8_t scale,
     uint16_t color);
 

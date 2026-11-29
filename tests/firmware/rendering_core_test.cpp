@@ -9,6 +9,11 @@ using namespace watch::rendering;
 
 namespace {
 
+void set_test_glyph(uint8_t* table, uint8_t ascii, const uint8_t rows[7]) {
+    const size_t offset = static_cast<size_t>(ascii - 0x20U) * 7U;
+    for (size_t row = 0; row < 7U; ++row) table[offset + row] = rows[row];
+}
+
 void test_rounding_and_color() {
     int32_t output = 0;
     assert(round_half_away_from_zero(0.5, &output) && output == 1);
@@ -94,6 +99,57 @@ void test_bitmap_glyph_rasterization() {
            RenderError::kInvalidGlyph);
 }
 
+void test_text_layout_and_validation() {
+    uint8_t glyph_table[kBitmapFontTableBytes] = {};
+    const uint8_t letter_a[7] = {
+        0x0eU, 0x11U, 0x11U, 0x1fU, 0x11U, 0x11U, 0x11U};
+    set_test_glyph(glyph_table, static_cast<uint8_t>('A'), letter_a);
+
+    uint16_t pixels[32U * 24U] = {};
+    const TileView tile{pixels, 100U, 100U, 32U, 24U, 32U};
+    assert(initialize_tile(tile, 0U) == RenderError::kOk);
+
+    // "AA" is 12 pixels wide and 8 pixels high. Centering in 24x16
+    // places it at x=106, y=104. The first A starts with 01110.
+    assert(draw_text_5x7(
+        tile, glyph_table, "AA", 2U, TextBox{100, 100, 24, 16},
+        TextAlign::kCenter, 1U, 0xffffU) == RenderError::kOk);
+    assert(pixels[4U * 32U + 7U] == 0xffffU);  // x=107, y=104
+    assert(pixels[4U * 32U + 6U] == 0U);       // x=106, y=104
+    assert(pixels[4U * 32U + 18U] == 0xffffU); // second glyph x=118
+
+    // LF creates a second 8-pixel line; the two-line block is vertically
+    // centered in 24 pixels with a 4-pixel top offset.
+    for (size_t i = 0; i < 32U * 24U; ++i) pixels[i] = 0U;
+    assert(draw_text_5x7(
+        tile, glyph_table, "A\nA", 3U, TextBox{100, 100, 24, 24},
+        TextAlign::kLeft, 1U, 0xffffU) == RenderError::kOk);
+    assert(pixels[4U * 32U + 101U - 100U] == 0U); // A's top-left is blank.
+    assert(pixels[5U * 32U + 101U - 100U] == 0xffffU);
+    assert(pixels[13U * 32U + 101U - 100U] == 0xffffU);
+
+    // Invalid control characters are rejected before any pixel is written.
+    for (size_t i = 0; i < 32U * 24U; ++i) pixels[i] = 0U;
+    assert(draw_text_5x7(
+        tile, glyph_table, "A\tA", 3U, TextBox{100, 100, 24, 16},
+        TextAlign::kLeft, 1U, 0xffffU) == RenderError::kInvalidText);
+    for (uint16_t pixel : pixels) assert(pixel == 0U);
+
+    assert(draw_text_5x7(
+        tile, glyph_table, nullptr, 1U, TextBox{100, 100, 24, 16},
+        TextAlign::kLeft, 1U, 0xffffU) == RenderError::kNullText);
+    assert(draw_text_5x7(
+        tile, glyph_table, "A", 1U, TextBox{100, 100, 0, 16},
+        TextAlign::kLeft, 1U, 0xffffU) == RenderError::kInvalidTextBox);
+    assert(draw_text_5x7(
+        tile, glyph_table, "A", 1U, TextBox{100, 100, 24, 16},
+        static_cast<TextAlign>(99), 1U, 0xffffU) ==
+        RenderError::kInvalidAlignment);
+    assert(draw_text_5x7(
+        tile, nullptr, "A", 1U, TextBox{100, 100, 24, 16},
+        TextAlign::kLeft, 1U, 0xffffU) == RenderError::kNullGlyphTable);
+}
+
 void test_invalid_tiles_and_rectangles() {
     uint16_t pixels[4] = {};
     TileView null_tile{};
@@ -121,6 +177,7 @@ int main() {
     test_tile_initialization_and_rectangle();
     test_circle_and_aperture_clipping();
     test_bitmap_glyph_rasterization();
+    test_text_layout_and_validation();
     test_invalid_tiles_and_rectangles();
     return 0;
 }
