@@ -468,6 +468,76 @@ private:
         return source_seen ? LayoutError::kOk : LayoutError::kMissingField;
     }
 
+
+    bool valid_hex_color(const char* value) const {
+        if (value == nullptr || std::strlen(value) != 7 || value[0] != '#') return false;
+        for (size_t i = 1; i < 7; ++i) {
+            const char ch = value[i];
+            if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') ||
+                  (ch >= 'A' && ch <= 'F'))) return false;
+        }
+        return true;
+    }
+
+    LayoutError parse_wave_config() {
+        if (!parser_.consume('{')) return LayoutError::kExpectedObject;
+        uint16_t seen = 0;
+        parser_.skip_ws();
+        if (!parser_.consume('}')) {
+            while (true) {
+                char key[24]{};
+                if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                uint16_t bit = 0;
+                if (std::strcmp(key, "lineCount") == 0) bit = 1U << 0;
+                else if (std::strcmp(key, "segments") == 0) bit = 1U << 1;
+                else if (std::strcmp(key, "updateMs") == 0) bit = 1U << 2;
+                else if (std::strcmp(key, "speed") == 0) bit = 1U << 3;
+                else if (std::strcmp(key, "amplitude") == 0) bit = 1U << 4;
+                else if (std::strcmp(key, "phase") == 0) bit = 1U << 5;
+                else if (std::strcmp(key, "color") == 0) bit = 1U << 6;
+                else if (std::strcmp(key, "highlightColor") == 0) bit = 1U << 7;
+                else if (std::strcmp(key, "animate") == 0) bit = 1U << 8;
+                else return LayoutError::kUnknownField;
+                if ((seen & bit) != 0) return LayoutError::kDuplicateField;
+                seen = static_cast<uint16_t>(seen | bit);
+                parser_.skip_ws();
+                if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+                if (bit == (1U << 6) || bit == (1U << 7)) {
+                    Span value{};
+                    char color[16]{};
+                    if (!parser_.ascii_string(&value, color, sizeof(color)))
+                        return LayoutError::kExpectedString;
+                    if (!valid_hex_color(color)) return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 8)) {
+                    bool animate = false;
+                    if (!parser_.boolean(&animate)) return LayoutError::kUnexpectedToken;
+                } else {
+                    double value = 0;
+                    bool integer = false;
+                    if (!parser_.number(&value, &integer)) return LayoutError::kExpectedNumber;
+                    if (bit == (1U << 0) &&
+                        (!integer || !in_range(value, 2, 12))) return LayoutError::kUnsupportedProperty;
+                    if (bit == (1U << 1) &&
+                        (!integer || !in_range(value, 4, 24))) return LayoutError::kUnsupportedProperty;
+                    if (bit == (1U << 2) &&
+                        (!integer || !in_range(value, 100, 1000))) return LayoutError::kUnsupportedProperty;
+                    if (bit == (1U << 3) && !in_range(value, 0, 4))
+                        return LayoutError::kUnsupportedProperty;
+                    if (bit == (1U << 4) && !in_range(value, 0, 2))
+                        return LayoutError::kUnsupportedProperty;
+                    if (bit == (1U << 5) && !in_range(value, -6.2832, 6.2832))
+                        return LayoutError::kUnsupportedProperty;
+                }
+                parser_.skip_ws();
+                if (parser_.consume('}')) break;
+                if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+            }
+        }
+        return LayoutError::kOk;
+    }
+
     LayoutError parse_weather_fields(bool* has_condition) {
         if (has_condition == nullptr || !parser_.consume('[')) return LayoutError::kExpectedArray;
         *has_condition = false;
@@ -601,8 +671,8 @@ private:
                     else has_show_am_pm=true;
                 } else if (std::strcmp(key,"waveConfig") == 0) {
                     bit=1U<<11; has_wave_config=true;
-                    if (!parser_.next_is('{') || !parser_.skip_value()) return LayoutError::kExpectedObject;
-                    // The detailed wave ranges are checked in the renderer-property gate.
+                    const LayoutError wave_error = parse_wave_config();
+                    if (wave_error != LayoutError::kOk) return wave_error;
                 } else if (std::strcmp(key,"visible")==0 || std::strcmp(key,"locked")==0) {
                     bit=std::strcmp(key,"visible")==0 ? 1U<<8 : 1U<<9;
                     bool ignored=false; if(!parser_.boolean(&ignored))return LayoutError::kUnexpectedToken;
