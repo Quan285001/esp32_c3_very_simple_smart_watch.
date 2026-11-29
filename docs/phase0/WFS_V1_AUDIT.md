@@ -547,3 +547,14 @@ Caller-owned streaming workspace is bounded at 28,480 bytes on the ESP32-C3 ABI:
 Host strict + ASan/UBSan run [46244319225](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244319225) passed all existing suites plus streamed golden-package verification, workspace reuse, source-read failures, payload integrity failures, per-asset/layout hash mismatch cases and 768 deterministic mutations. ESP-IDF build [46244241620](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244241620) passed for source snapshot `59dcc1a56f797c300db6f78826980541f519d4e3` (compile/link only).
 
 **Not yet complete:** a LittleFS-backed exact-read adapter, real file seek/read and interrupted-read tests, target execution of the SHA known-answer test, target stack/heap/CPU/read-latency measurements, BLE staging integration and apply/rollback. Do not connect Verify to the transfer state machine until the storage adapter and target resource measurements are accepted.
+
+
+### 8.16. POSIX/VFS file-descriptor source adapter
+
+Added `wfs1_posix_package_source.h/.cpp`. `init_posix_fd_package_source()` wraps an already-open regular file descriptor (including a future ESP-IDF LittleFS VFS descriptor) into `PackageSource`, with source length obtained by `fstat`. Reads use `lseek` followed by a loop around `read`; partial reads are completed, `EINTR` is retried, and unexpected EOF is reported as failure.
+
+The adapter does not own the descriptor. The context and fd must remain alive for the source lifetime. Because the implementation changes the descriptor's shared file position, the verifier must have exclusive access to that descriptor; do not run concurrent reads through the same fd.
+
+Host strict + ASan/UBSan run [46244718192](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244718192) passed regular-file reads, exact tail reads, invalid arguments, truncated-file short reads, offset representability, and end-to-end streaming verification from a temporary file descriptor. ESP-IDF build [46244619863](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244619863) passed with the adapter registered (compile/link only).
+
+This proves the generic POSIX/VFS adapter compiles and works against host regular files. It does **not** prove actual LittleFS mount, flash read, power-loss behavior or target read latency. Those require a board and a mounted LittleFS volume.
