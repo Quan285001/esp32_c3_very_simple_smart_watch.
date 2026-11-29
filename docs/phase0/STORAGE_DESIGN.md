@@ -58,6 +58,20 @@ Added `main/storage/nvs_metadata_session.h/.cpp` as the application-facing owner
 
 Strict host and ASan/UBSan tests cover no-auto-erase recovery statuses, one-time global initialization, retrying a failed namespace open, empty load, alternating saves, readback selection, commit failure followed by handle reopen, and reading the persisted winner. Host strict + ASan/UBSan passed in [run 46271967156](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271967156); ESP-IDF 5.3.2 compile/link passed in [run 46271821872](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271821872).
 
+## 2D. LittleFS VFS compatibility audit for WFS package I/O
+
+The existing `PosixFdPackageSource` and `PosixFdPackageWriter` do not need a second LittleFS-specific copy if they are given file descriptors opened under the LittleFS VFS mount.
+
+The resolved firmware dependency lock from ESP-IDF build [46272961497](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46272961497) confirms `joltwallet/littlefs 1.23.3` for target `esp32c3`. Its VFS implementation at upstream commit [295d659](https://github.com/joltwallet/esp_littlefs/commit/295d6591e5bec11d6dce282ab53b476ba37262e1) registers:
+- `pread_p` and `pwrite_p`, which preserve the file's shared cursor while LittleFS serializes the operation internally;
+- `fsync_p`, which calls the LittleFS file-sync operation;
+- `fcntl_p`, including `F_GETFL` for access-mode inspection;
+- `fstat_p`, unless `CONFIG_LITTLEFS_USE_ONLY_HASH` is enabled.
+
+The component's Kconfig defaults `CONFIG_LITTLEFS_USE_ONLY_HASH` to `n`. Keep that option disabled because the current package reader/writer validates regular files and final file size using `fstat()`. If a future config enables hash-only file descriptors, the VFS file adapter must be revisited rather than silently assuming `fstat()` still works.
+
+This audit is source-level compatibility evidence, not runtime testing. The existing host tests exercise the POSIX writer/source against host files; they do not prove LittleFS flash behavior. The next storage slice can therefore use the existing bounded reader/writer with LittleFS VFS descriptors, avoiding a duplicate I/O implementation.
+
 ## 1. Decisions already supported by the repository
 
 - `joltwallet/littlefs: 1.23.3` is a direct ESP-IDF component dependency and is linked by the firmware component.
