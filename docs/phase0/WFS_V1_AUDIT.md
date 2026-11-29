@@ -421,18 +421,19 @@ The current upload compatibility validator accepts only 8:
 - The exporter deduplicates identical converted image assets. Multiple layout objects may therefore reference one manifest asset record.
 - The manifest asset list is built from those generated records. The firmware layout validator must resolve every image object's final `assetId` against the validated manifest table, reject unknown references, and decide/reject unused asset records. Current exporter behavior indicates every generated record should be referenced at least once.
 
-### 8.3. Nesting-depth mismatch to resolve
+### 8.3. Nesting-depth policy and frontend guard
 
 - Gate A JSON syntax validation has a fixed maximum nesting depth of 8.
 - The general design schema allows root `metadata` as an object with `additionalProperties: true`, with no schema-level bound on nested values.
-- `serializeDesign()` clones the full design and `buildWfsPackage()` currently serializes that full object as layout JSON. Therefore imported/custom metadata can be schema-valid and pass the current compatibility checks while exceeding the firmware JSON depth limit.
-- The normal blank design also includes `createdAt` and `updatedAt`; these are bounded strings and are not themselves a depth concern. No current app.js use of root `metadata` was found beyond schema acceptance.
-- This is a confirmed contract gap in validation policy, not a demonstrated device failure (layout parsing is not integrated yet).
+- `serializeDesign()` clones the full design and `buildWfsPackage()` serializes that full object as layout JSON.
+- **Frontend guard added:** `WfsDeviceCompatibility.errors()` now measures nesting depth in the exact serialized JSON string (ignoring braces/brackets inside quoted strings) and rejects depth greater than 8. This aligns the browser upload gate with Gate A. Regression test checks depth 8 accepted and depth 9 rejected; frontend CI run [46235728467](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235728467) passed.
+- The normal blank design also includes `createdAt` and `updatedAt`; these bounded strings are not themselves a depth concern. No current app.js use of root `metadata` was found beyond schema acceptance.
+- The previously identified browser/firmware nesting-policy gap is closed for the current upload path. Firmware layout validation must still enforce the same maximum depth of 8; this is not a hardware/runtime result.
 
 ### 8.4. Recommended resolution before layout parser implementation
 
-1. Keep the 8-level parser bound unless a measured need justifies changing it.
-2. Make the WFS exporter/compatibility path reject layout JSON whose actual nesting exceeds 8, so the browser does not send a package the firmware must reject. Alternatively, define a WFS-specific layout projection that excludes non-rendering arbitrary metadata; if chosen, update golden fixtures and verify no user-visible project data is lost from the saved project.
+1. Keep the 8-level parser bound unless a measured need justifies changing it. The frontend upload compatibility guard now enforces this limit.
+2. Keep metadata in the saved project; do not silently strip user data. The upload path may include metadata, but it must remain within the depth limit.
 3. Freeze an explicit root/object/property allowlist from the current compatibility rules. Do not treat every schema-valid field as firmware-supported.
 4. Add caller-owned bounded object-reference scratch. Validate unique object IDs, object count, image asset references, duplicate/dangling references, and capability bits against actual top-level object types.
 5. Keep layout parsing allocation-free and validate JSON syntax before semantic extraction. Include boundary/adversarial tests for nesting, strings, object count, unknown fields, numeric ranges and asset-reference resolution.
