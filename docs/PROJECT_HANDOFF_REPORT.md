@@ -522,7 +522,7 @@ Các chỉ số memory được log:
 - Free DMA-capable heap.
 - Task stack high-water mark (ESP-IDF FreeRTOS port báo byte theo comment trong source).
 
-**Chưa có:** màn hình, BLE, Wi-Fi, NVS, filesystem, parser manifest, renderer, scheduler, power manager, menu hay watch-face runtime.
+**Chưa có runtime tích hợp:** màn hình, BLE, Wi-Fi, NVS initialization/metadata session, filesystem lifecycle, renderer, scheduler, power manager, menu hay watch-face runtime. Lưu ý: NVS metadata backend source đã được triển khai và build-tested; nó chưa được gọi từ app_main.
 
 ## 6.2. `board_config.h`
 
@@ -808,7 +808,7 @@ Nhánh experiment: `experiment/gc9a01-panel-init`.
 | Công nghệ | Vai trò có thể dùng | Lưu ý |
 |---|---|---|
 | NimBLE (ESP-IDF NimBLE host) | BLE GATT cho WFS transfer | Chưa pin/chọn trong main. Cần xác định một BLE host duy nhất, đo RAM và xác minh integration. |
-| NVS (ESP-IDF) | Settings nhỏ, active-slot metadata, boot state | Chưa tích hợp. |
+| NVS (ESP-IDF) | Settings nhỏ, active-slot metadata, boot state | Backend adapter hai key đã có source + host/ESP-IDF build pass; NVS init, handle lifecycle và runtime persistence chưa tích hợp. |
 | LittleFS hoặc filesystem phù hợp ESP-IDF | Lưu face slots/staging | Chưa chọn/chốt partition; cần đánh giá wear, mount/recovery và dung lượng. |
 | ArduinoJson 7 | JSON parsing fallback | Không tự động dùng. `JsonDocument` cấp phát động; nếu cân nhắc phải có giới hạn và đo peak heap. |
 | TFT_eSPI | Driver/graphics candidate cũ | Không mang từ repo cũ. Chưa audit/đánh giá phù hợp ownership ESP-IDF SPI/DMA. |
@@ -1512,7 +1512,7 @@ Không kết luận kiểu “A nhẹ hơn B” nếu không chỉ rõ version, 
 3. `WFS_JSON_PARSER_DECISION.md` là hồ sơ quyết định parser và tiến độ các gate; parser/validators thực tế nằm trong `main/wfs/`.
 4. `STORAGE_DESIGN.md` là thiết kế storage baseline; không được hiểu là LittleFS mount, A/B manager hay power-loss recovery đã được triển khai.
 4. esp_lcd_gc9a01 probe ở nhánh thử nghiệm riêng; không phải dependency main branch.
-5. NimBLE, LittleFS runtime, NVS active-slot metadata, partition A/B, Wi-Fi weather client và renderer chưa được tích hợp trong main firmware chỉ vì chúng nằm trong kiến trúc mục tiêu hoặc dependency lock.
+5. NimBLE, LittleFS runtime, NVS bootstrap/active-slot store usage, partition A/B, Wi-Fi weather client và renderer chưa được tích hợp trong main firmware chỉ vì chúng nằm trong kiến trúc mục tiêu hoặc dependency lock. NVS backend adapter đã có source + host/ESP-IDF build pass nhưng chưa được gọi từ application.
 6. web/glyph-atlas.js có trong repo nhưng chưa được nạp bởi index.html; không được coi là runtime feature đang hoạt động.
 7. Mọi thay đổi làm file inventory/dependency graph thay đổi phải cập nhật phần 15 trong cùng milestone hoặc ghi rõ report stale.
 
@@ -1946,4 +1946,4 @@ This policy is a design decision only. BLE session authorization, storage recove
 
 The portable two-copy metadata state machine now exists in `main/storage/active_face_metadata_store.h/.cpp`. It uses two backend copy indexes, independently validates records, rejects backend read errors as distinct from missing keys, selects records with wrap-safe generations, writes only the non-selected copy, commits, and verifies by reading back. The initial generation is 0; subsequent saves must be exactly current generation + 1 (uint32 wrap supported).
 
-Host fake-backend tests cover initialization, alternating copies, one-invalid-copy recovery, both-invalid rejection, read/write/commit failures, readback corruption and generation wrap. The fake backend models pending writes until commit. The ESP-IDF NVS adapter is deliberately a separate next slice; do not claim NVS persistence or power-fail safety yet. NVS initialization/erase remains owned by application bootstrap, not this store. Follow `docs/phase0/STORAGE_DESIGN.md` for the contract and evidence boundary.
+Host fake-backend tests cover initialization, alternating copies, one-invalid-copy recovery, both-invalid rejection, read/write/commit failures, readback corruption and generation wrap. The fake backend models pending writes until commit. The ESP-IDF NVS adapter now exists in `main/storage/nvs_active_face_metadata_backend.*` and passes host strict/ASan/UBSan tests plus ESP-IDF 5.3.2 compile/link. Do not claim physical NVS persistence or power-fail safety yet. NVS initialization/erase remains owned by application bootstrap, not this adapter or the portable store. Follow `docs/phase0/STORAGE_DESIGN.md` for the contract and evidence boundary.
