@@ -29,9 +29,13 @@ uint8_t hex_value(uint8_t c) {
 class ManifestParser {
 public:
     ManifestParser(const PackageView& package, const ManifestLimits& limits,
-                   Sha256Function sha256, void* sha_context,
-                   ManifestWorkspace& workspace)
+                   Sha256Function sha256,
+                   PackageSha256RangeFunction sha256_range,
+                   uint8_t* range_scratch, size_t range_scratch_capacity,
+                   void* sha_context, ManifestWorkspace& workspace)
         : package_(package), limits_(limits), sha256_(sha256),
+          sha256_range_(sha256_range), range_scratch_(range_scratch),
+          range_scratch_capacity_(range_scratch_capacity),
           sha_context_(sha_context), workspace_(workspace),
           data_(package.manifest_json), length_(package.manifest_length) {}
 
@@ -124,10 +128,24 @@ public:
         if ((asset_count_ != 0) != ((capabilities_ & image_capability) != 0)) {
             return ManifestError::kInvalidCapability;
         }
-        if (sha256_ == nullptr) return ManifestError::kSha256Unavailable;
+        const bool streamed_source = package_.source.read_at != nullptr;
+        if ((!streamed_source && sha256_ == nullptr) ||
+            (streamed_source && sha256_range_ == nullptr)) {
+            return ManifestError::kSha256Unavailable;
+        }
 
         uint8_t digest[32]{};
-        if (!sha256_(package_.layout_json, package_.layout_length, digest, sha_context_)) {
+        if (streamed_source) {
+            if (sha256_range_(
+                    package_.source, package_.layout_offset,
+                    package_.layout_length, digest, range_scratch_,
+                    range_scratch_capacity_, sha_context_) !=
+                PackageRangeHashError::kOk) {
+                return ManifestError::kSha256Failure;
+            }
+        } else if (!sha256_(
+                       package_.layout_json, package_.layout_length,
+                       digest, sha_context_)) {
             return ManifestError::kSha256Failure;
         }
         if (!digest_matches_hex(digest, layout_hash_)) return ManifestError::kHashMismatch;
@@ -138,9 +156,23 @@ public:
             if (asset.offset != expected_offset) return ManifestError::kInvalidOffset;
             const uint64_t end = static_cast<uint64_t>(asset.offset) + asset.byte_length;
             if (end > package_.asset_data_length) return ManifestError::kInvalidOffset;
-            if (!sha256_(package_.asset_data + asset.offset, asset.byte_length,
-                         digest, sha_context_)) {
-                return ManifestError::kSha256Failure;
+            if (package_.asset_data != nullptr) {
+                if (sha256_ == nullptr ||
+                    !sha256_(package_.asset_data + asset.offset,
+                             asset.byte_length, digest, sha_context_)) {
+                    return ManifestError::kSha256Failure;
+                }
+            } else if (streamed_source) {
+                if (sha256_range_(
+                        package_.source,
+                        package_.asset_data_offset + asset.offset,
+                        asset.byte_length, digest, range_scratch_,
+                        range_scratch_capacity_, sha_context_) !=
+                    PackageRangeHashError::kOk) {
+                    return ManifestError::kSha256Failure;
+                }
+            } else {
+                return ManifestError::kNullInput;
             }
             StringToken hash_token{asset.sha256_hex, 64, nullptr, 0};
             if (!digest_matches_hex(digest, hash_token)) return ManifestError::kHashMismatch;
@@ -474,6 +506,9 @@ private:
     const PackageView& package_;
     const ManifestLimits& limits_;
     Sha256Function sha256_;
+    PackageSha256RangeFunction sha256_range_;
+    uint8_t* range_scratch_;
+    size_t range_scratch_capacity_;
     void* sha_context_;
     ManifestWorkspace& workspace_;
     const uint8_t* data_;
@@ -489,6 +524,50 @@ private:
 
 }  // namespace
 
+namespace {
+
+ManifestError validate_manifest_impl(
+    const PackageView& package,
+    const ManifestLimits& limits,
+    Sha256Function sha256,
+    PackageSha256RangeFunction sha256_range,
+    uint8_t* range_scratch,
+    size_t range_scratch_capacity,
+    void* sha256_context,
+    ManifestWorkspace* workspace,
+    ManifestView* output) {
+    if (output == nullptr) return ManifestError::kNullOutput;
+    *output = ManifestView{};
+    if (workspace == nullptr) return ManifestError::kNullWorkspace;
+    const bool streamed_source = package.source.read_at != nullptr;
+    if (package.manifest_json == nullptr || package.layout_json == nullptr ||
+        (package.asset_data == nullptr && package.asset_data_length != 0 &&
+         !streamed_source)) {
+        return ManifestError::kNullInput;
+    }
+    if ((!streamed_source && sha256 == nullptr) ||
+        (streamed_source && sha256_range == nullptr)) {
+        return ManifestError::kSha256Unavailable;
+    }
+
+    ManifestParser parser(
+        package, limits, sha256, sha256_range, range_scratch,
+        range_scratch_capacity, sha256_context, *workspace);
+    const ManifestError result = parser.run(output);
+    if (result != ManifestError::kOk) {
+        *output = ManifestView{};
+        if (workspace->assets != nullptr) {
+            for (size_t i = 0; i < workspace->asset_capacity &&
+                                i < kWfsV1MaximumAssets; ++i) {
+                workspace->assets[i] = ManifestAssetView{};
+            }
+        }
+    }
+    return result;
+}
+
+}  // namespace
+
 ManifestError validate_manifest(
     const PackageView& package,
     const ManifestLimits& limits,
@@ -496,29 +575,23 @@ ManifestError validate_manifest(
     void* sha256_context,
     ManifestWorkspace* workspace,
     ManifestView* output) {
-    if (output == nullptr) return ManifestError::kNullOutput;
-    *output = ManifestView{};
-    if (workspace == nullptr) return ManifestError::kNullWorkspace;
-    // The workspace storage belongs to the caller; do not replace its pointer/capacity.
-    if (package.manifest_json == nullptr || package.layout_json == nullptr ||
-        (package.asset_data == nullptr && package.asset_data_length != 0)) {
-        return ManifestError::kNullInput;
-    }
-    if (sha256 == nullptr) return ManifestError::kSha256Unavailable;
+    return validate_manifest_impl(
+        package, limits, sha256, nullptr, nullptr, 0, sha256_context,
+        workspace, output);
+}
 
-    ManifestParser parser(package, limits, sha256, sha256_context, *workspace);
-    const ManifestError result = parser.run(output);
-    if (result != ManifestError::kOk) {
-        *output = ManifestView{};
-        // Clear only records the parser could have touched, preserving the
-        // caller's scratch pointer and capacity for a subsequent attempt.
-        if (workspace->assets != nullptr) {
-            for (size_t i = 0; i < workspace->asset_capacity && i < kWfsV1MaximumAssets; ++i) {
-                workspace->assets[i] = ManifestAssetView{};
-            }
-        }
-    }
-    return result;
+ManifestError validate_manifest_stream(
+    const PackageView& package,
+    const ManifestLimits& limits,
+    PackageSha256RangeFunction sha256_range,
+    void* sha256_context,
+    uint8_t* range_scratch,
+    size_t range_scratch_capacity,
+    ManifestWorkspace* workspace,
+    ManifestView* output) {
+    return validate_manifest_impl(
+        package, limits, nullptr, sha256_range, range_scratch,
+        range_scratch_capacity, sha256_context, workspace, output);
 }
 
 const char* manifest_error_name(ManifestError error) {
