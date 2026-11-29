@@ -159,6 +159,78 @@ void test_workspace_reuse_after_stage_failures() {
     assert(output.layout.object_count > 0);
 }
 
+uint32_t next_random(uint32_t& state) {
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    return state;
+}
+
+void test_deterministic_package_mutation_stress() {
+    const char* paths[] = {
+        "tests/fixtures/wfs-v1-golden.wfs",
+        "tests/fixtures/wfs-v1-golden-image.wfs",
+        "tests/fixtures/wfs-v1-golden-multi-image.wfs"
+    };
+    uint32_t random_state = 0x6d2b79f5U;
+
+    for (const char* path : paths) {
+        const auto golden = read_file(path);
+        FixtureWorkspace storage{};
+        PackageVerifyWorkspace workspace = storage.view();
+
+        for (size_t iteration = 0; iteration < 256; ++iteration) {
+            std::vector<uint8_t> mutated = golden;
+            const uint32_t mode = next_random(random_state) % 4U;
+
+            if (mode == 0U) {
+                const size_t new_length =
+                    static_cast<size_t>(next_random(random_state)) % (mutated.size() + 1U);
+                mutated.resize(new_length);
+            } else if (mode == 1U) {
+                const size_t index =
+                    static_cast<size_t>(next_random(random_state)) % mutated.size();
+                const uint8_t bit = static_cast<uint8_t>(
+                    1U << (next_random(random_state) % 8U));
+                mutated[index] ^= bit;
+            } else if (mode == 2U) {
+                const size_t index =
+                    static_cast<size_t>(next_random(random_state)) % mutated.size();
+                mutated[index] ^= static_cast<uint8_t>(
+                    next_random(random_state) & 0xffU);
+            } else {
+                mutated.push_back(static_cast<uint8_t>(
+                    next_random(random_state) & 0xffU));
+            }
+
+            PackageVerifyView output{};
+            PackageVerifyDiagnostics diagnostics{};
+            const PackageVerifyError result = verify_package(
+                mutated.data(), mutated.size(), ManifestLimits{}, LayoutLimits{},
+                sha256, nullptr, &workspace, &output, &diagnostics);
+
+            if (result == PackageVerifyError::kOk) {
+                assert(diagnostics.failed_stage == PackageVerifyStage::kNone);
+                assert(output.package.manifest_json != nullptr);
+                assert(output.manifest.assets != nullptr ||
+                       output.manifest.asset_count == 0);
+                assert(output.layout.objects != nullptr ||
+                       output.layout.object_count == 0);
+                assert(output.manifest.asset_count == output.package.asset_count);
+                assert(output.layout.actual_capabilities ==
+                       output.manifest.required_capabilities);
+            } else {
+                assert(diagnostics.failed_stage != PackageVerifyStage::kNone);
+                assert(output.package.manifest_json == nullptr);
+                assert(output.package.layout_json == nullptr);
+                assert(output.manifest.design_id_json == nullptr);
+                assert(output.manifest.assets == nullptr);
+                assert(output.layout.objects == nullptr);
+            }
+        }
+    }
+}
+
 void test_invalid_arguments() {
     FixtureWorkspace storage{};
     PackageVerifyView output{};
@@ -182,7 +254,8 @@ int main() {
     test_manifest_failure_stops_before_layout();
     test_layout_failure_stops_after_manifest();
     test_workspace_reuse_after_stage_failures();
+    test_deterministic_package_mutation_stress();
     test_invalid_arguments();
-    std::cout << "WFS1 package verify tests: PASS (pipeline order, three golden packages, stage failures, output clearing)\n";
+    std::cout << "WFS1 package verify tests: PASS (pipeline order, golden packages, stage failures, workspace reuse, 768 deterministic mutations)\n";
     return 0;
 }
