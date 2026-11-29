@@ -30,9 +30,9 @@ public:
         if (index > 1 || output == nullptr || actual_size == nullptr)
             return MetadataBackendResult::kError;
         if (!exists[index]) return MetadataBackendResult::kNotFound;
-        if (lengths[index] > capacity) return MetadataBackendResult::kError;
-        std::memcpy(output, blobs[index], lengths[index]);
         *actual_size = lengths[index];
+        if (lengths[index] > capacity) return MetadataBackendResult::kOk;
+        std::memcpy(output, blobs[index], lengths[index]);
         if (corrupt_readback && write_count > 0 && index == writes[write_count - 1])
             output[280] ^= 0x01;
         return MetadataBackendResult::kOk;
@@ -154,6 +154,17 @@ void test_wrong_sized_copy_is_replaced_when_other_copy_is_valid() {
     assert(result.copy_index == 1 && loaded.generation == 4);
 }
 
+void test_oversized_copy_is_replaced_when_other_copy_is_valid() {
+    FakeBackend backend;
+    backend.put(0, make_record(11, 0, "face-a"));
+    backend.exists[1] = true;
+    backend.lengths[1] = kMetadataRecordEncodedSize + 16;
+    ActiveFaceMetadataStore store(&backend);
+    auto next = make_record(12, 1, "face-b");
+    assert(store.save(&next) == MetadataStoreError::kOk);
+    assert(backend.writes[0] == 1);
+}
+
 void test_backend_failures_and_readback_failure() {
     FakeBackend backend;
     ActiveFaceMetadataStore store(&backend);
@@ -195,6 +206,7 @@ int main() {
     test_rejects_bad_generations_and_corrupt_pair();
     test_uses_one_valid_copy_and_overwrites_invalid_copy();
     test_wrong_sized_copy_is_replaced_when_other_copy_is_valid();
+    test_oversized_copy_is_replaced_when_other_copy_is_valid();
     test_backend_failures_and_readback_failure();
     test_read_failure_is_not_treated_as_empty();
     test_generation_wrap();
