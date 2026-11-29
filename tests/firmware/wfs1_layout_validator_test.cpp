@@ -432,6 +432,92 @@ void test_hand_config_semantics() {
            LayoutError::kOk);
 }
 
+void test_clock_mode_and_format_semantics() {
+    const std::string digital =
+        "{\"id\":\"clock\",\"type\":\"digital-clock\",\"name\":\"Clock\","
+        "\"clockMode\":\"digital\",\"timeFormat\":\"12h\","
+        "\"showSeconds\":true,\"showAmPm\":true,"
+        "\"dataBinding\":{\"source\":\"time\"},"
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":100,\"height\":30}}";
+    assert(validate(base("[" + digital + "]"), kManifestCapabilityClockDigital) ==
+           LayoutError::kOk);
+
+    std::string bad = digital;
+    bad.replace(bad.find("\"clockMode\":\"digital\""), 21,
+                "\"clockMode\":\"analog\"");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockDigital) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = digital;
+    bad.replace(bad.find("\"clockMode\":\"digital\""), 21,
+                "\"clockMode\":\"hybrid\"");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockDigital) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = digital;
+    bad.replace(bad.find("\"timeFormat\":\"12h\""), 18,
+                "\"timeFormat\":\"24-hour\"");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockDigital) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = digital;
+    bad.erase(bad.find("\"timeFormat\":\"12h\","), 19);
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockDigital) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = digital;
+    bad.replace(bad.find("\"showAmPm\":true"), 15, "\"showAmPm\":false");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockDigital) ==
+           LayoutError::kUnsupportedProperty);
+
+    std::string twenty_four = digital;
+    twenty_four.replace(twenty_four.find("\"timeFormat\":\"12h\""), 18,
+                        "\"timeFormat\":\"24h\"");
+    twenty_four.replace(twenty_four.find("\"showAmPm\":true"), 15,
+                        "\"showAmPm\":false");
+    assert(validate(base("[" + twenty_four + "]"), kManifestCapabilityClockDigital) ==
+           LayoutError::kOk);
+
+    std::string wrong_type = text_object();
+    wrong_type.insert(wrong_type.find("\"transform\""), "\"showSeconds\":false,");
+    assert(validate(base("[" + wrong_type + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    const std::string analog =
+        "{\"id\":\"analog\",\"type\":\"analog-clock\",\"name\":\"Analog\","
+        "\"clockMode\":\"analog\","
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":200,\"height\":200}}";
+    assert(validate(base("[" + analog + "]"), kManifestCapabilityClockAnalog) ==
+           LayoutError::kOk);
+}
+
+void test_text_content_limits() {
+    std::string object = text_object();
+    object.replace(object.find("\"Hello\""), 7, "\"" + std::string(256,'A') + "\"");
+    assert(validate(base("[" + object + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kOk);
+
+    object = text_object();
+    object.replace(object.find("\"Hello\""), 7, "\"" + std::string(257,'A') + "\"");
+    assert(validate(base("[" + object + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    object = text_object();
+    object.replace(object.find("\"Hello\""), 7, "\"café\"");
+    assert(validate(base("[" + object + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    object = text_object();
+    object.replace(object.find("\"Hello\""), 7, "\"line\\nfeed\"");
+    assert(validate(base("[" + object + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    object = text_object();
+    object.replace(object.find("\"Hello\""), 7, "\"quote: \\\"\\u0041\"");
+    assert(validate(base("[" + object + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kOk);
+}
+
 void test_duplicate_keys_and_type_order() {
     std::string duplicate = text_object();
     duplicate.insert(duplicate.find("\"transform\""), "\"name\":\"Second\",");
@@ -524,6 +610,8 @@ int main() {
     test_style_semantics();
     test_render_hints_semantics();
     test_hand_config_semantics();
+    test_clock_mode_and_format_semantics();
+    test_text_content_limits();
     test_duplicate_keys_and_type_order();
     test_asset_dedup_and_unsupported_combinations();
     test_failure_clears_output();
