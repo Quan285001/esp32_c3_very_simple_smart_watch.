@@ -322,14 +322,24 @@ private:
             if (!decode_ascii(value, capability, sizeof(capability))) {
                 return ManifestError::kInvalidCapability;
             }
-            const char* names[] = {
-                "text.basic", "clock.digital", "clock.analog", "date.basic",
-                "weather.temperature", "shape.basic", "image.rgb565",
-                "wave.parametric", "weather.condition"
+            struct CapabilityName {
+                const char* name;
+                uint16_t bit;
+            };
+            const CapabilityName names[] = {
+                {"text.basic", kManifestCapabilityTextBasic},
+                {"clock.digital", kManifestCapabilityClockDigital},
+                {"clock.analog", kManifestCapabilityClockAnalog},
+                {"date.basic", kManifestCapabilityDateBasic},
+                {"weather.temperature", kManifestCapabilityWeatherTemperature},
+                {"shape.basic", kManifestCapabilityShapeBasic},
+                {"image.rgb565", kManifestCapabilityImageRgb565},
+                {"wave.parametric", kManifestCapabilityWaveParametric},
+                {"weather.condition", kManifestCapabilityWeatherCondition}
             };
             uint16_t bit = 0;
-            for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
-                if (equals(capability, names[i])) bit = static_cast<uint16_t>(1U << i);
+            for (const CapabilityName& entry : names) {
+                if (equals(capability, entry.name)) bit = entry.bit;
             }
             if (bit == 0) return ManifestError::kInvalidCapability;
             if ((capabilities_ & bit) != 0) return ManifestError::kDuplicateCapability;
