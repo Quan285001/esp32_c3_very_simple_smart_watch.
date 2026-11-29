@@ -1,0 +1,69 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace watch::rendering {
+
+constexpr uint16_t kCanvasWidth = 240U;
+constexpr uint16_t kCanvasHeight = 240U;
+
+struct TileView {
+    uint16_t* pixels = nullptr;
+    uint16_t origin_x = 0U;
+    uint16_t origin_y = 0U;
+    uint16_t width = 0U;
+    uint16_t height = 0U;
+    size_t stride = 0U;  // In uint16_t pixels, not bytes.
+};
+
+struct PixelRect {
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t width = 0;
+    int32_t height = 0;
+};
+
+enum class RenderError : uint8_t {
+    kOk = 0,
+    kNullPixels,
+    kInvalidTile,
+    kInvalidRectangle,
+    kInvalidCircle,
+    kNullOutput,
+};
+
+// Rounds half away from zero. Returns false for non-finite or out-of-range
+// values; callers must reject those values instead of clamping them.
+bool round_half_away_from_zero(double value, int32_t* output);
+
+// R1 color conversion: truncate to the high 5/6/5 bits, without dithering.
+uint16_t rgb888_to_rgb565(uint8_t red, uint8_t green, uint8_t blue);
+
+// Pixel-center test for the fixed 240x240 circular display aperture.
+bool pixel_inside_round_aperture(int32_t x, int32_t y);
+
+// Initializes one caller-owned tile. Pixels outside the round aperture are
+// set to zero; pixels inside receive the opaque RGB565 background.
+RenderError initialize_tile(const TileView& tile, uint16_t background);
+
+// Draws an axis-aligned, filled, half-open integer rectangle. Drawing is
+// clipped to both the supplied tile and the circular display aperture.
+RenderError draw_filled_rectangle(
+    const TileView& tile,
+    const PixelRect& rectangle,
+    uint16_t color);
+
+// Draws a filled circle using doubled integer coordinates. The pixel-center
+// coverage rule is dx^2 + dy^2 < radius_twice^2; no floating point is used.
+// center_x_twice and center_y_twice represent twice the logical center.
+RenderError draw_filled_circle(
+    const TileView& tile,
+    int32_t center_x_twice,
+    int32_t center_y_twice,
+    int32_t radius_twice,
+    uint16_t color);
+
+const char* render_error_name(RenderError error);
+
+}  // namespace watch::rendering
