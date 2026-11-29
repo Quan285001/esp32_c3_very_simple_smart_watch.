@@ -1,0 +1,63 @@
+name: Rendering native and WebAssembly parity
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "main/rendering/**"
+      - "shared/rendering/**"
+      - "scripts/generate_wfs_mono_font.py"
+      - "tests/firmware/rendering_golden*"
+      - "tests/firmware/rendering_wasm_api.cpp"
+      - "scripts/verify_rendering_wasm.cjs"
+      - ".github/workflows/rendering-wasm.yml"
+  pull_request:
+    paths:
+      - "main/rendering/**"
+      - "shared/rendering/**"
+      - "scripts/generate_wfs_mono_font.py"
+      - "tests/firmware/rendering_golden*"
+      - "tests/firmware/rendering_wasm_api.cpp"
+      - "scripts/verify_rendering_wasm.cjs"
+      - ".github/workflows/rendering-wasm.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-wasm-r1:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Emscripten
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y emscripten
+
+      - name: Verify generated shared font assets
+        run: python3 scripts/generate_wfs_mono_font.py --check
+
+      - name: Build R1 raster core as WebAssembly
+        run: |
+          emcc --version
+          emcc -std=c++17 -O2 -Wall -Wextra -Werror -pedantic \
+            -Imain/rendering -Itests/firmware \
+            main/rendering/rendering_core.cpp \
+            tests/firmware/rendering_golden_scene.cpp \
+            tests/firmware/rendering_wasm_api.cpp \
+            -Wl,--no-entry \
+            -s MODULARIZE=1 \
+            -s EXPORT_NAME=createRenderingModule \
+            -s ENVIRONMENT=node \
+            -s EXPORTED_FUNCTIONS='["_render_r1_golden_scene","_render_r1_golden_framebuffer_bytes"]' \
+            -s EXPORTED_RUNTIME_METHODS='["HEAPU8"]' \
+            -o /tmp/rendering_r1.js
+
+      - name: Run WebAssembly golden framebuffer scene
+        run: node scripts/verify_rendering_wasm.cjs /tmp/rendering_r1.js
+
+      - name: Report WebAssembly artifact sizes
+        run: ls -lh /tmp/rendering_r1.js /tmp/rendering_r1.wasm
