@@ -1,7 +1,8 @@
 # Project Handoff Snapshot — ESP32-C3 Smart Watch
 
 > **Branch:** firmware/phase0-foundation  
-> **Audited source baseline:** 019d8d2cadfa19c3839cb7b5352a64a098d4bdb9  
+> **Previous full host-test baseline:** 019d8d2cadfa19c3839cb7b5352a64a098d4bdb9  
+> **Boot-selection policy slice:** added on this branch after that baseline; latest coordinator test update `4c4fabf08f614466a2fe745a07fe65fbd9381190  
 > **Snapshot date:** 2026-11-29  
 > **Purpose:** concise transfer status and verification index; not a second architecture handbook.
 
@@ -17,7 +18,7 @@ Older chronological implementation notes were preserved in [Archived Handoff His
 | Firmware foundation | PHASE 0 | ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 managed component; not a complete watch firmware. |
 | WFS1 validation | IMPLEMENTED IN SOURCE | Envelope, bounded JSON, manifest/assets, layout and package verification layers exist. |
 | Streaming source / hash | IMPLEMENTED IN SOURCE | POSIX/VFS descriptor source and incremental mbedTLS SHA-256 adapter exist. |
-| Storage primitives | IMPLEMENTED IN SOURCE | LittleFS mount adapter, two-copy metadata store/NVS session, face-package staging slice and read-only boot face-selection policy exist. |
+| Storage primitives | PARTIAL SOURCE IMPLEMENTATION | LittleFS mount adapter, two-copy metadata store/NVS session, face-package staging and read-only boot selection policy exist; real boot wiring and full recovery/apply are pending. |
 | BLE transfer / apply | NOT IMPLEMENTED END-TO-END | No active transfer manager, runtime ACK path or metadata-coupled apply/rollback. |
 | Renderer / GC9A01 runtime | NOT IMPLEMENTED | No design runtime, scene rasterizer, panel drawing path or golden framebuffer parity suite. |
 | Physical board | BLOCKED | Boot, flash capacity, strapping, panel, BLE, NVS/LittleFS persistence and performance remain unverified. |
@@ -49,7 +50,7 @@ Source presence is not proof of target runtime. app_main.cpp currently initializ
 | Firmware host tests + ASan/UBSan | PASS — run [46283322347](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322347), including 65,535 asset-count rejection and non-owning view lifetime scope tests |
 | Face staging strict host tests + ASan/UBSan | PASS — run [46283322346](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322346) |
 | ESP-IDF 5.3.2 compile/link after ownership-contract changes | PASS — run [46283005704](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283005704); test-only follow-up does not change firmware objects |
-| Hardware tests | BLOCKED — board unavailable |
+| Boot selection policy host gate | ADDED — result not yet confirmed | Strict compiler + ASan/UBSan steps are in the firmware host workflow; no successful run is claimed for this new slice yet. |\n| Hardware tests | BLOCKED — board unavailable |
 
 Do not copy old workflow PASS claims forward without checking the exact commit/run. Use GitHub Actions and the current source commit for fresh evidence.
 
