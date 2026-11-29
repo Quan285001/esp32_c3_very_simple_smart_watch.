@@ -146,6 +146,61 @@ RenderError draw_filled_circle(
     return RenderError::kOk;
 }
 
+RenderError draw_bitmap_glyph_5x7(
+    const TileView& tile,
+    const uint8_t* glyph_rows,
+    int32_t x,
+    int32_t y,
+    uint8_t scale,
+    uint16_t color) {
+    if (tile.pixels == nullptr) return RenderError::kNullPixels;
+    if (!valid_tile(tile)) return RenderError::kInvalidTile;
+    if (glyph_rows == nullptr) return RenderError::kNullGlyph;
+    if (scale < 1U || scale > 4U) return RenderError::kInvalidScale;
+    for (uint8_t row = 0; row < 7U; ++row) {
+        if ((glyph_rows[row] & 0xe0U) != 0U) {
+            return RenderError::kInvalidGlyph;
+        }
+    }
+
+    for (uint8_t row = 0; row < 7U; ++row) {
+        for (uint8_t column = 0; column < 5U; ++column) {
+            if ((glyph_rows[row] & (1U << (4U - column))) == 0U) continue;
+            const int64_t left = static_cast<int64_t>(x) +
+                                 static_cast<int64_t>(column) * scale;
+            const int64_t top = static_cast<int64_t>(y) +
+                                static_cast<int64_t>(row) * scale;
+            const int64_t right = left + scale;
+            const int64_t bottom = top + scale;
+            const int64_t clip_left =
+                left > tile.origin_x ? left : tile.origin_x;
+            const int64_t clip_top =
+                top > tile.origin_y ? top : tile.origin_y;
+            const int64_t tile_right =
+                static_cast<int64_t>(tile.origin_x) + tile.width;
+            const int64_t tile_bottom =
+                static_cast<int64_t>(tile.origin_y) + tile.height;
+            const int64_t clip_right =
+                right < tile_right ? right : tile_right;
+            const int64_t clip_bottom =
+                bottom < tile_bottom ? bottom : tile_bottom;
+            for (int64_t py = clip_top; py < clip_bottom; ++py) {
+                uint16_t* destination = tile.pixels +
+                    static_cast<size_t>(py - tile.origin_y) * tile.stride;
+                for (int64_t px = clip_left; px < clip_right; ++px) {
+                    if (pixel_inside_round_aperture(
+                            static_cast<int32_t>(px),
+                            static_cast<int32_t>(py))) {
+                        destination[static_cast<size_t>(px - tile.origin_x)] =
+                            color;
+                    }
+                }
+            }
+        }
+    }
+    return RenderError::kOk;
+}
+
 const char* render_error_name(RenderError error) {
     switch (error) {
         case RenderError::kOk: return "ok";
@@ -153,6 +208,9 @@ const char* render_error_name(RenderError error) {
         case RenderError::kInvalidTile: return "invalid_tile";
         case RenderError::kInvalidRectangle: return "invalid_rectangle";
         case RenderError::kInvalidCircle: return "invalid_circle";
+        case RenderError::kNullGlyph: return "null_glyph";
+        case RenderError::kInvalidGlyph: return "invalid_glyph";
+        case RenderError::kInvalidScale: return "invalid_scale";
         case RenderError::kNullOutput: return "null_output";
     }
     return "unknown";
