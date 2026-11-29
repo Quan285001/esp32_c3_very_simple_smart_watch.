@@ -857,7 +857,8 @@ private:
                     if (!parser_.string(&text_value)) return LayoutError::kExpectedString;
                     has_text=true;
                 } else if (std::strcmp(key,"textStyle")==0) {
-                    bit=1U<<16;
+                    // all_seen tracks this key; the compact uint16_t renderer
+                    // property mask has no remaining bit for nested objects.
                     const LayoutError style_error=parse_text_style();
                     if (style_error!=LayoutError::kOk) return style_error;
                 } else {
