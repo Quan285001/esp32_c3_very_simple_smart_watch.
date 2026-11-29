@@ -2,7 +2,7 @@
 
 namespace watch::rendering {
 
-LayoutError adapt_wfs_layout_to_scene(
+wfs::v1::LayoutError adapt_wfs_layout_to_scene(
     const wfs::v1::PackageView& package,
     const wfs::v1::LayoutView& layout,
     RenderObject* output_objects,
