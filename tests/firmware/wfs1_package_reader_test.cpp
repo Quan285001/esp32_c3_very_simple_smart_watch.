@@ -1,4 +1,5 @@
 #include "wfs1_package_reader.h"
+#include "wfs1_json_validator.h"
 
 #include <openssl/evp.h>
 
@@ -15,6 +16,7 @@ using watch::wfs::v1::PackageView;
 using watch::wfs::v1::Sha256Function;
 using watch::wfs::v1::crc32_ieee;
 using watch::wfs::v1::parse_package;
+using watch::wfs::v1::validate_json_syntax;
 
 namespace {
 
@@ -89,6 +91,7 @@ void test_golden_fixture(
     assert(view.asset_data_length == expected_asset_bytes);
     assert(view.asset_count == expected_assets);
     assert(view.payload_sha256 == bytes.data() + 24);
+    assert(validate_json_syntax(view.manifest_json, view.manifest_length).ok());
 }
 
 uint32_t reference_crc32_bitwise(const uint8_t* data, size_t length) {
