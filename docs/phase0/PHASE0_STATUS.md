@@ -181,7 +181,7 @@ Each snapshot records free 8-bit heap, largest free 8-bit block, minimum free 8-
 - Schema-valid does not mean upload-compatible: the schema exposes more element types and properties than the eight currently accepted by the frontend compatibility validator. The validator's comments refer to a firmware parser, but no C++ parser exists in this repository yet; treat those rules as an intended contract, not verified firmware behavior.
 - Elements Water freezes its exported wave configuration when an applied custom background image is active. The current regression test checks the exported object path; the live-preview branch is source-inspected but not pixel-tested.
 - Existing frontend regression tests passed on `75c9299` (run `46155235194`); audited frontend/schema/test blobs are byte-identical at the current snapshot. A fresh CI run was not triggered by this documentation-only update.
-- Remaining: deterministic exporter-generated golden package fixture, independent host-side package/header/asset tests, C++ parser tests against that fixture, then hardware transfer/render/storage tests.
+- Remaining: define a strict versioned CAPABILITIES schema (including zero/missing semantics and one-in-flight response correlation), deterministic exporter-generated golden package fixture, independent host-side package/header/asset tests, C++ parser tests against that fixture, then hardware transfer/render/storage tests.
 
 ## Framework prototype decision
 
