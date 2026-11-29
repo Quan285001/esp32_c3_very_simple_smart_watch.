@@ -98,8 +98,7 @@ MetadataStoreError ActiveFaceMetadataStore::load(
     ActiveFaceMetadata* output,
     MetadataLoadResult* result) {
     if (output == nullptr || result == nullptr) {
-        return output == nullptr ? MetadataStoreError::kNullOutput
-                                 : MetadataStoreError::kNullInput;
+        return MetadataStoreError::kNullOutput;
     }
     *output = {};
     *result = {};
