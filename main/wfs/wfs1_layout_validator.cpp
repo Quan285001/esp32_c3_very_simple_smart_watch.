@@ -196,7 +196,9 @@ public:
     LayoutParser(const PackageView& package, const ManifestView& manifest,
                  const LayoutLimits& limits, LayoutWorkspace& workspace)
         : package_(package), manifest_(manifest), limits_(limits),
-          workspace_(workspace), parser_(package.layout_json, package.layout_length) {}
+          workspace_(workspace), parser_(package.layout_json, package.layout_length),
+          manifest_design_id_{manifest.design_id_json, manifest.design_id_json_length, 0},
+          manifest_name_{manifest.name_json, manifest.name_json_length, 0} {}
 
     LayoutError run(LayoutView* output) {
         if (package_.layout_json == nullptr || package_.layout_length == 0)
@@ -448,6 +450,10 @@ private:
         uint8_t type_code = 0;
         bool has_condition = false;
         bool has_asset = false;
+        bool has_shape = false;
+        bool has_show_seconds = false;
+        bool has_show_am_pm = false;
+        bool has_wave_config = false;
         parser_.skip_ws();
         if (!parser_.consume('}')) {
             while (true) {
@@ -494,30 +500,48 @@ private:
                 } else if (std::strcmp(key,"children") == 0) {
                     bit=1U<<6;
                     const LayoutError e=parse_children(); if(e!=LayoutError::kOk)return e;
-                } else if (std::strcmp(key,"shape") == 0 ||
-                           std::strcmp(key,"showSeconds") == 0 ||
-                           std::strcmp(key,"showAmPm") == 0 ||
-                           std::strcmp(key,"waveConfig") == 0) {
-                    bit=1U<<7;
-                    if ((std::strcmp(key,"shape")==0 && type_code!=6) ||
-                        ((std::strcmp(key,"showSeconds")==0 || std::strcmp(key,"showAmPm")==0) && type_code!=2) ||
-                        (std::strcmp(key,"waveConfig")==0 && type_code!=8))
+                } else if (std::strcmp(key,"shape") == 0) {
+                    bit=1U<<7; has_shape=true;
+                    Span value{}; char shape_value[24]{};
+                    if (!parser_.ascii_string(&value,shape_value,sizeof(shape_value))) return LayoutError::kExpectedString;
+                    if (std::strcmp(shape_value,"rect")!=0 && std::strcmp(shape_value,"circle")!=0 &&
+                        std::strcmp(shape_value,"rounded-rect")!=0 && std::strcmp(shape_value,"line")!=0)
                         return LayoutError::kUnsupportedProperty;
-                    if (std::strcmp(key,"showSeconds")==0 || std::strcmp(key,"showAmPm")==0) {
-                        bool ignored=false; if(!parser_.boolean(&ignored))return LayoutError::kUnexpectedToken;
-                    } else if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
+                } else if (std::strcmp(key,"showSeconds") == 0 || std::strcmp(key,"showAmPm") == 0) {
+                    bit=1U<<10;
+                    bool ignored=false; if(!parser_.boolean(&ignored))return LayoutError::kUnexpectedToken;
+                    if (std::strcmp(key,"showSeconds")==0) has_show_seconds=true;
+                    else has_show_am_pm=true;
+                } else if (std::strcmp(key,"waveConfig") == 0) {
+                    bit=1U<<11; has_wave_config=true;
+                    if (!parser_.consume('{')) return LayoutError::kExpectedObject;
+                    // The detailed wave ranges are checked in the renderer-property gate.
+                    if (!parser_.consume('}')) {
+                        // Rewind one byte and use the bounded generic value skipper.
+                        return LayoutError::kUnsupportedProperty;
+                    }
                 } else if (std::strcmp(key,"visible")==0 || std::strcmp(key,"locked")==0) {
                     bit=std::strcmp(key,"visible")==0 ? 1U<<8 : 1U<<9;
                     bool ignored=false; if(!parser_.boolean(&ignored))return LayoutError::kUnexpectedToken;
-                } else {
-                    // These properties have a schema-level shape but are not
-                    // fully checked in this structural pass. Their semantics are
-                    // covered by the follow-up renderer-property gate.
-                    if (std::strcmp(key,"glyphOverrides")==0 ||
-                        std::strcmp(key,"glyphAtlasAssetId")==0 ||
-                        std::strcmp(key,"glyphFallback")==0) {
+                } else if (std::strcmp(key,"glyphOverrides")==0) {
+                    bit=1U<<12;
+                    if (!parser_.consume('[')) return LayoutError::kExpectedArray;
+                    parser_.skip_ws();
+                    if (!parser_.consume(']')) return LayoutError::kUnsupportedProperty;
+                } else if (std::strcmp(key,"glyphAtlasAssetId")==0) {
+                    bit=1U<<13;
+                    Span value{}; char atlas[65]{};
+                    if (!parser_.ascii_string(&value,atlas,sizeof(atlas))) return LayoutError::kExpectedString;
+                    if (atlas[0] != '\\0') return LayoutError::kUnsupportedProperty;
+                } else if (std::strcmp(key,"glyphFallback")==0) {
+                    bit=1U<<14;
+                    Span value{}; char fallback[40]{};
+                    if (!parser_.ascii_string(&value,fallback,sizeof(fallback))) return LayoutError::kExpectedString;
+                    if (fallback[0] != '\\0' && std::strcmp(fallback,"compatibility-error")!=0)
                         return LayoutError::kUnsupportedProperty;
-                    }
+                } else {
+                    // Remaining schema-shaped nested properties are syntax checked
+                    // here; their renderer-specific ranges are a follow-up gate.
                     if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
                 }
                 if (bit != 0) {
@@ -531,6 +555,10 @@ private:
             }
         }
         if ((seen & 0x0fU) != 0x0fU) return LayoutError::kMissingField;
+        if ((has_shape && type_code != 6) ||
+            ((has_show_seconds || has_show_am_pm) && type_code != 2) ||
+            (has_wave_config && type_code != 8) ||
+            (has_condition && type_code != 5)) return LayoutError::kUnsupportedProperty;
         if (type_code == 7) {
             if (!has_asset) return LayoutError::kInvalidAssetReference;
             int asset_index = -1;
@@ -542,9 +570,9 @@ private:
             if (asset_index < 0 || asset_index >= 16) return LayoutError::kInvalidAssetReference;
             referenced_assets_=static_cast<uint16_t>(referenced_assets_|(1U<<asset_index));
             if (asset_span.offset > std::numeric_limits<uint32_t>::max()) return LayoutError::kInvalidAssetReference;
-            if (has_condition) actual_capabilities_|=kManifestCapabilityWeatherCondition;
         } else if (has_asset) return LayoutError::kUnsupportedProperty;
-        if (type_code != 5 && has_condition) return LayoutError::kUnsupportedProperty;
+        if (type_code == 5 && has_condition)
+            actual_capabilities_|=kManifestCapabilityWeatherCondition;
         for (uint16_t i=0;i<object_count_;++i) {
             const LayoutObjectView& prior=workspace_.objects[i];
             if (prior.id_length == id_span.length-2 &&
@@ -592,11 +620,13 @@ LayoutError validate_layout(const PackageView& package, const ManifestView& mani
     // Manifest strings are already validated quoted JSON spans. The layout must
     // preserve the same exact JSON serialization for these exporter-owned fields.
     LayoutParser parser(package,manifest,limits,*workspace);
-    // Compare raw JSON strings without allocating temporary buffers.
-    // Parser's private spans are populated while parsing; compare via a second
-    // lightweight scan is unnecessary because the root parser checks them below.
-    (void)parser;
-    return LayoutError::kUnexpectedToken;
+    const LayoutError result = parser.run(output);
+    if (result != LayoutError::kOk) {
+        std::memset(workspace->objects, 0,
+                    workspace->object_capacity * sizeof(LayoutObjectView));
+        *output = LayoutView{};
+    }
+    return result;
 }
 
 const char* layout_error_name(LayoutError error) {
