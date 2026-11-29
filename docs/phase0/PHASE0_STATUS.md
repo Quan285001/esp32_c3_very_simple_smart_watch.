@@ -246,3 +246,14 @@ The vision workspace records possible futures. Phase 0 remains governed only by 
 - [ ] Add malformed-manifest/asset fixtures and host tests before wiring this into transfer/storage.
 
 Current reader remains an envelope/integrity reader only. No manifest semantics, JSON layout validation, storage integration or hardware behavior is claimed. Keep Phase 0 hardware checks marked pending until the actual ESP32-C3 is available.
+
+
+## P0-D — bounded manifest parser design (2026-11-29)
+
+- [x] Compare the current ArduinoJson 7 dynamic-document approach against a forward-only parser for the constrained ESP32-C3 memory budget.
+- [x] Record a prototype decision in `docs/phase0/WFS_JSON_PARSER_DECISION.md`: caller-owned bounded scratch, no heap allocation, fixed nesting limit, incremental asset-record validation.
+- [ ] Implement the parser and manifest semantic checks.
+- [ ] Add malformed-manifest and asset-range fixtures and strict host tests.
+- [ ] Integrate the validator with the existing envelope reader only after host tests pass.
+
+This commit is a design decision only. No parser implementation, ESP32 memory measurement or hardware validation is claimed. ArduinoJson remains a fallback candidate if a bounded custom parser proves too complex or fragile.
