@@ -1800,3 +1800,8 @@ Firmware `dataBinding` validation now retains and checks the optional format str
 ## Gate D.3 handoff — textStyle validation
 
 The firmware layout parser now validates nested `textStyle` fields with a bounded parser. The supported subset includes safe fonts, text alignment, font size, weights 400/600, scaleX/scaleY and RGB hex fill; unsupported custom metrics and advanced glyph styling are rejected unless they match the frontend's neutral defaults. Unknown and duplicate nested keys are rejected. Host strict + ASan/UBSan run [46239393613](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393613) passed. ESP-IDF build [46239393690](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393690) was still running when this update was written. `style`, `handConfig`, `renderHints`, package-level Verify, BLE/storage/apply integration and target resource measurements remain pending.
+
+
+## Gate D.4 handoff — style validation
+
+A bounded firmware parser now checks `style` fields, colors, numeric limits and renderer-specific combinations. It rejects active backgroundColor, non-shape strokes, non-shape fills without textStyle.fill, and nonzero cornerRadius except for rounded rectangles. Host strict + ASan/UBSan run [46239587425](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239587425) passed. ESP-IDF build [46239570838](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239570838) was still running when this update was written. `handConfig` and `renderHints` remain open; package Verify and runtime integration are not yet connected.
