@@ -94,15 +94,10 @@ ActiveFaceMetadataStore::ActiveFaceMetadataStore(
     MetadataBlobBackend* backend)
     : backend_(backend) {}
 
-MetadataStoreError ActiveFaceMetadataStore::load(
-    ActiveFaceMetadata* output,
-    MetadataLoadResult* result) {
-    if (output == nullptr || result == nullptr) {
-        return MetadataStoreError::kNullOutput;
-    }
+MetadataStoreError ActiveFaceMetadataStore::load_candidates(
+    MetadataCandidateSet* output) {
+    if (output == nullptr) return MetadataStoreError::kNullOutput;
     *output = {};
-    *result = {};
-
     if (backend_ == nullptr) return MetadataStoreError::kNullInput;
 
     CopyState first{};
@@ -112,19 +107,88 @@ MetadataStoreError ActiveFaceMetadataStore::load(
     if (read_error != MetadataStoreError::kOk) return read_error;
 
     if (first.missing && second.missing) {
-        result->state = MetadataLoadState::kEmpty;
+        output->state = MetadataLoadState::kEmpty;
+        return MetadataStoreError::kOk;
+    }
+    if (!first.valid && !second.valid) {
+        return MetadataStoreError::kInvalidRecord;
+    }
+
+    output->state = MetadataLoadState::kFound;
+    if (first.valid && !second.valid) {
+        output->count = 1U;
+        output->copy_indices[0] = 0U;
+        output->records[0] = first.metadata;
+        return MetadataStoreError::kOk;
+    }
+    if (!first.valid && second.valid) {
+        output->count = 1U;
+        output->copy_indices[0] = 1U;
+        output->records[0] = second.metadata;
         return MetadataStoreError::kOk;
     }
 
-    uint8_t selected_index = 0;
-    const MetadataStoreError selection =
-        select_copies(first, second, output, &selected_index);
-    if (selection != MetadataStoreError::kOk) {
-        *output = {};
-        return selection;
+    switch (compare_metadata_generations(first.metadata.generation,
+                                         second.metadata.generation)) {
+        case GenerationOrder::kFirstNewer:
+            output->count = 2U;
+            output->copy_indices[0] = 0U;
+            output->records[0] = first.metadata;
+            output->copy_indices[1] = 1U;
+            output->records[1] = second.metadata;
+            return MetadataStoreError::kOk;
+        case GenerationOrder::kSecondNewer:
+            output->count = 2U;
+            output->copy_indices[0] = 1U;
+            output->records[0] = second.metadata;
+            output->copy_indices[1] = 0U;
+            output->records[1] = first.metadata;
+            return MetadataStoreError::kOk;
+        case GenerationOrder::kEqual: {
+            ActiveFaceMetadata selected{};
+            if (select_newest_active_face_metadata(
+                    &first.metadata, &second.metadata, &selected) !=
+                MetadataSelectionError::kOk) {
+                *output = {};
+                return MetadataStoreError::kEqualGenerationConflict;
+            }
+            output->count = 1U;
+            output->copy_indices[0] = 0U;
+            output->records[0] = selected;
+            return MetadataStoreError::kOk;
+        }
+        case GenerationOrder::kAmbiguous:
+            *output = {};
+            return MetadataStoreError::kGenerationAmbiguous;
     }
+    *output = {};
+    return MetadataStoreError::kGenerationAmbiguous;
+}
+
+MetadataStoreError ActiveFaceMetadataStore::load(
+    ActiveFaceMetadata* output,
+    MetadataLoadResult* result) {
+    if (output == nullptr || result == nullptr) {
+        return MetadataStoreError::kNullOutput;
+    }
+    *output = {};
+    *result = {};
+
+    MetadataCandidateSet candidates{};
+    const MetadataStoreError error = load_candidates(&candidates);
+    if (error != MetadataStoreError::kOk) return error;
+
+    if (candidates.state == MetadataLoadState::kEmpty) {
+        result->state = MetadataLoadState::kEmpty;
+        return MetadataStoreError::kOk;
+    }
+    if (candidates.count == 0U || candidates.count > 2U) {
+        return MetadataStoreError::kInvalidRecord;
+    }
+
+    *output = candidates.records[0];
     result->state = MetadataLoadState::kFound;
-    result->copy_index = selected_index;
+    result->copy_index = candidates.copy_indices[0];
     return MetadataStoreError::kOk;
 }
 
