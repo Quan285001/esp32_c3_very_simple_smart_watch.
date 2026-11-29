@@ -139,6 +139,23 @@ void test_rejects_read_only_descriptor() {
     close(readonly);
 }
 
+void test_rejects_append_mode_descriptor() {
+    char path[] = "/tmp/wfs-append-XXXXXX";
+    const int base = mkstemp(path);
+    assert(base >= 0);
+    close(base);
+    const int append_fd = open(path, O_WRONLY | O_APPEND);
+    assert(append_fd >= 0);
+    unlink(path);
+
+    PosixFdPackageWriter writer{};
+    assert(init_posix_fd_package_writer(
+               append_fd, 4, &writer) ==
+           PosixPackageWriterError::kAppendModeUnsupported);
+    assert(!writer.active);
+    close(append_fd);
+}
+
 void test_io_failures_poison_writer() {
     const int fd = make_temp_file();
     PosixFdPackageWriter writer{};
@@ -175,6 +192,7 @@ int main() {
     test_incomplete_finalize_can_be_completed();
     test_rejects_invalid_files_and_lengths();
     test_rejects_read_only_descriptor();
+    test_rejects_append_mode_descriptor();
     test_io_failures_poison_writer();
     test_sync_failure_poison_writer();
     std::cout << "WFS1 POSIX package writer tests: PASS (sequential chunks, bounds, fsync, failures)\n";
