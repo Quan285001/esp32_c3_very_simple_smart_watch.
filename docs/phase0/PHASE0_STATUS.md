@@ -44,6 +44,16 @@ Source references:
 - Arduino-ESP32 3.1.2 init path: https://github.com/espressif/arduino-esp32/blob/3.1.2/cores/esp32/esp32-hal-misc.c
 - Arduino-ESP32 3.1.2 default BLE-use policy: https://github.com/espressif/arduino-esp32/blob/3.1.2/cores/esp32/esp32-hal-bt.c
 
+## P0-D Gate A — bounded JSON syntax validation
+
+- **IMPLEMENTED / INITIAL HOST TEST PASS / GOLDEN PACKAGE INTEGRATION PENDING.**
+- Added `main/wfs/wfs1_json_validator.h/.cpp`: no heap allocation, no DOM/token array, explicit byte span, maximum nesting depth 8, JSON grammar, UTF-8 and escape/surrogate validation.
+- Added `tests/firmware/wfs1_json_validator_test.cpp` for grammar, Unicode, number syntax, trailing data and depth boundary.
+- Initial host run [46223301344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223301344) passed under C++17 strict warnings.
+- Follow-up tests now also validate the manifest JSON spans in all three golden WFS1 packages. The corresponding latest workflow is pending.
+- Duplicate required-key detection belongs to Gate B: duplicate JSON object names are syntactically legal, but duplicate WFS contract fields must be rejected by the semantic parser.
+- Gate B field extraction, version/type checks, layout/asset hashes and Gate C adversarial range/count tests are not implemented yet.
+
 ## P0-B CI evidence
 
 - GitHub Actions run [46166188622](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46166188622) passed on commit `4889148b87afeb41e2c241a791b12556fdc0270c`.
