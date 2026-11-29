@@ -5,6 +5,7 @@ idf_component_register(
         "wfs/wfs1_json_validator.cpp"
         "wfs/wfs1_manifest_validator.cpp"
         "wfs/wfs1_layout_validator.cpp"
+        "wfs/wfs1_package_verify.cpp"
     INCLUDE_DIRS "." "include" "wfs"
     REQUIRES arduino-esp32
 )
