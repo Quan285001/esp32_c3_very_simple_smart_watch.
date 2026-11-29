@@ -56,6 +56,13 @@ struct MetadataLoadResult {
     uint8_t copy_index = 0;
 };
 
+struct MetadataCandidateSet {
+    MetadataLoadState state = MetadataLoadState::kEmpty;
+    uint8_t count = 0;
+    uint8_t copy_indices[2] = {};
+    ActiveFaceMetadata records[2] = {};
+};
+
 // Two-copy metadata store. It never updates the currently selected copy:
 // writes go to the other key, are committed, then read back and decoded.
 // The caller owns backend initialization and serializes all store calls.
@@ -65,6 +72,10 @@ public:
 
     MetadataStoreError load(ActiveFaceMetadata* output,
                             MetadataLoadResult* result);
+
+    // Returns valid records ordered newest-first. Equal identical generations
+    // are collapsed to one candidate; conflicts and ambiguous generations fail.
+    MetadataStoreError load_candidates(MetadataCandidateSet* output);
 
     // First save must use generation 0. Later saves must use current+1
     // (uint32 wrap is intentional). The active copy is never overwritten.
