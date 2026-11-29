@@ -1,4 +1,5 @@
 #include "nvs_metadata_session.h"
+#include "nvs_flash.h"
 
 #include <array>
 #include <cassert>
