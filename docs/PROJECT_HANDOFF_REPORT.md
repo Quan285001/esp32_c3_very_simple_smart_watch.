@@ -1766,3 +1766,20 @@ Các cập nhật trạng thái tiếng Việt mới nhất nằm trong `docs/ph
 - Trước khi viết layout parser, giữ giới hạn nesting 8 ở cả frontend và firmware. Metadata trong project lưu trên trình duyệt không bị xóa hoặc âm thầm loại khỏi package; chỉ bị chặn nếu vượt giới hạn.
 
 Chi tiết và nguồn đã kiểm tra nằm trong `docs/phase0/WFS_V1_AUDIT.md`, mục 8. Chưa có layout validator code trong bước audit này.
+
+## Gate D handoff update — 2026-11-29
+
+Layout structural validation has been implemented in:
+
+- `main/wfs/wfs1_layout_validator.h`
+- `main/wfs/wfs1_layout_validator.cpp`
+- `tests/firmware/wfs1_layout_validator_test.cpp`
+
+The firmware validator checks the root/canvas contract, profile and manifest identity, eight supported object types, unique object IDs, required transforms, selected type-specific requirements, image asset references, deduplicated references, unused assets and exact required-capability parity. It retains offsets into the original package bytes through caller-owned workspace records; the package and workspace must outlive the returned view.
+
+Host CI run [46237199584](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199584) passed package-reader, manifest, layout and JSON syntax suites, including layout AddressSanitizer/UndefinedBehaviorSanitizer execution.
+
+**Important boundary:** this is only the first structural pass. Nested style/text/hand/render-hint/wave constraints and full frontend compatibility semantics remain to be implemented. The package-level Verify orchestrator, ESP-IDF mbedTLS callback, target resource measurements, BLE/storage/apply and physical hardware validation remain pending. The ESP-IDF build run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504) was still running when this handoff note was written.
+
+The earlier file inventory snapshot listed 66 tracked files. Three new layout-validator files bring the expected tracked-file count to 69 at this snapshot; the handoff link inventory still needs a dedicated refresh before that count is treated as independently verified.
+
