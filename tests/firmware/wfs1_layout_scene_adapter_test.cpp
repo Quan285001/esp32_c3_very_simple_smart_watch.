@@ -95,6 +95,27 @@ void test_text_and_shape_to_scene() {
     assert(framebuffer[112U * kCanvasWidth + 130U] == 0x0842U);
 }
 
+void test_adapter_rejects_dynamic_text_binding() {
+    ValidatedLayout fixture{};
+    std::string dynamic_text = kText;
+    const std::string text_property = "\"text\":\"A\",";
+    const size_t position = dynamic_text.find(text_property);
+    assert(position != std::string::npos);
+    dynamic_text.insert(position + text_property.size(),
+        "\"dataBinding\":{\"source\":\"battery\",\"format\":\"\"},");
+    assert(validate_fixture("[" + dynamic_text + "]",
+                            kManifestCapabilityTextBasic, &fixture) ==
+           LayoutError::kOk);
+    assert(fixture.view.r1_objects != nullptr);
+    assert(!fixture.view.r1_objects[0].r1_renderable);
+
+    RenderObject objects[8]{};
+    RenderSceneView scene{};
+    assert(adapt_wfs_layout_to_scene(
+        fixture.package, fixture.view, objects, 8U, &scene) ==
+        LayoutError::kUnsupportedProperty);
+}
+
 void test_adapter_rejects_non_r1_and_short_workspace() {
     ValidatedLayout fixture{};
     assert(validate_fixture("[" + kShape + "]",
@@ -124,5 +145,6 @@ void test_adapter_rejects_non_r1_and_short_workspace() {
 int main() {
     test_text_and_shape_to_scene();
     test_adapter_rejects_non_r1_and_short_workspace();
+    test_adapter_rejects_dynamic_text_binding();
     return 0;
 }

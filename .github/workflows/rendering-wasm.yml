@@ -6,7 +6,10 @@ on:
       - "**"
     paths:
       - "main/rendering/**"
+      - "main/wfs/wfs1_layout_validator.*"
+      - "main/wfs/wfs1_json_validator.*"
       - "shared/rendering/**"
+      - "tests/firmware/wfs1_layout_scene_fixture.*"
       - "scripts/generate_wfs_mono_font.py"
       - "tests/firmware/rendering_golden*"
       - "tests/firmware/rendering_wasm_api.cpp"
