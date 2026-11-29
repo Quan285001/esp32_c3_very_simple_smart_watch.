@@ -518,6 +518,124 @@ private:
         return true;
     }
 
+    LayoutError parse_text_style() {
+        if (!parser_.consume('{')) return LayoutError::kExpectedObject;
+        uint32_t seen = 0;
+        parser_.skip_ws();
+        if (!parser_.consume('}')) {
+            while (true) {
+                char key[32]{};
+                if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                uint32_t bit = 0;
+                if (std::strcmp(key, "fontId") == 0) bit = 1U << 0;
+                else if (std::strcmp(key, "fontFamily") == 0) bit = 1U << 1;
+                else if (std::strcmp(key, "textAlign") == 0) bit = 1U << 2;
+                else if (std::strcmp(key, "fontWeight") == 0) bit = 1U << 3;
+                else if (std::strcmp(key, "fontSize") == 0) bit = 1U << 4;
+                else if (std::strcmp(key, "width") == 0) bit = 1U << 5;
+                else if (std::strcmp(key, "height") == 0) bit = 1U << 6;
+                else if (std::strcmp(key, "scaleX") == 0) bit = 1U << 7;
+                else if (std::strcmp(key, "scaleY") == 0) bit = 1U << 8;
+                else if (std::strcmp(key, "fill") == 0) bit = 1U << 9;
+                else if (std::strcmp(key, "stroke") == 0) bit = 1U << 10;
+                else if (std::strcmp(key, "strokeWidth") == 0) bit = 1U << 11;
+                else if (std::strcmp(key, "backgroundColor") == 0) bit = 1U << 12;
+                else if (std::strcmp(key, "backgroundShape") == 0) bit = 1U << 13;
+                else if (std::strcmp(key, "backgroundRadius") == 0) bit = 1U << 14;
+                else if (std::strcmp(key, "opacity") == 0) bit = 1U << 15;
+                else if (std::strcmp(key, "rotation") == 0) bit = 1U << 16;
+                else if (std::strcmp(key, "letterSpacing") == 0) bit = 1U << 17;
+                else if (std::strcmp(key, "visible") == 0) bit = 1U << 18;
+                else if (std::strcmp(key, "zIndex") == 0) bit = 1U << 19;
+                else return LayoutError::kUnknownField;
+                if ((seen & bit) != 0) return LayoutError::kDuplicateField;
+                seen |= bit;
+                parser_.skip_ws();
+                if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+                if (bit == (1U << 0) || bit == (1U << 5) || bit == (1U << 6)) {
+                    // These schema fields are explicitly unsupported by the
+                    // current device compatibility contract.
+                    return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 1)) {
+                    Span value{}; char font[65]{};
+                    if (!parser_.ascii_string(&value, font, sizeof(font)))
+                        return LayoutError::kExpectedString;
+                    if (font[0] != '\0' && std::strcmp(font, "system-ui") != 0 &&
+                        std::strcmp(font, "sans-serif") != 0 &&
+                        std::strcmp(font, "inherit") != 0)
+                        return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 2)) {
+                    Span value{}; char align[16]{};
+                    if (!parser_.ascii_string(&value, align, sizeof(align)))
+                        return LayoutError::kExpectedString;
+                    if (std::strcmp(align, "left") != 0 && std::strcmp(align, "center") != 0 &&
+                        std::strcmp(align, "right") != 0)
+                        return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 3)) {
+                    double value = 0; bool integer = false;
+                    if (!parser_.number(&value, &integer)) return LayoutError::kExpectedNumber;
+                    if (!integer || (value != 400 && value != 600))
+                        return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 4)) {
+                    double value = 0;
+                    if (!parser_.number(&value) || !in_range(value, 0.000001, 256))
+                        return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 7) || bit == (1U << 8)) {
+                    double value = 0;
+                    if (!parser_.number(&value) || !in_range(value, 0.1, 8))
+                        return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 9)) {
+                    Span value{}; char color[16]{};
+                    if (!parser_.ascii_string(&value, color, sizeof(color)))
+                        return LayoutError::kExpectedString;
+                    if (!valid_hex_color(color)) return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 10)) {
+                    Span value{}; char stroke[16]{};
+                    if (!parser_.ascii_string(&value, stroke, sizeof(stroke)))
+                        return LayoutError::kExpectedString;
+                    if (stroke[0] != '\0' && std::strcmp(stroke, "none") != 0)
+                        return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 11) || bit == (1U << 14) ||
+                           bit == (1U << 16) || bit == (1U << 17) ||
+                           bit == (1U << 19)) {
+                    double value = 0; bool integer = false;
+                    if (!parser_.number(&value, &integer)) return LayoutError::kExpectedNumber;
+                    const double expected = bit == (1U << 11) || bit == (1U << 14) ||
+                                            bit == (1U << 19) ? 0.0 :
+                                            bit == (1U << 16) ? 0.0 : 0.0;
+                    if (!in_range(value, expected, expected) ||
+                        (bit != (1U << 16) && bit != (1U << 17) && bit != (1U << 19) && !integer))
+                        return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 12)) {
+                    Span value{}; char color[16]{};
+                    if (!parser_.ascii_string(&value, color, sizeof(color)))
+                        return LayoutError::kExpectedString;
+                    if (color[0] != '\0') return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 13)) {
+                    Span value{}; char shape[24]{};
+                    if (!parser_.ascii_string(&value, shape, sizeof(shape)))
+                        return LayoutError::kExpectedString;
+                    if (shape[0] != '\0' && std::strcmp(shape, "none") != 0)
+                        return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 15)) {
+                    double value = 0;
+                    if (!parser_.number(&value) || value != 1.0)
+                        return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 18)) {
+                    bool value = false;
+                    if (!parser_.boolean(&value)) return LayoutError::kUnexpectedToken;
+                    if (!value) return LayoutError::kUnsupportedProperty;
+                }
+                parser_.skip_ws();
+                if (parser_.consume('}')) break;
+                if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+            }
+        }
+        return LayoutError::kOk;
+    }
+
     LayoutError parse_wave_config() {
         if (!parser_.consume('{')) return LayoutError::kExpectedObject;
         uint16_t seen = 0;
@@ -738,6 +856,10 @@ private:
                     Span text_value{};
                     if (!parser_.string(&text_value)) return LayoutError::kExpectedString;
                     has_text=true;
+                } else if (std::strcmp(key,"textStyle")==0) {
+                    bit=1U<<16;
+                    const LayoutError style_error=parse_text_style();
+                    if (style_error!=LayoutError::kOk) return style_error;
                 } else {
                     // Remaining schema-shaped nested properties are syntax checked
                     // here; their renderer-specific ranges are a follow-up gate.
