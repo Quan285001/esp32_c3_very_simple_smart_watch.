@@ -327,9 +327,11 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 - LittleFS volume adapter và host tests cho ownership/idempotency/error handling.
 
-- Active-face metadata codec (record 308 byte), generation comparison và two-copy store state machine.
+- Active-face metadata codec (record 308 byte), generation comparison và two-copy store state machine; metadata candidate API trả hai bản ghi hợp lệ theo thứ tự generation mới nhất trước.
 
-- ESP-IDF NVS backend và metadata session lifecycle; app startup hiện load metadata read-only, không ghi default và không tự erase NVS.
+- ESP-IDF NVS backend và metadata session lifecycle; app startup hiện load metadata read-only, không ghi default và không tự erase NVS. Session đã expose API đọc các candidate cho recovery.
+
+- Read-only boot selection coordinator đã hỗ trợ thử generation cũ nếu face mới nhất bị thiếu hoặc không hợp lệ; có host tests cho rollback policy.
 
 - POSIX/VFS source và staging writer primitives.
 
@@ -337,7 +339,9 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 - Physical LittleFS mount/read/write và flash persistence.
 
-- Full slot manager, commit/apply/rollback lifecycle.
+- Concrete boot backend nối LittleFS + NVS + package verifier + coordinator vào app_main.
+
+- Stale .part recovery và full slot manager/commit/apply lifecycle.
 
 - Power-cut recovery trên board và flash wear/timing.
 
@@ -347,7 +351,7 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 Mục tiêu runtime là không reboot loop và tuyệt đối không tự format/erase. Coordinator phải chuyển sang degraded mode: giữ nguyên dữ liệu, không truy cập custom-face slots, tắt chức năng nhận/cập nhật face và dùng built-in fallback face nằm độc lập với LittleFS. Chỉ phục hồi storage qua quy trình chủ động, có kiểm tra.
 
-**Ranh giới hiện tại:** LittleFS adapter đã cấu hình format_if_mount_failed=false và grow_on_mount=false. littlefs_volume_test.cpp mô phỏng lỗi VFS registration và xác nhận adapter không nhận quyền sở hữu mount khi thất bại. Tuy nhiên app_main chưa gọi mount adapter; chưa có boot coordinator, fallback renderer hay application-level degraded-mode test. Vì vậy chính sách trên là yêu cầu thiết kế, chưa phải hành vi firmware đã triển khai.
+**Ranh giới hiện tại:** LittleFS adapter đã cấu hình format_if_mount_failed=false và grow_on_mount=false. littlefs_volume_test.cpp mô phỏng lỗi VFS registration và xác nhận adapter không nhận quyền sở hữu mount khi thất bại. Boot coordinator hiện là policy engine portable đã host-test; nó chưa được nối với concrete LittleFS/NVS backend hoặc app_main. Chưa có fallback renderer hay application-level degraded-mode test. Vì vậy degraded boot chưa phải hành vi firmware đã được chứng minh.
 
 [Storage design](phase0/STORAGE_DESIGN.md) · [Security design](security/SECURITY_DESIGN.md)
 
