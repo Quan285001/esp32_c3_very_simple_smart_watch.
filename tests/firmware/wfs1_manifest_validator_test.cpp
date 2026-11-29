@@ -176,6 +176,11 @@ void test_three_golden_packages() {
         assert(validate_manifest(package, ManifestLimits{}, sha256, nullptr, &workspace, &view) == ManifestError::kOk);
         assert(view.asset_count == counts[i]);
         assert(view.assets == (counts[i] == 0 ? nullptr : records.data()));
+        if (counts[i] == 0) {
+            assert((view.required_capabilities & kManifestCapabilityImageRgb565) == 0);
+        } else {
+            assert((view.required_capabilities & kManifestCapabilityImageRgb565) != 0);
+        }
     }
 }
 
