@@ -191,6 +191,6 @@ int main() {
     test_header_rejections();
     test_length_rejections();
     test_digest_rejections();
-    std::cout << "WFS1 C++ package-reader tests: PASS (3 golden packages + malformed headers)\n";
+    std::cout << "WFS1 C++ package-reader tests: PASS (3 golden packages, malformed headers and CRC32 reference cases)\n";
     return 0;
 }
