@@ -168,6 +168,15 @@ int main() {
     assert(std::strcmp(selection.design_id, "old-face") == 0);
     assert(backend.file_calls == 2U);
 
+    // A read error on the older candidate is not evidence that the newest
+    // face is corrupt; fail closed instead of selecting an uncertain record.
+    backend.file_status = BootFaceFileStatus::kMissing;
+    backend.older_file_status = BootFaceFileStatus::kIoError;
+    assert(select_boot_face(&backend, &selection) ==
+           BootSelectionReason::kFaceFileMissing);
+    assert_fallback(selection);
+    assert(backend.file_calls == 4U);
+
     // Restore the single-candidate fixture for the success-path assertions.
     backend = FakeBackend{};
     backend.metadata.active_slot = 1U;
