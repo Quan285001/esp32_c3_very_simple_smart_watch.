@@ -185,6 +185,18 @@ jobs:
             -lcrypto -o /tmp/rendering_golden_test
           /tmp/rendering_golden_test
 
+      - name: Run deterministic R1 framebuffer scene with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Imain/rendering \
+            main/rendering/rendering_core.cpp \
+            tests/firmware/rendering_golden_test.cpp \
+            -lcrypto -o /tmp/rendering_golden_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/rendering_golden_sanitized
+
       - name: Compile and run LittleFS volume ownership tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \

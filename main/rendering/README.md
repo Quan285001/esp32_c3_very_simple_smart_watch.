@@ -15,6 +15,8 @@ Project-owned deterministic rasterization core for the shared WebAssembly/native
 - printable-ASCII multiline text layout with LF, left/center/right alignment, 6-pixel advance, 8-pixel line height, and vertical centering;
 - compact caller-owned scene records for filled rectangles, filled circles and text, composed in ascending z-index with stable source-order ties;
 - fixed 128-object maximum and a 128-bit stack ordering workspace; no heap allocation;
+- full-scene structural preflight before the destination tile is initialized or drawn;
+- deterministic native full-frame test scene with a little-endian RGB565 SHA-256 golden hash.
 - validation is completed before drawing text, so malformed input does not leave a partially rendered string;
 - tile bounds, stride and invalid-geometry checks.
 

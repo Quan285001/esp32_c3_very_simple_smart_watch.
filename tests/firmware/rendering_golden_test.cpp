@@ -112,10 +112,13 @@ int main() {
         EVP_sha256(), nullptr);
     assert(digest_ok == 1 && digest_length == 32U);
 
-    std::printf("R1_FRAMEBUFFER_SHA256=");
+    char actual_hash[65]{};
     for (unsigned int i = 0; i < digest_length; ++i) {
-        std::printf("%02x", digest[i]);
+        std::snprintf(actual_hash + i * 2U, 3U, "%02x", digest[i]);
     }
-    std::printf("\n");
+    static constexpr char kExpectedHash[] =
+        "b34a90770d3271c250111b61884eb622f0d0cfb42b15d2f5d6b528641a509020";
+    assert(std::strcmp(actual_hash, kExpectedHash) == 0);
+    std::printf("R1_FRAMEBUFFER_SHA256=%s\n", actual_hash);
     return 0;
 }
