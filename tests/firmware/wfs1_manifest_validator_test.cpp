@@ -112,6 +112,43 @@ std::string make_empty_manifest(const std::string& layout) {
            "\",\"assets\":[]}";
 }
 
+std::string make_empty_manifest_named(const std::string& layout,
+                                        const std::string& design_id,
+                                        const std::string& name) {
+    return "{\"packageFormatVersion\":1,\"designId\":\"" + design_id +
+           "\",\"name\":\"" + name + "\",\"schemaVersion\":1,"
+           "\"deviceProfileId\":\"esp32-c3-gc9a01-240\","
+           "\"requiredCapabilities\":[\"text.basic\"],"
+           "\"layoutSha256\":\"" +
+           digest_hex(std::vector<uint8_t>(layout.begin(), layout.end())) +
+           "\",\"assets\":[]}";
+}
+
+std::string make_many_asset_manifest(const std::string& layout, size_t count,
+                                     std::vector<uint8_t>* asset_data) {
+    std::string manifest =
+        "{\"packageFormatVersion\":1,\"designId\":\"design-many\","
+        "\"name\":\"Many Assets\",\"schemaVersion\":1,"
+        "\"deviceProfileId\":\"esp32-c3-gc9a01-240\","
+        "\"requiredCapabilities\":[\"image.rgb565\"],"
+        "\"layoutSha256\":\"" +
+        digest_hex(std::vector<uint8_t>(layout.begin(), layout.end())) +
+        "\",\"assets\":[";
+    asset_data->clear();
+    for (size_t i = 0; i < count; ++i) {
+        if (i != 0) manifest += ",";
+        const std::string id = "asset_" + std::to_string(i);
+        const uint32_t offset = static_cast<uint32_t>(asset_data->size());
+        manifest += "{\"assetId\":\"" + id +
+            "\",\"mediaType\":\"image/rgb565\",\"encoding\":\"rgb565le\","
+            "\"width\":2,\"height\":2,\"byteLength\":8,\"offset\":" +
+            std::to_string(offset) + ",\"sha256\":\"" + digest_hex(kPixels) + "\"}";
+        asset_data->insert(asset_data->end(), kPixels.begin(), kPixels.end());
+    }
+    manifest += "]}";
+    return manifest;
+}
+
 ManifestError validate_bytes(const std::vector<uint8_t>& bytes,
                              ManifestView* output = nullptr,
                              size_t scratch_capacity = kWfsV1MaximumAssets,
@@ -322,6 +359,73 @@ void test_asset_count_scratch_and_range_rejections() {
            ManifestError::kAssetDataLengthMismatch);
 }
 
+void test_manifest_size_exact_boundary() {
+    const std::string layout = "{\\\"objects\\\":[]}";
+    const std::string base = make_empty_manifest(layout);
+    assert(base.size() < 8192);
+    std::string exact = base;
+    exact.append(8192 - exact.size(), ' ');
+    expect("manifest exactly at configured limit", exact, layout, {}, 0,
+           ManifestError::kOk, kWfsV1MaximumAssets, 16, 8192, 16384);
+    exact.push_back(' ');
+    expect("manifest one byte over configured limit", exact, layout, {}, 0,
+           ManifestError::kManifestTooLarge, kWfsV1MaximumAssets, 16, 8192, 16384);
+}
+
+void test_asset_capacity_boundaries() {
+    const std::string layout = "{\\\"objects\\\":[]}";
+    std::vector<uint8_t> assets;
+    const std::string sixteen = make_many_asset_manifest(layout, 16, &assets);
+    expect("16 assets with exact scratch", sixteen, layout, assets, 16,
+           ManifestError::kOk, 16, 16);
+    expect("16 assets with one-short scratch", sixteen, layout, assets, 16,
+           ManifestError::kScratchTooSmall, 15, 16);
+
+    const std::string seventeen = make_many_asset_manifest(layout, 17, &assets);
+    expect("17 assets exceeds protocol maximum", seventeen, layout, assets, 17,
+           ManifestError::kTooManyAssets, 17, 17);
+}
+
+void test_string_length_boundaries() {
+    const std::string layout = "{\\\"objects\\\":[]}";
+    const std::string id64(64, 'd');
+    const std::string id65(65, 'd');
+    expect("design id 64 characters", make_empty_manifest_named(layout, id64, "Face"),
+           layout, {}, 0, ManifestError::kOk);
+    expect("design id 65 characters", make_empty_manifest_named(layout, id65, "Face"),
+           layout, {}, 0, ManifestError::kInvalidDesignId);
+
+    const std::string name80(80, 'N');
+    const std::string name81(81, 'N');
+    expect("name 80 codepoints", make_empty_manifest_named(layout, "design", name80),
+           layout, {}, 0, ManifestError::kOk);
+    expect("name 81 codepoints", make_empty_manifest_named(layout, "design", name81),
+           layout, {}, 0, ManifestError::kInvalidName);
+
+    const std::string emoji = "\\uD83D\\uDE00";
+    const std::string unicode80 = std::string(79, 'A') + emoji;
+    const std::string unicode81 = std::string(80, 'A') + emoji;
+    expect("name 80 codepoints including surrogate pair",
+           make_empty_manifest_named(layout, "design", unicode80), layout, {}, 0,
+           ManifestError::kOk);
+    expect("name 81 codepoints including surrogate pair",
+           make_empty_manifest_named(layout, "design", unicode81), layout, {}, 0,
+           ManifestError::kInvalidName);
+}
+
+void test_repeated_validation_after_failures() {
+    const std::string layout = "{\\\"objects\\\":[]}";
+    const std::string valid = make_empty_manifest(layout);
+    std::string invalid = valid;
+    invalid.replace(invalid.find("\\\"text.basic\\\""), 12, "\\\"unknown.cap\\\"");
+    for (size_t i = 0; i < 100; ++i) {
+        expect("repeated invalid validation", invalid, layout, {}, 0,
+               ManifestError::kInvalidCapability);
+        expect("valid validation after failure", valid, layout, {}, 0,
+               ManifestError::kOk);
+    }
+}
+
 void test_hash_callback_failure() {
     const std::string layout = "{\"objects\":[]}";
     const auto bytes = make_package(make_empty_manifest(layout), layout, {}, 0);
@@ -356,6 +460,10 @@ int main() {
     test_root_contract_rejections();
     test_asset_field_and_integrity_rejections();
     test_asset_count_scratch_and_range_rejections();
+    test_manifest_size_exact_boundary();
+    test_asset_capacity_boundaries();
+    test_string_length_boundaries();
+    test_repeated_validation_after_failures();
     test_hash_callback_failure();
     test_output_is_empty_on_failure();
     std::cout << "WFS1 manifest validator tests: PASS\n";
