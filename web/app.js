@@ -489,7 +489,7 @@ async function sendWfsFrame(type,payload,channel='control',sessionOverride){cons
 async function sendWfsFrameAndWait(type,payload,responseType,timeout=8000,channel='control',sessionOverride){if(!state.wfs)throw Error('WFS is not connected');const pending=waitForWfsMessage(responseType,timeout);try{await sendWfsFrame(type,payload,channel,sessionOverride);const frame=await pending;if(frame===null)throw Error('WFS response waiter was cancelled');return frame}catch(error){pending.cancel?.();throw error}}
 async function sendWfsJsonAndWait(type,value,responseType,timeout=8000){const payload=new TextEncoder().encode(JSON.stringify(value||{}));return sendWfsFrameAndWait(type,payload,responseType,timeout,'control')}
 async function sendWfsJson(type,value){const payload=new TextEncoder().encode(JSON.stringify(value||{}));await sendWfsFrame(type,payload,'control')}
-async function connectWfsProtocol(server){const service=await server.getPrimaryService(WFS_UUID.service);const controlRx=await service.getCharacteristic(WFS_UUID.controlRx);const controlTx=await service.getCharacteristic(WFS_UUID.controlTx);const dataRx=await service.getCharacteristic(WFS_UUID.dataRx);const dataTx=await service.getCharacteristic(WFS_UUID.dataTx);state.wfs={controlRx,controlTx,dataRx,dataTx,sessionId:0,txSequence:0,pending:new Map()};await controlTx.startNotifications();await dataTx.startNotifications();controlTx.addEventListener('characteristicvaluechanged',handleWfsNotification);dataTx.addEventListener('characteristicvaluechanged',handleWfsNotification);const hello=await sendWfsFrameAndWait(0x01,new TextEncoder().encode(JSON.stringify({minMajor:1,maxMajor:1,client:'WatchFaceStudio'})),0x02,8000,'control',0);const helloData=JSON.parse(new TextDecoder().decode(hello.payload));state.wfs.sessionId=hello.sessionId;if(!state.wfs.sessionId)throw Error('Device did not create a WFS session');const caps=await sendWfsFrameAndWait(0x03,new Uint8Array(),0x04,8000);state.wfsCapabilities=JSON.parse(new TextDecoder().decode(caps.payload));await refreshWfsStatus();legacyStatus('WFS v1 ready · '+helloData.device+' · package transfer '+(state.wfsCapabilities.upload?'available':'unavailable'));return state.wfsCapabilities}
+async function connectWfsProtocol(server){const service=await server.getPrimaryService(WFS_UUID.service);const controlRx=await service.getCharacteristic(WFS_UUID.controlRx);const controlTx=await service.getCharacteristic(WFS_UUID.controlTx);const dataRx=await service.getCharacteristic(WFS_UUID.dataRx);const dataTx=await service.getCharacteristic(WFS_UUID.dataTx);state.wfs={controlRx,controlTx,dataRx,dataTx,sessionId:0,txSequence:0,pending:new Map()};await controlTx.startNotifications();await dataTx.startNotifications();controlTx.addEventListener('characteristicvaluechanged',handleWfsNotification);dataTx.addEventListener('characteristicvaluechanged',handleWfsNotification);const hello=await sendWfsFrameAndWait(0x01,new TextEncoder().encode(JSON.stringify({minMajor:1,maxMajor:1,client:'WatchFaceStudio'})),0x02,8000,'control',0);const helloData=JSON.parse(new TextDecoder().decode(hello.payload));state.wfs.sessionId=hello.sessionId;if(!state.wfs.sessionId)throw Error('Device did not create a WFS session');const caps=await sendWfsFrameAndWait(0x03,new Uint8Array(),0x04,8000);const capabilityPayload=JSON.parse(new TextDecoder().decode(caps.payload));const capabilityValidator=globalThis.WfsDeviceCompatibility;if(!capabilityValidator||typeof capabilityValidator.validateCapabilities!=='function')throw Error('WFS capability validator is unavailable; reload Watch Face Studio.');state.wfsCapabilities=capabilityValidator.validateCapabilities(capabilityPayload);await refreshWfsStatus();legacyStatus('WFS v1 ready · '+helloData.device+' · package transfer '+(state.wfsCapabilities.upload?'available':'unavailable'));return state.wfsCapabilities}
 async function refreshWfsStatus(){if(!state.wfs)return null;const frame=await sendWfsFrameAndWait(0x05,new Uint8Array(),0x06,8000);state.wfsStatus=JSON.parse(new TextDecoder().decode(frame.payload));const status=state.wfsStatus;if($('#deviceStatus'))$('#deviceStatus').textContent='Connected · '+(status.wifiConnected?'Wi-Fi online':'Wi-Fi offline');return status}
 async function refreshWfsFaceStatus(){if(!state.wfs)throw Error('WFS is not connected');const frame=await sendWfsFrameAndWait(0x07,new Uint8Array(),0x08,8000);return JSON.parse(new TextDecoder().decode(frame.payload))}
 // Canonical WFS wire format:// Canonical WFS wire format: RGB888 input -> RGB565 little-endian bytes.
@@ -676,21 +676,18 @@ async function buildWfsPackage(design){
  // Stage 2: the shared firmware parser/renderer contract. Every rule remains blocking.
  const caps=state.wfsCapabilities||{};
  // Consume the negotiated capability envelope, but fail closed if the advertised raster profile differs from this 240px encoder.
- const advertisedProfileId=caps.pid||WFS_FIRMWARE_PROFILE_ID;
- const advertisedWidth=Number(caps.cw)||WFS_FIRMWARE_DISPLAY.width;
- const advertisedHeight=Number(caps.ch)||WFS_FIRMWARE_DISPLAY.height;
- const advertisedShape=caps.cs||'circle';
+ const advertisedProfileId=caps.pid;
+ const advertisedWidth=caps.cw;
+ const advertisedHeight=caps.ch;
+ const advertisedShape=caps.cs;
  if(advertisedProfileId!==WFS_FIRMWARE_PROFILE_ID||advertisedWidth!==WFS_FIRMWARE_DISPLAY.width||advertisedHeight!==WFS_FIRMWARE_DISPLAY.height||advertisedShape!=='circle'){
   throw Error('Connected firmware advertises a display profile that the current WFS v1 rasterizer cannot safely package');
  }
  const effectiveCaps={
   ...caps,
   pid:advertisedProfileId,cw:advertisedWidth,ch:advertisedHeight,cs:advertisedShape,
-  bw:Math.min(WFS_FIRMWARE_DISPLAY.width,Number(caps.bw)||WFS_FIRMWARE_DISPLAY.width),
-  bh:Math.min(WFS_FIRMWARE_DISPLAY.height,Number(caps.bh)||WFS_FIRMWARE_DISPLAY.height),
-  obj:Number.isInteger(Number(caps.obj))&&Number(caps.obj)>=0?Number(caps.obj):16,
-  assets:Number(caps.assets)||16,json:Number(caps.json)||16384,
-  img:!!caps.img,stage:Number(caps.stage)||0
+  bw:caps.bw,bh:caps.bh,obj:caps.obj,
+  assets:caps.assets,json:caps.json,img:caps.img,stage:caps.stage,el:caps.el,wc:caps.wc
  };
  const availableAssetIds=new Set(state.images.map(asset=>asset.id));
  const compatibilityModule=globalThis.WfsDeviceCompatibility;
@@ -710,8 +707,8 @@ async function buildWfsPackage(design){
  }
  for(const object of packageDesign.objects.filter(o=>o.type==='image')){
   const converted=preconvertedImages.get(object.id)||await convertImageToRgb565(object,packageDesign);
-  const maxBitmapWidth=Math.min(WFS_FIRMWARE_DISPLAY.width,Number(effectiveCaps.bw)||Number(packageDesign.canvas.width)||WFS_FIRMWARE_DISPLAY.width);
-  const maxBitmapHeight=Math.min(WFS_FIRMWARE_DISPLAY.height,Number(effectiveCaps.bh)||Number(packageDesign.canvas.height)||WFS_FIRMWARE_DISPLAY.height);
+  const maxBitmapWidth=Math.min(WFS_FIRMWARE_DISPLAY.width,effectiveCaps.bw);
+  const maxBitmapHeight=Math.min(WFS_FIRMWARE_DISPLAY.height,effectiveCaps.bh);
   if(converted.width<1||converted.height<1||converted.width>maxBitmapWidth||converted.height>maxBitmapHeight||converted.bytes.length>maxBitmapWidth*maxBitmapHeight*2)throw Error(object.name+': cropped visible RGB565 image exceeds device bitmap limit ('+maxBitmapWidth+' × '+maxBitmapHeight+')');
   const originalId=object.assetId,sourceTransform=object.transform;
   const key=originalId+':'+sourceTransform.x+','+sourceTransform.y+','+sourceTransform.width+'x'+sourceTransform.height+'->'+converted.x+','+converted.y+','+converted.width+'x'+converted.height;
@@ -724,16 +721,16 @@ async function buildWfsPackage(design){
   }
   object.assetId=packageAssetId;Object.assign(object.transform,{x:converted.x,y:converted.y,width:converted.width,height:converted.height});
  }
- const maxAssets=Number(effectiveCaps.assets)||16;
+ const maxAssets=effectiveCaps.assets;
  if(packageAssets.length>maxAssets)throw Error('This firmware supports at most '+maxAssets+' image assets per face');
- const layoutBytes=new TextEncoder().encode(JSON.stringify(packageDesign)),maxJsonBytes=Number(effectiveCaps.json)||16384;
+ const layoutBytes=new TextEncoder().encode(JSON.stringify(packageDesign)),maxJsonBytes=effectiveCaps.json;
  if(layoutBytes.length>maxJsonBytes)throw Error('Design JSON exceeds device limit ('+maxJsonBytes+' bytes)');
  const layoutDigest=new Uint8Array(await crypto.subtle.digest('SHA-256',layoutBytes));
  const required=[...new Set(packageDesign.objects.map(o=>({'text':'text.basic','digital-clock':'clock.digital','analog-clock':'clock.analog','date':'date.basic','weather':'weather.temperature','shape':'shape.basic','image':'image.rgb565','wave':'wave.parametric'}[o.type])).filter(Boolean))];
  if(packageDesign.objects.some(o=>o.type==='weather'&&Array.isArray(o.weatherFields)&&o.weatherFields.includes('condition')))required.push('weather.condition');
  const manifest={packageFormatVersion:1,designId:packageDesign.designId,name:packageDesign.name,schemaVersion:1,deviceProfileId:packageDesign.deviceProfileId,requiredCapabilities:required,layoutSha256:wfsHex(layoutDigest),assets:packageAssets};
  const manifestBytes=new TextEncoder().encode(JSON.stringify(manifest)),payloadLength=manifestBytes.length+layoutBytes.length+assetOffset;
- const maxStageBytes=Number(effectiveCaps.stage)||0;
+ const maxStageBytes=effectiveCaps.stage;
  if(maxStageBytes<=0||payloadLength+64>maxStageBytes)throw Error('Package exceeds currently available staging storage on the watch');
  const payload=new Uint8Array(payloadLength);let cursor=0;
  payload.set(manifestBytes,cursor);cursor+=manifestBytes.length;payload.set(layoutBytes,cursor);cursor+=layoutBytes.length;
