@@ -29,7 +29,7 @@ bool memory_read_at(void* context, uint64_t offset, uint8_t* destination, size_t
     return true;
 }
 
-bool openssl_sha256_range(
+PackageRangeHashError openssl_sha256_range(
     const PackageSource& source,
     uint64_t offset,
     size_t length,
@@ -37,10 +37,16 @@ bool openssl_sha256_range(
     uint8_t* scratch,
     size_t scratch_capacity,
     void*) {
-    if (digest == nullptr || (length != 0 &&
-        (scratch == nullptr || scratch_capacity == 0))) return false;
+    if (offset > source.length ||
+        static_cast<uint64_t>(length) > source.length - offset) {
+        return PackageRangeHashError::kInvalidRange;
+    }
+    if (length != 0 && (scratch == nullptr || scratch_capacity == 0)) {
+        return PackageRangeHashError::kScratchTooSmall;
+    }
+    if (digest == nullptr) return PackageRangeHashError::kHashFailure;
     EVP_MD_CTX* context = EVP_MD_CTX_new();
-    if (context == nullptr) return false;
+    if (context == nullptr) return PackageRangeHashError::kHashFailure;
     bool ok = EVP_DigestInit_ex(context, EVP_sha256(), nullptr) == 1;
     size_t processed = 0;
     while (ok && processed < length) {
@@ -59,7 +65,7 @@ bool openssl_sha256_range(
     ok = ok && EVP_DigestFinal_ex(context, digest, &digest_length) == 1 &&
          digest_length == 32;
     EVP_MD_CTX_free(context);
-    return ok;
+    return ok ? PackageRangeHashError::kOk : PackageRangeHashError::kReadFailure;
 }
 
 void test_incremental_sha256_range_contract() {
@@ -76,13 +82,15 @@ void test_incremental_sha256_range_contract() {
     uint8_t digest[32]{};
 
     assert(openssl_sha256_range(source, 1, 3, digest, scratch,
-                                sizeof(scratch), nullptr));
+                                sizeof(scratch), nullptr) == PackageRangeHashError::kOk);
     assert(std::memcmp(digest, expected_abc, sizeof(digest)) == 0);
     assert(memory.calls == 2);
 
-    assert(!openssl_sha256_range(source, 4, 3, digest, scratch,
-                                 sizeof(scratch), nullptr));
-    assert(!openssl_sha256_range(source, 1, 3, digest, nullptr, 0, nullptr));
+    assert(openssl_sha256_range(source, 4, 3, digest, scratch,
+                                 sizeof(scratch), nullptr) ==
+           PackageRangeHashError::kInvalidRange);
+    assert(openssl_sha256_range(source, 1, 3, digest, nullptr, 0, nullptr) ==
+           PackageRangeHashError::kScratchTooSmall);
 }
 
 void test_exact_read_and_end_boundary() {
