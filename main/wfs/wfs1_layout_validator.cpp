@@ -564,7 +564,6 @@ private:
                     if (!integer) return LayoutError::kUnsupportedProperty;
                     if (bit == (1U << 2)) {
                         if (!in_range(value, 0, 32)) return LayoutError::kUnsupportedProperty;
-                        if (value != 0) return LayoutError::kUnsupportedProperty;
                     } else {
                         if (!in_range(value, 0, 255)) return LayoutError::kUnsupportedProperty;
                         *has_corner_radius = true;
@@ -580,8 +579,10 @@ private:
         return LayoutError::kOk;
     }
 
-    LayoutError parse_text_style() {
-        if (!parser_.consume('{')) return LayoutError::kExpectedObject;
+    LayoutError parse_text_style(bool* has_fill) {
+        if (has_fill == nullptr || !parser_.consume('{'))
+            return LayoutError::kExpectedObject;
+        *has_fill = false;
         uint32_t seen = 0;
         parser_.skip_ws();
         if (!parser_.consume('}')) {
@@ -652,6 +653,7 @@ private:
                     if (!parser_.ascii_string(&value, color, sizeof(color)))
                         return LayoutError::kExpectedString;
                     if (!valid_hex_color(color)) return LayoutError::kUnsupportedProperty;
+                    *has_fill = true;
                 } else if (bit == (1U << 10)) {
                     Span value{}; char stroke[16]{};
                     if (!parser_.ascii_string(&value, stroke, sizeof(stroke)))
