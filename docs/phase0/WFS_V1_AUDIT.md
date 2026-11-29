@@ -1,4 +1,4 @@
-> Project-wide architecture map: [Project Technical Handbook](../handbook/index.html). Detailed rendering parity reference: [Rendering Engineering Reference](../handbook/RENDERING.md).
+> Project-wide architecture map: [Project Technical Handbook](../README.md). Detailed rendering parity reference: [Rendering Engineering Reference](../handbook/RENDERING.md).
 
 # WFS v1 frontend audit — Phase 0
 
