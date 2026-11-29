@@ -61,6 +61,13 @@ Do not copy old workflow PASS claims forward without checking the exact commit/r
 4. Start Rendering R1 with the narrow exact-match subset: solid background, bundled bitmap-font text, filled rectangle/circle and RGB565; proceed to R2 only after semantics are explicit.
 5. When the board is available, run flash-id before final partition sizing, then perform hardware boot, NVS/LittleFS, panel and resource measurements.
 
+## Related technical records
+
+- [Phase 0 status and CI gates](phase0/PHASE0_STATUS.md)
+- [WFS v1 frontend/protocol audit](phase0/WFS_V1_AUDIT.md)
+- [Storage design and recovery contract](phase0/STORAGE_DESIGN.md)
+- [Board configuration and hardware preflight](phase0/BOARD_CONFIGURATION.md)
+
 ## Evidence and handoff rules
 
 - Report PASS / FAIL / INCOMPLETE / BLOCKED per gate.
