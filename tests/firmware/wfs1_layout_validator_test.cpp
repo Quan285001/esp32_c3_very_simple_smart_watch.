@@ -148,27 +148,27 @@ void test_capability_and_type_specific_fields() {
 
 void test_duplicate_keys_and_type_order() {
     std::string duplicate = text_object();
-    duplicate.insert(duplicate.find("\\"transform\\""), "\\"name\\":\\"Second\\",");
+    duplicate.insert(duplicate.find("\"transform\""), "\"name\":\"Second\",");
     assert(validate(base("[" + duplicate + "]"), kManifestCapabilityTextBasic) ==
            LayoutError::kDuplicateField);
 
     const std::string transform_duplicate =
-        "{\\"id\\":\\"x\\",\\"type\\":\\"text\\",\\"name\\":\\"X\\","
-        "\\"transform\\":{\\"x\\":1,\\"x\\":2,\\"y\\":1,\\"width\\":10,\\"height\\":10}}";
+        "{\"id\":\"x\",\"type\":\"text\",\"name\":\"X\","
+        "\"transform\":{\"x\":1,\"x\":2,\"y\":1,\"width\":10,\"height\":10}}";
     assert(validate(base("[" + transform_duplicate + "]"), kManifestCapabilityTextBasic) ==
            LayoutError::kDuplicateField);
 
     const std::string shape_before_type =
-        "{\\"id\\":\\"shape1\\",\\"shape\\":\\"rounded-rect\\","
-        "\\"type\\":\\"shape\\",\\"name\\":\\"Shape\\","
-        "\\"transform\\":{\\"x\\":0,\\"y\\":0,\\"width\\":20,\\"height\\":20}}";
+        "{\"id\":\"shape1\",\"shape\":\"rounded-rect\","
+        "\"type\":\"shape\",\"name\":\"Shape\","
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":20,\"height\":20}}";
     assert(validate(base("[" + shape_before_type + "]"), kManifestCapabilityShapeBasic) ==
            LayoutError::kOk);
 
     const std::string wave_before_type =
-        "{\\"id\\":\\"wave1\\",\\"waveConfig\\":{\\"lineCount\\":8},"
-        "\\"type\\":\\"wave\\",\\"name\\":\\"Wave\\","
-        "\\"transform\\":{\\"x\\":0,\\"y\\":0,\\"width\\":20,\\"height\\":20}}";
+        "{\"id\":\"wave1\",\"waveConfig\":{\"lineCount\":8},"
+        "\"type\":\"wave\",\"name\":\"Wave\","
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":20,\"height\":20}}";
     assert(validate(base("[" + wave_before_type + "]"), kManifestCapabilityWaveParametric) ==
            LayoutError::kOk);
 }
@@ -177,11 +177,11 @@ void test_asset_dedup_and_unsupported_combinations() {
     ManifestAssetView asset{};
     std::strcpy(asset.asset_id, "asset_one");
     const std::string first =
-        "{\\"id\\":\\"photo1\\",\\"type\\":\\"image\\",\\"name\\":\\"Photo 1\\","
-        "\\"assetId\\":\\"asset_one\\",\\"transform\\":{\\"x\\":0,\\"y\\":0,\\"width\\":2,\\"height\\":2}}";
+        "{\"id\":\"photo1\",\"type\":\"image\",\"name\":\"Photo 1\","
+        "\"assetId\":\"asset_one\",\"transform\":{\"x\":0,\"y\":0,\"width\":2,\"height\":2}}";
     const std::string second =
-        "{\\"id\\":\\"photo2\\",\\"type\\":\\"image\\",\\"name\\":\\"Photo 2\\","
-        "\\"assetId\\":\\"asset_one\\",\\"transform\\":{\\"x\\":2,\\"y\\":2,\\"width\\":2,\\"height\\":2}}";
+        "{\"id\":\"photo2\",\"type\":\"image\",\"name\":\"Photo 2\","
+        "\"assetId\":\"asset_one\",\"transform\":{\"x\":2,\"y\":2,\"width\":2,\"height\":2}}";
     LayoutView view{};
     assert(validate(base("[" + first + "," + second + "]"), kManifestCapabilityImageRgb565,
                     &asset, 1, 128, 128, &view) == LayoutError::kOk);
@@ -189,17 +189,17 @@ void test_asset_dedup_and_unsupported_combinations() {
     assert(view.objects[0].asset_index == 0 && view.objects[1].asset_index == 0);
 
     std::string non_image_asset = text_object();
-    non_image_asset.insert(non_image_asset.find("\\"transform\\""), "\\"assetId\\":\\"asset_one\\",");
+    non_image_asset.insert(non_image_asset.find("\"transform\""), "\"assetId\":\"asset_one\",");
     assert(validate(base("[" + non_image_asset + "]"), kManifestCapabilityTextBasic,
                     &asset, 1) == LayoutError::kUnsupportedProperty);
 
     std::string children = text_object();
-    children.insert(children.find("\\"transform\\""), "\\"children\\":[{}],");
+    children.insert(children.find("\"transform\""), "\"children\":[{}],");
     assert(validate(base("[" + children + "]"), kManifestCapabilityTextBasic) ==
            LayoutError::kUnsupportedProperty);
 
     std::string wrong_shape = text_object();
-    wrong_shape.insert(wrong_shape.find("\\"transform\\""), "\\"shape\\":\\"circle\\",");
+    wrong_shape.insert(wrong_shape.find("\"transform\""), "\"shape\":\"circle\",");
     assert(validate(base("[" + wrong_shape + "]"), kManifestCapabilityTextBasic) ==
            LayoutError::kUnsupportedProperty);
 }
