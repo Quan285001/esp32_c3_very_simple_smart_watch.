@@ -90,7 +90,7 @@ void test_golden_fixture(
     assert(view.asset_data == view.layout_json + expected_layout);
     assert(view.asset_data_length == expected_asset_bytes);
     assert(view.asset_count == expected_assets);
-    assert(view.payload_sha256 == bytes.data() + 24);
+    assert(std::memcmp(view.payload_sha256, bytes.data() + 24, 32) == 0);
     assert(validate_json_syntax(view.manifest_json, view.manifest_length).ok());
 }
 
