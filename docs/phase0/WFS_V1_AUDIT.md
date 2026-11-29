@@ -480,3 +480,10 @@ Remaining nested-property work: style/textStyle, handConfig, data-format token a
 The firmware parser now retains the optional `dataBinding.format` string and validates it after the full object is read, so the JSON property order does not affect the type/source decision. Digital-clock formats accept only the frontend token set `HH`, `mm`, `ss`; date formats accept `YYYY`, `ddd`, `MMM`, `MM`, `DD`. Unsupported alphabetic tokens are rejected. Weather retains the frontend's current permissive format handling and still requires `source=temperature`; digital-clock/date/weather source pairing and prohibition of bindings on unrelated object types are enforced by the object-level checks.
 
 Host strict + ASan/UBSan run [46238463909](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46238463909) passed. ESP-IDF build run [46238346336](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46238346336) was in progress when this note was written. Remaining nested-property gates include `style`, `textStyle`, `handConfig` and `renderHints`.
+
+
+### 8.9. textStyle semantic validation
+
+A bounded firmware parser now validates `textStyle` rather than treating it as opaque JSON. It rejects unknown and duplicate nested keys, unsafe fonts, unsupported weights, invalid sizes/scales/colors, custom glyph metrics (`fontId`, `width`, `height`) and non-neutral advanced glyph options. The accepted subset follows `WfsDeviceCompatibility.errors()` and the schema: safe font family, alignment, size, weight 400/600, scaleX/scaleY, fill, plus neutral defaults for properties that the current renderer does not implement.
+
+Host strict + ASan/UBSan run [46239393613](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393613) passed. ESP-IDF build run [46239393690](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393690) was in progress at this update. `style`, `handConfig`, and `renderHints` remain open.
