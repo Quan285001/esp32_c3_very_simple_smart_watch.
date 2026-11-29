@@ -247,6 +247,51 @@ void test_data_binding_format_tokens() {
            LayoutError::kUnsupportedProperty);
 }
 
+void test_text_style_semantics() {
+    std::string valid = text_object();
+    valid.insert(valid.find("\"transform\""),
+        "\"textStyle\":{\"fontFamily\":\"system-ui\",\"fontSize\":18,"
+        "\"fontWeight\":600,\"letterSpacing\":0,\"scaleX\":1,\"scaleY\":1,"
+        "\"fill\":\"#aAbB09\",\"textAlign\":\"center\"},");
+    assert(validate(base("[" + valid + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kOk);
+
+    std::string bad = valid;
+    bad.replace(bad.find("system-ui"), 9, "Comic Sans");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = valid;
+    bad.replace(bad.find("\"fontSize\":18"), 13, "\"fontSize\":257");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = valid;
+    bad.replace(bad.find("\"fontWeight\":600"), 16, "\"fontWeight\":700");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = valid;
+    bad.insert(bad.find("\"textAlign\""), "\"width\":10,");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = valid;
+    bad.replace(bad.find("\"letterSpacing\":0"), 17, "\"letterSpacing\":1");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = valid;
+    bad.replace(bad.find("#aAbB09"), 7, "#xyzxyz");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = valid;
+    bad.insert(bad.find("\"textAlign\""), "\"scaleX\":2,");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kDuplicateField);
+}
+
 void test_duplicate_keys_and_type_order() {
     std::string duplicate = text_object();
     duplicate.insert(duplicate.find("\"transform\""), "\"name\":\"Second\",");
@@ -335,6 +380,7 @@ int main() {
     test_wave_config_ranges_and_types();
     test_required_type_properties();
     test_data_binding_format_tokens();
+    test_text_style_semantics();
     test_duplicate_keys_and_type_order();
     test_asset_dedup_and_unsupported_combinations();
     test_failure_clears_output();
