@@ -1720,8 +1720,8 @@ Scope boundary:
 Gate B now has a bounded C++ manifest validator in `main/wfs/wfs1_manifest_validator.h/.cpp`, plus `tests/firmware/wfs1_manifest_validator_test.cpp`. It validates the exact manifest/asset-record fields, rejects unknown and duplicate keys (including ASCII escaped aliases), checks versions/profile/capabilities, verifies layout and per-asset SHA-256, checks dimensions and RGB565 byte lengths, matches header asset count, and requires contiguous asset-data offsets. Asset records are stored in caller-provided bounded scratch; the validator itself does not allocate heap memory.
 
 Verification:
-- Host tests PASS: [run 46231648113](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46231648113).
-- ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build PASS: [run 46231356385](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46231356385).
+- Host tests PASS: [run 46232466217](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232466217).
+- ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build PASS: [run 46232233451](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232233451).
 - Section 5 now links all **66 tracked files** and explicitly notes that Meta/Gemini need file contents or a review bundle because their current environments cannot open GitHub links directly.
 
 Not yet integrated into the transfer/apply flow. Layout schema/reference validation, ESP-IDF SHA callback wiring, target memory/stack/CPU measurements, storage and physical hardware tests remain pending.
