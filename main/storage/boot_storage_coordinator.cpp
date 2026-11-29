@@ -25,9 +25,9 @@ BootSelectionReason select_boot_face(
     }
     output->filesystem_ready = true;
 
-    ActiveFaceMetadata metadata{};
+    BootMetadataCandidates candidates{};
     const BootMetadataStatus metadata_status =
-        backend->load_active_metadata(&metadata);
+        backend->load_active_metadata_candidates(&candidates);
 
     if (metadata_status == BootMetadataStatus::kEmpty) {
         output->reason = BootSelectionReason::kMetadataEmpty;
@@ -37,56 +37,63 @@ BootSelectionReason select_boot_face(
         output->reason = BootSelectionReason::kMetadataUnavailable;
         return output->reason;
     }
-    if (metadata_status != BootMetadataStatus::kFound) {
+    if (metadata_status != BootMetadataStatus::kFound ||
+        candidates.count == 0U || candidates.count > 2U) {
         output->reason = BootSelectionReason::kMetadataInvalid;
         return output->reason;
     }
 
-    // Do not trust backend-provided metadata fields until their bounds and slot
-    // are checked. The normal NVS store returns decoded records, but this
-    // coordinator remains safe against a faulty adapter.
-    if (metadata.active_slot > 1U ||
-        metadata.design_id_length > kMetadataDesignIdCapacity ||
-        metadata.design_id[metadata.design_id_length] != '\0') {
-        output->reason = BootSelectionReason::kMetadataInvalid;
-        return output->reason;
-    }
-
-    const BootFaceFileStatus file_status =
-        backend->validate_face_file(metadata);
-    if (file_status != BootFaceFileStatus::kValid) {
-        switch (file_status) {
-            case BootFaceFileStatus::kMissing:
-                output->reason = BootSelectionReason::kFaceFileMissing;
-                break;
-            case BootFaceFileStatus::kInvalid:
-                output->reason = BootSelectionReason::kFaceFileInvalid;
-                break;
-            case BootFaceFileStatus::kIoError:
-                output->reason = BootSelectionReason::kFaceFileIoError;
-                break;
-            case BootFaceFileStatus::kValid:
-                break;
+    BootSelectionReason newest_file_failure =
+        BootSelectionReason::kFaceFileInvalid;
+    for (uint8_t index = 0; index < candidates.count; ++index) {
+        const ActiveFaceMetadata& metadata = candidates.records[index];
+        // Never trust a backend candidate until its bounds and slot are checked.
+        if (metadata.active_slot > 1U ||
+            metadata.design_id_length > kMetadataDesignIdCapacity ||
+            metadata.design_id[metadata.design_id_length] != '\\0') {
+            output->reason = BootSelectionReason::kMetadataInvalid;
+            return output->reason;
         }
-        return output->reason;
+
+        const BootFaceFileStatus file_status =
+            backend->validate_face_file(metadata);
+        if (file_status == BootFaceFileStatus::kValid) {
+            output->source = metadata.active_slot == 0U
+                ? BootFaceSource::kCustomSlotA
+                : BootFaceSource::kCustomSlotB;
+            output->reason = index == 0U
+                ? BootSelectionReason::kCustomFaceReady
+                : BootSelectionReason::kPreviousGenerationReady;
+            output->generation = metadata.generation;
+            output->active_slot = metadata.active_slot;
+            output->design_id_length = metadata.design_id_length;
+            std::memcpy(output->design_id, metadata.design_id,
+                        metadata.design_id_length);
+            output->design_id[metadata.design_id_length] = '\\0';
+            return output->reason;
+        }
+
+        if (file_status == BootFaceFileStatus::kIoError) {
+            output->reason = index == 0U
+                ? BootSelectionReason::kFaceFileIoError
+                : newest_file_failure;
+            return output->reason;
+        }
+        if (index == 0U) {
+            newest_file_failure = file_status == BootFaceFileStatus::kMissing
+                ? BootSelectionReason::kFaceFileMissing
+                : BootSelectionReason::kFaceFileInvalid;
+        }
     }
 
-    output->source = metadata.active_slot == 0U
-        ? BootFaceSource::kCustomSlotA
-        : BootFaceSource::kCustomSlotB;
-    output->reason = BootSelectionReason::kCustomFaceReady;
-    output->generation = metadata.generation;
-    output->active_slot = metadata.active_slot;
-    output->design_id_length = metadata.design_id_length;
-    std::memcpy(output->design_id, metadata.design_id,
-                metadata.design_id_length);
-    output->design_id[metadata.design_id_length] = '\0';
+    output->reason = newest_file_failure;
     return output->reason;
 }
 
 const char* boot_selection_reason_name(BootSelectionReason reason) {
     switch (reason) {
         case BootSelectionReason::kCustomFaceReady: return "custom_face_ready";
+        case BootSelectionReason::kPreviousGenerationReady: return "previous_generation_ready";
         case BootSelectionReason::kFilesystemUnavailable: return "filesystem_unavailable";
         case BootSelectionReason::kMetadataEmpty: return "metadata_empty";
         case BootSelectionReason::kMetadataUnavailable: return "metadata_unavailable";
