@@ -637,10 +637,8 @@ void test_r1_subset_marks_non_matching_objects() {
 
 void test_r1_capture_does_not_narrow_general_layout_acceptance() {
     std::string tiny = text_object();
-    const std::string transform =
-        "\"x\":10,\"y\":10,\"width\":30,\"height\":12";
-    const std::string tiny_transform =
-        "\"x\":10,\"y\":10,\"width\":0.1,\"height\":0.1";
+    const std::string transform = "\"width\":30,\"height\":12";
+    const std::string tiny_transform = "\"width\":0.1,\"height\":0.1";
     const size_t pos = tiny.find(transform);
     assert(pos != std::string::npos);
     tiny.replace(pos, transform.size(), tiny_transform);
