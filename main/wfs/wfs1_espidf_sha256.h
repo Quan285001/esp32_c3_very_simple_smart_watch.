@@ -12,4 +12,7 @@ bool espidf_sha256(
     uint8_t output[32],
     void* context);
 
+// Small SHA-256 known-answer test for the Phase 0 hardware smoke test.
+bool espidf_sha256_known_answer_test();
+
 }  // namespace watch::wfs::v1
