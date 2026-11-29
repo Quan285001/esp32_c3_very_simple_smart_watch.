@@ -567,3 +567,20 @@ Added `main/storage/boot_storage_coordinator.h/.cpp`.
 - The output is initialized to fallback before backend calls, and metadata fields are bounds-checked before copying the design ID.
 - Host tests cover all decision branches and verify that a mount failure stops before metadata/file access. The workflow runs strict compiler checks plus ASan/UBSan.
 - This is a portable policy engine, not yet the application boot path: no concrete backend currently connects it to `mount_littlefs_volume()`, `NvsMetadataSession`, or a face-file verifier; `app_main()` remains the Phase 0 smoke test. Previous-metadata rollback, stale staging cleanup, renderer activation, and physical degraded-mode behavior remain future work.
+
+
+## Latest storage recovery increment — 2026-11-29
+
+**SOURCE + HOST CI + ESP-IDF BUILD PASS; HARDWARE BLOCKED.**
+
+- `ActiveFaceMetadataStore::load_candidates()` reads the two metadata copies once and returns valid records newest-first using the existing wrap-safe generation comparator. One valid copy returns one candidate; two valid generations return both; identical equal-generation records collapse to one; conflicting equal-generation and half-range ambiguous records fail without guessing.
+- `load()` remains available and preserves its prior single-selected-record API by returning the first candidate.
+- `NvsMetadataSession::load_candidates()` exposes the ordered records through the existing session-owned NVS handle.
+- `BootStorageCoordinator` accepts up to two ordered candidates. If the newest face file is missing or invalid, it tries the previous valid metadata generation. Successful rollback reports `previous_generation_ready`. An I/O error does not trigger rollback because the newest file state is unknown; it selects the built-in fallback.
+- Host tests cover newest-first ordering, equal-generation collapse/conflict, ambiguous generation order, NVS session candidate access and rollback to the previous valid face.
+
+Evidence:
+- Firmware host strict + ASan/UBSan: PASS — [run 46286650737](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286650737).
+- ESP-IDF 5.3.2 compile/link: PASS — [run 46286385545](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286385545). This build includes the new metadata candidate API and boot coordinator source, but proves compile/link only.
+
+**Still incomplete:** no concrete backend currently joins LittleFS mount, NVS candidate loading, package verification and the coordinator in `app_main()`. Stale `.part` cleanup, full apply/rollback, visible built-in fallback rendering and physical degraded boot remain unimplemented. The partition label/size must not be guessed; read actual flash capacity with `esptool --chip esp32c3 -p PORT flash-id` before final partition sizing. Physical LittleFS/NVS persistence and power-cut behavior remain BLOCKED.
