@@ -588,7 +588,7 @@ Evidence:
 
 ## Rendering R1 semantics baseline — 2026-11-29
 
-**DOCUMENTED / IMPLEMENTATION NOT STARTED.**
+**IN PROGRESS — R1 primitive source implemented; host CI PASS; ESP-IDF build pending.**
 
 `docs/handbook/RENDERING.md` now defines deterministic R1 rules for:
 - 240×240 coordinates, round-half-away-from-zero, half-open rectangle bounds and circular-aperture pixel-center clipping;
@@ -597,4 +597,4 @@ Evidence:
 - filled axis-aligned rectangles, filled circles and fixed bitmap text;
 - WFS Mono 5x7 v1 metrics: printable ASCII U+0020–U+007E, 5×7 glyphs, 6-pixel advance, 8-pixel line height, integer scales 1–4 and explicit alignment.
 
-The proposed font source is Adafruit GFX classic 5x7 ASCII under BSD 3-Clause. Only the font data is a candidate; no Adafruit GFX runtime dependency is selected. The converted project font asset is not yet committed or hash-pinned. R1 still needs the C/C++ raster implementation, shared feature matrix enforcement in exporter/validator, and golden test scenes before acceptance. R2 native/WASM parity has not started.
+The C++ raster core now provides caller-owned tile initialization, circular-aperture clipping, RGB888→RGB565 conversion, filled rectangle/circle and 5×7 bitmap glyph drawing. It is registered in the ESP-IDF component and the strict host + ASan/UBSan workflow passed in [run 46287528361](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287528361). The ESP-IDF build including these files is still running at this snapshot. The proposed font source is Adafruit GFX classic 5x7 ASCII under BSD 3-Clause; only the font data is a candidate, no Adafruit GFX runtime dependency is selected. The converted project font table is not yet committed or hash-pinned. R1 still needs text layout, scene ordering, exporter/validator feature-matrix enforcement and golden test scenes before acceptance. R2 native/WASM parity has not started.
