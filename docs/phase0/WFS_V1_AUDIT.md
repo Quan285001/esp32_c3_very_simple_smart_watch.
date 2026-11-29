@@ -527,3 +527,23 @@ Host tests verify all three existing golden packages end-to-end; envelope, manif
 The generic SHA callback is now backed by `wfs1_espidf_sha256.cpp`, using mbedTLS 3's `mbedtls_sha256()` API. An initial use of `mbedtls_sha256_ret()` failed the ESP-IDF 5.3.2 build; the API was corrected and the subsequent build passed. `app_main` contains a SHA-256("abc") known-answer smoke test, but it is compile-verified only and has not been executed on the physical board.
 
 Compile-time ESP32-C3 ABI assertions fix the maximum caller-owned scratch-array budget at 3,392 bytes (16 manifest asset records + 128 layout object records). This excludes the package input bytes, view descriptors and task stack. Target peak stack/heap/CPU measurements, coverage-guided fuzzing, BLE transfer gating, storage/apply integration and physical-board testing remain open. The orchestrator is not yet called by runtime code.
+
+
+### 8.15. Streaming package source and end-to-end Verify
+
+The contiguous `parse_package(data, length, ...)` / `verify_package(data, length, ...)` path is retained for memory-backed host/reference tests. It is not suitable for a maximum-size WFS package on ESP32-C3 because its `PackageView` points directly into the complete package buffer.
+
+The new target-facing path is source-based:
+
+1. `PackageSource` describes a 64-bit source length and an exact random-access `read_at` callback. `read_package_source()` performs overflow-safe bounds checks before dispatch.
+2. `parse_package_source()` reads the fixed 64-byte header, streams payload SHA-256 using the bounded I/O scratch, and copies only manifest/layout JSON into caller-owned buffers. The asset region stays in the backing source.
+3. `validate_manifest_stream()` hashes the layout and every asset by source offset. Asset offsets remain bounded by the validated asset section; no full bitmap is copied into RAM.
+4. `verify_package_source()` runs envelope → manifest/assets → layout and publishes a view only after every stage succeeds.
+
+The mbedTLS range adapter uses incremental SHA-256 updates and does not allocate a full-range buffer. The temporary boot smoke path includes both one-shot and one-byte-chunk SHA-256("abc") known-answer checks; this is compile-verified only until a board is available.
+
+Caller-owned streaming workspace is bounded at 28,480 bytes on the ESP32-C3 ABI: manifest buffer 8,192, layout buffer 16,384, I/O scratch 512, and asset/object records 3,392. This excludes descriptors, task stack and backing package storage. A compile-time assertion in `app_main.cpp` prevents silent growth of this budget.
+
+Host strict + ASan/UBSan run [46244319225](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244319225) passed all existing suites plus streamed golden-package verification, workspace reuse, source-read failures, payload integrity failures, per-asset/layout hash mismatch cases and 768 deterministic mutations. ESP-IDF build [46244241620](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244241620) passed for source snapshot `59dcc1a56f797c300db6f78826980541f519d4e3` (compile/link only).
+
+**Not yet complete:** a LittleFS-backed exact-read adapter, real file seek/read and interrupted-read tests, target execution of the SHA known-answer test, target stack/heap/CPU/read-latency measurements, BLE staging integration and apply/rollback. Do not connect Verify to the transfer state machine until the storage adapter and target resource measurements are accepted.
