@@ -358,7 +358,7 @@ repository-root/
 
 ## 5. Cấu trúc repository hiện tại
 
-Danh sách dưới đây là **đường dẫn trực tiếp tới từng file** trên branch `firmware/phase0-foundation`. Meta/Gemini có thể mở từng liên kết để đọc source gốc; không cần dựa vào phần mô tả ngắn trong báo cáo. Link dùng branch thay vì commit cố định nên sẽ trỏ tới phiên bản mới nhất trên branch này sau các lần cập nhật.
+Danh sách dưới đây là **đường dẫn trực tiếp tới từng file** trên branch `firmware/phase0-foundation`. Liên kết giúp điều hướng tới source gốc khi người đọc hoặc công cụ AI có khả năng truy cập GitHub. Lưu ý: môi trường Meta/Gemini hiện tại của dự án không mở trực tiếp được URL GitHub; khi nhờ họ review, cần gửi nội dung file hoặc review bundle đính kèm. Link dùng branch thay vì commit cố định nên sẽ trỏ tới phiên bản mới nhất trên branch này sau các lần cập nhật.
 
 **Quy tắc đọc:** mô tả vai trò trong bảng chỉ là chỉ dẫn nhanh. Khi review code, hãy mở file và kiểm tra commit/branch mới nhất; không coi mô tả ở đây là thay thế source.
 
@@ -416,6 +416,8 @@ Danh sách dưới đây là **đường dẫn trực tiếp tới từng file**
 | [`main/wfs/wfs1_json_validator.h`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_json_validator.h) | API, kiểu lỗi và kết quả của JSON syntax validator. |
 | [`main/wfs/wfs1_package_reader.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_package_reader.cpp) | Đọc/kiểm tra WFS1 envelope 64 byte và tạo PackageView. |
 | [`main/wfs/wfs1_package_reader.h`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_package_reader.h) | Khai báo package header, PackageView, hash callback và API reader. |
+| [`main/wfs/wfs1_manifest_validator.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_manifest_validator.cpp) | Kiểm tra ngữ nghĩa manifest, hash layout/asset, giới hạn và vùng dữ liệu asset. |
+| [`main/wfs/wfs1_manifest_validator.h`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_manifest_validator.h) | API, limits, asset views và caller-owned scratch cho manifest validator. |
 
 ### Shared schemas
 
@@ -447,6 +449,7 @@ Danh sách dưới đây là **đường dẫn trực tiếp tới từng file**
 |---|---|
 | [`tests/firmware/wfs1_json_validator_test.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_json_validator_test.cpp) | Kiểm thử cú pháp JSON, UTF-8, escape, số và giới hạn nesting. |
 | [`tests/firmware/wfs1_package_reader_test.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_package_reader_test.cpp) | Kiểm thử WFS1 envelope bằng golden packages và dữ liệu lỗi. |
+| [`tests/firmware/wfs1_manifest_validator_test.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_manifest_validator_test.cpp) | Kiểm thử manifest, asset metadata, hash, offset và dữ liệu lỗi. |
 
 ### Frontend tests, helpers và fixture generators
 
@@ -475,7 +478,7 @@ Danh sách dưới đây là **đường dẫn trực tiếp tới từng file**
 | [`tests/fixtures/wfs-v1-golden-multi-image.wfs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/fixtures/wfs-v1-golden-multi-image.wfs) | Binary golden package nhiều image. |
 | [`tests/fixtures/wfs-v1-golden.wfs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/fixtures/wfs-v1-golden.wfs) | Binary golden package không image. |
 
-**Kiểm kê:** 63 file được Git track tại snapshot cập nhật báo cáo này. Các file binary `.wfs` cũng có liên kết riêng; nếu giao diện GitHub không hiển thị nội dung nhị phân, tải file hoặc dùng fixture trong host tests để kiểm tra.
+**Kiểm kê:** 66 file được Git track tại snapshot cập nhật báo cáo này. Các file binary `.wfs` cũng có liên kết riêng; nếu giao diện GitHub không hiển thị nội dung nhị phân, tải file hoặc dùng fixture trong host tests để kiểm tra.
 
 ---
 
