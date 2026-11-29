@@ -14,6 +14,22 @@ The active-face metadata is operational state, not a secret. The current persona
 
 Do not add credentials or private keys to this record. Any future feature that introduces secrets must trigger a separate storage/security review. See `docs/security/SECURITY_DESIGN.md` for the project-wide lightweight security policy.
 
+## 2A. Two-copy active-face metadata store — host-tested state machine
+
+The portable state machine is implemented in `main/storage/active_face_metadata_store.h/.cpp`. Its backend interface maps copy indexes 0 and 1 to two independent persistent keys; the ESP-IDF NVS adapter is a separate follow-up and is not yet implemented.
+
+- Both keys missing means an empty store. A backend read error is never treated as a missing key.
+- Existing records are decoded independently. One valid copy is usable even if the other is missing or corrupt.
+- If both are valid, wrap-safe generation comparison selects the newer record. Equal but different records and half-range ambiguity are rejected.
+- The first record uses generation 0. Each later save must use exactly current generation + 1, including uint32 wrap.
+- Save targets the other copy, calls backend commit, then reads back and decodes the exact-size record before returning success.
+- The selected current copy is never the write target. A write/commit/readback error is reported; the caller must not report the face change as complete.
+- Calls must be serialized by the future storage owner. The backend is caller-owned and must already be initialized.
+
+The host fake backend models writes as pending until commit and tests empty initialization, alternating copies, recovery from one invalid copy, both-invalid handling, backend read/write/commit failures, readback corruption and generation wrap. This is a portable state-machine test, not evidence of NVS power-loss guarantees.
+
+The NVS adapter must use a dedicated namespace and two short keys, must not initialize or erase the global NVS partition itself, and must preserve the distinction between `ESP_ERR_NVS_NOT_FOUND` and actual read errors. Use `nvs_set_blob()`, `nvs_commit()`, and read-back verification. Espressif documents that set operations are not guaranteed persistent until commit; a successful commit is the required success boundary. No two-key atomicity guarantee is assumed. See the ESP-IDF 5.3.2 NVS API reference: https://docs.espressif.com/projects/esp-idf/en/v5.3.2/esp32/api-reference/storage/nvs_flash.html.
+
 ## 1. Decisions already supported by the repository
 
 - `joltwallet/littlefs: 1.23.3` is a direct ESP-IDF component dependency and is linked by the firmware component.
