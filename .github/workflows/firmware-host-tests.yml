@@ -1,0 +1,44 @@
+name: Firmware host tests
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "main/wfs/**"
+      - "tests/firmware/**"
+      - "tests/fixtures/*.wfs"
+      - ".github/workflows/firmware-host-tests.yml"
+  pull_request:
+    paths:
+      - "main/wfs/**"
+      - "tests/firmware/**"
+      - "tests/fixtures/*.wfs"
+      - ".github/workflows/firmware-host-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wfs1-package-reader:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install OpenSSL development headers for host SHA-256 tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libssl-dev
+
+      - name: Compile portable C++ package reader
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain/wfs \
+            main/wfs/wfs1_package_reader.cpp \
+            tests/firmware/wfs1_package_reader_test.cpp \
+            -lcrypto -o /tmp/wfs1_package_reader_test
+
+      - name: Run golden-package and malformed-header tests
+        run: /tmp/wfs1_package_reader_test
