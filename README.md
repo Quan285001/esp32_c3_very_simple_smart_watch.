@@ -10,6 +10,7 @@ The firmware is being developed **from scratch** here. The previous firmware rep
 - shared/schemas/ — shared watch-face and device-profile JSON schemas.
 - main/ — ESP-IDF firmware application (currently Phase 0 framework prototype).
 - docs/phase0/ — hardware checklist and Phase 0 acceptance status.
+- docs/handbook/ — project-wide HTML technical handbook and detailed engineering references.
 - long_term_vision/ — long-term ideas, their prerequisites, research notes and decision history. These ideas do not automatically enter the active implementation plan.
 
 ## Firmware baseline
@@ -37,6 +38,10 @@ Do not flash a hardware build until the board revision, flash capacity and reset
 ## Run the frontend
 
 The frontend remains a static web application. Open index.html with a local static HTTP server (for example, VS Code Live Server). No frontend bundler is required.
+
+## Project Technical Handbook
+
+The project-wide technical guide is [docs/handbook/index.html](docs/handbook/index.html). It provides chapter navigation, source maps, architecture/data-flow explanations, implementation status, verification rules and an AI reviewer guide. The detailed rendering engineering reference is [docs/handbook/RENDERING.md](docs/handbook/RENDERING.md). The handbook is designed for browser reading and can be opened locally; its CSS/JavaScript assets are stored beside it.
 
 ## Project handoff report
 
