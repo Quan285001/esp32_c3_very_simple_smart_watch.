@@ -444,3 +444,12 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 - **Boundary:** this is a generic POSIX/VFS adapter compatible in principle with an ESP-IDF LittleFS VFS descriptor. No LittleFS partition has been mounted and no physical flash file has been read on the board. Target-specific seek/read behavior and latency remain unverified.
 
 - **Source immutability:** the backing file must not be modified from the start of verification until every returned view is no longer used. The POSIX descriptor must be exclusively owned; the adapter does not provide a lock.
+
+## Gate E.3 — LittleFS dependency pinned and compile-verified (2026-11-29)
+
+- **DEPENDENCY PINNED / ESP-IDF BUILD PASS / MOUNT + PARTITION BLOCKED.**
+- Added direct dependency `joltwallet/littlefs: 1.23.3` in `main/idf_component.yml`, added `littlefs` to the main component's `REQUIRES`, and updated `dependencies.lock` so LittleFS is an explicit direct dependency rather than only an Arduino transitive dependency.
+- The resolved component manifest requires ESP-IDF >=5.0; the current build uses ESP-IDF 5.3.2. The component and its VFS implementation compiled and linked in [build 46245033985](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46245033985).
+- This aligns with the streaming POSIX file-source adapter. The intended storage path is LittleFS through ESP-IDF VFS/POSIX APIs; NVS remains the intended place for small metadata such as active-slot selection.
+- **No filesystem mount, partition label, partition size, format operation or storage transaction has been added.** The mount configuration must explicitly keep `format_if_mount_failed=false`; an unexpected mount failure must not erase user data.
+- Partition design remains blocked until the board's actual flash capacity is read with `esptool --chip esp32c3 -p PORT flash-id`. The current CI partition layout is only a build default, not evidence of physical flash size.
