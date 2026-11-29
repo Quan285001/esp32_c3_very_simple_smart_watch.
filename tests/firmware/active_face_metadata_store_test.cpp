@@ -1,0 +1,172 @@
+#include "active_face_metadata_store.h"
+
+#include <cassert>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+
+using namespace watch::storage;
+
+namespace {
+class FakeBackend final : public MetadataBlobBackend {
+public:
+    uint8_t blobs[2][kMetadataRecordEncodedSize]{};
+    size_t lengths[2]{};
+    bool exists[2]{};
+    MetadataBackendResult read_failure = MetadataBackendResult::kOk;
+    MetadataBackendResult write_failure = MetadataBackendResult::kOk;
+    MetadataBackendResult commit_failure = MetadataBackendResult::kOk;
+    bool corrupt_readback = false;
+    uint8_t writes[8]{};
+    size_t write_count = 0;
+
+    MetadataBackendResult read_blob(uint8_t index, uint8_t* output,
+                                    size_t capacity, size_t* actual_size) override {
+        if (read_failure != MetadataBackendResult::kOk) return read_failure;
+        if (index > 1 || output == nullptr || actual_size == nullptr)
+            return MetadataBackendResult::kError;
+        if (!exists[index]) return MetadataBackendResult::kNotFound;
+        if (lengths[index] > capacity) return MetadataBackendResult::kError;
+        std::memcpy(output, blobs[index], lengths[index]);
+        *actual_size = lengths[index];
+        if (corrupt_readback && write_count > 0 && index == writes[write_count - 1])
+            output[280] ^= 0x01;
+        return MetadataBackendResult::kOk;
+    }
+
+    MetadataBackendResult write_blob(uint8_t index, const uint8_t* data,
+                                     size_t length) override {
+        if (write_failure != MetadataBackendResult::kOk) return write_failure;
+        if (index > 1 || data == nullptr || length > sizeof(blobs[index]))
+            return MetadataBackendResult::kError;
+        std::memcpy(blobs[index], data, length);
+        lengths[index] = length;
+        exists[index] = true;
+        if (write_count < sizeof(writes)) writes[write_count++] = index;
+        return MetadataBackendResult::kOk;
+    }
+
+    MetadataBackendResult commit() override { return commit_failure; }
+
+    void put(uint8_t index, const ActiveFaceMetadata& metadata) {
+        assert(encode_active_face_metadata(&metadata, blobs[index],
+                                           sizeof(blobs[index])) ==
+               MetadataCodecError::kOk);
+        lengths[index] = sizeof(blobs[index]);
+        exists[index] = true;
+    }
+};
+
+ActiveFaceMetadata make_record(uint32_t generation, uint8_t slot,
+                               const char* id) {
+    ActiveFaceMetadata value{};
+    value.generation = generation;
+    value.active_slot = slot;
+    value.design_id_length = static_cast<uint16_t>(std::strlen(id));
+    std::memcpy(value.design_id, id, value.design_id_length + 1U);
+    for (size_t i = 0; i < kMetadataDigestSize; ++i)
+        value.package_sha256[i] = static_cast<uint8_t>(i + generation);
+    return value;
+}
+
+void test_empty_and_initial_save() {
+    FakeBackend backend;
+    ActiveFaceMetadataStore store(&backend);
+    ActiveFaceMetadata loaded{};
+    MetadataLoadResult result{};
+    assert(store.load(&loaded, &result) == MetadataStoreError::kOk);
+    assert(result.state == MetadataLoadState::kEmpty);
+
+    auto initial = make_record(0, 0, "face-a");
+    assert(store.save(&initial) == MetadataStoreError::kOk);
+    assert(backend.exists[0] && !backend.exists[1]);
+    assert(store.load(&loaded, &result) == MetadataStoreError::kOk);
+    assert(result.state == MetadataLoadState::kFound);
+    assert(result.copy_index == 0 && loaded.generation == 0);
+}
+
+void test_alternating_write_preserves_previous_copy() {
+    FakeBackend backend;
+    backend.put(0, make_record(4, 0, "face-a"));
+    ActiveFaceMetadataStore store(&backend);
+    auto next = make_record(5, 1, "face-b");
+    assert(store.save(&next) == MetadataStoreError::kOk);
+    assert(backend.exists[0] && backend.exists[1]);
+    assert(backend.writes[0] == 1);
+    ActiveFaceMetadata loaded{};
+    MetadataLoadResult result{};
+    assert(store.load(&loaded, &result) == MetadataStoreError::kOk);
+    assert(result.copy_index == 1 && loaded.generation == 5);
+}
+
+void test_rejects_bad_generations_and_corrupt_pair() {
+    FakeBackend backend;
+    backend.put(0, make_record(10, 0, "face-a"));
+    ActiveFaceMetadataStore store(&backend);
+    auto skipped = make_record(12, 1, "face-b");
+    assert(store.save(&skipped) == MetadataStoreError::kGenerationMismatch);
+    backend.blobs[0][280] ^= 1;
+    ActiveFaceMetadata loaded{};
+    MetadataLoadResult result{};
+    assert(store.load(&loaded, &result) == MetadataStoreError::kInvalidRecord);
+    assert(loaded.design_id[0] == '\0');
+}
+
+void test_uses_one_valid_copy_and_overwrites_invalid_copy() {
+    FakeBackend backend;
+    backend.put(0, make_record(7, 0, "face-a"));
+    backend.exists[1] = true;
+    backend.lengths[1] = kMetadataRecordEncodedSize;
+    backend.blobs[1][0] = 'X';
+    ActiveFaceMetadataStore store(&backend);
+    auto next = make_record(8, 1, "face-b");
+    assert(store.save(&next) == MetadataStoreError::kOk);
+    assert(backend.writes[0] == 1);
+}
+
+void test_backend_failures_and_readback_failure() {
+    FakeBackend backend;
+    ActiveFaceMetadataStore store(&backend);
+    auto initial = make_record(0, 0, "face-a");
+    backend.write_failure = MetadataBackendResult::kError;
+    assert(store.save(&initial) == MetadataStoreError::kBackendWriteFailed);
+    backend.write_failure = MetadataBackendResult::kOk;
+    backend.commit_failure = MetadataBackendResult::kError;
+    assert(store.save(&initial) == MetadataStoreError::kCommitFailed);
+    backend.commit_failure = MetadataBackendResult::kOk;
+    backend.corrupt_readback = true;
+    assert(store.save(&initial) == MetadataStoreError::kReadbackFailed);
+}
+
+void test_read_failure_is_not_treated_as_empty() {
+    FakeBackend backend;
+    backend.read_failure = MetadataBackendResult::kError;
+    ActiveFaceMetadataStore store(&backend);
+    ActiveFaceMetadata loaded{};
+    MetadataLoadResult result{};
+    assert(store.load(&loaded, &result) == MetadataStoreError::kBackendReadFailed);
+    auto initial = make_record(0, 0, "face-a");
+    assert(store.save(&initial) == MetadataStoreError::kBackendReadFailed);
+}
+
+void test_generation_wrap() {
+    FakeBackend backend;
+    backend.put(0, make_record(0xffffffffU, 0, "face-a"));
+    ActiveFaceMetadataStore store(&backend);
+    auto wrapped = make_record(0, 1, "face-b");
+    assert(store.save(&wrapped) == MetadataStoreError::kOk);
+}
+
+}  // namespace
+
+int main() {
+    test_empty_and_initial_save();
+    test_alternating_write_preserves_previous_copy();
+    test_rejects_bad_generations_and_corrupt_pair();
+    test_uses_one_valid_copy_and_overwrites_invalid_copy();
+    test_backend_failures_and_readback_failure();
+    test_read_failure_is_not_treated_as_empty();
+    test_generation_wrap();
+    std::cout << "active face metadata store tests passed\n";
+    return 0;
+}
