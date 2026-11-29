@@ -41,7 +41,7 @@ The frontend remains a static web application. Open index.html with a local stat
 
 ## Project Technical Handbook
 
-The project-wide technical guide is [docs/handbook/index.html](docs/handbook/index.html). It provides chapter navigation, source maps, architecture/data-flow explanations, implementation status, verification rules and an AI reviewer guide. The detailed rendering engineering reference is [docs/handbook/RENDERING.md](docs/handbook/RENDERING.md). The handbook is designed for browser reading and can be opened locally; its CSS/JavaScript assets are stored beside it.
+The project-wide technical guide is [docs/handbook/index.html](docs/handbook/index.html). It provides chapter navigation, source maps, architecture/data-flow explanations, implementation status, verification rules and an AI reviewer guide. The detailed rendering engineering reference is [docs/handbook/RENDERING.md](docs/handbook/RENDERING.md). The handbook is designed for browser reading and can be opened locally; its CSS/JavaScript assets are stored beside it. For a structured independent review, use [docs/handbook/AI_REVIEW_BRIEF.md](docs/handbook/AI_REVIEW_BRIEF.md).
 
 ## Project handoff report
 
