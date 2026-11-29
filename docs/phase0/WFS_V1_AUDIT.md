@@ -494,3 +494,14 @@ Host strict + ASan/UBSan run [46239393613](https://github.com/Quan285001/esp32_c
 The firmware now parses the renderer `style` object with an explicit field allowlist. Fill/stroke colors must be #RRGGBB; backgroundColor is rejected when active because separate shape background fills are unsupported; stroke is shape-only; a non-shape style.fill is accepted only when textStyle.fill is also present; nonzero cornerRadius requires a rounded-rectangle shape. strokeWidth and cornerRadius are constrained to the frontend's integer ranges. Unknown/duplicate keys and unsupported combinations are rejected.
 
 Host strict + ASan/UBSan run [46239587425](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239587425) passed. ESP-IDF build run [46239570838](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239570838) was in progress at this update. `handConfig` and `renderHints` remain open.
+
+
+### 8.11. renderHints semantic validation
+
+The firmware now validates the four schema fields in `renderHints`. `preferredUpdateMs` is an integer from 100 to 86,400,000; `staticLayer`, `requiresAntialias` and `requiresBitmap` must be booleans. The two required rendering capabilities are rejected when true because they are not supported by the current device. Unknown/duplicate keys are rejected.
+
+### 8.12. handConfig semantic validation
+
+The firmware now parses analog hand configuration and each nested hand object. It validates length (0–100), width (0.25–16), tail (0–50), optional #RRGGBB colors and boolean visibility. Center radius is 0.5–12, center color is #RRGGBB, and outer-ring/hour-tick flags are booleans. Non-empty handConfig is analog-clock-only; an empty object remains compatible on other types, matching the frontend's `Object.keys()` check. Unknown/duplicate fields are rejected.
+
+Host strict + ASan/UBSan run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed. ESP-IDF build [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) was in progress at this update.
