@@ -136,14 +136,14 @@ This section supersedes older line references and records the exact source snaps
 
 | Source | Blob SHA | Exact location | Finding |
 |---|---|---|---|
-| `web/app.js` | `db1ee50c6cd75544aad67811b855690ed027cd9d` | L27–28 | Fixed WFS export display: 240×240, center (120,120), radius 120; profile ID `esp32-c3-gc9a01-240`. |
+| `web/app.js` | `c3970733618dae31ca8337d55ad6f4e7e8a3172a` | L27–28 | Fixed WFS export display: 240×240, center (120,120), radius 120; profile ID `esp32-c3-gc9a01-240`. |
 | `web/app.js` | same | L480–485 | BLE UUIDs; CRC16-CCITT-style header check (init `0xffff`, polynomial `0x1021`); CRC32/IEEE (reflected polynomial `0xedb88320`); WF frame encoder/decoder. |
 | `web/app.js` | same | L484–485 | 16-byte WF header. Encoder payload ceiling 224 bytes. Decoder checks magic, protocol major, reserved bytes, exact frame length and header CRC. It returns the sequence but does not enforce receive ordering. |
 | `web/app.js` | same | L488–490 | Control writes capped at 220 payload bytes; data writes at 224. Response waiters are keyed by response type. |
 | `web/app.js` | same | L659–699 | `buildWfsPackage()` clones/serializes, validates schema, checks fixed raster profile, applies capability fallbacks and runs compatibility validation. |
 | `web/app.js` | same | L700–746 | Bottom image compositing, RGB565LE conversion, asset deduplication, manifest/layout/asset assembly, SHA-256 payload digest, 64-byte WFS1 header and header CRC32. |
 | `web/app.js` | same | L748–780 | Stop-and-wait chunk upload; 8-byte transfer/index prefix; up to 3 attempts; 8-second ACK wait; validates transfer ID, chunk index, status and cumulative byte count; then VERIFY and APPLY. |
-| `web/device-compatibility.js` | `67eb89ad3b3f44dd773f68214f386c7ba53811b6` | L8–27, L54–59 | Eight accepted element types and chunk-size integer range 1–216. |
+| `web/device-compatibility.js` | `6dd546db034514601bf48b65c47487c3b00ac481` | L8–27, L54–131, L132–139 | Eight accepted element types and chunk-size integer range 1–216. |
 | `web/device-compatibility.js` | same | L61–114 | Default compatibility limits: 16 objects and 16,384 UTF-8 design JSON bytes; capability values can override these. |
 | `web/device-compatibility.js` | same | L127–209 | Element/property validation, finite transforms, x/y range -1024..2048, width/height (0,2048], rotation 0, opacity 1, top-left anchor, image capability and source-asset checks. |
 | `web/device-compatibility.js` | same | L211–343 | Font/style/data-binding/shape/glyph/wave compatibility rules. |
@@ -208,3 +208,53 @@ These are algorithm sanity checks, not a complete WFS package golden fixture.
 - `img` is coerced to boolean. The intended wire types, required/optional fields, meaning of zero, and behavior for malformed/unknown capability fields are not defined by a checked-in schema.
 - `waitForWfsMessage()` stores one waiter per response message type. The current upload flow is sequential, but concurrent requests expecting the same response type would replace the previous waiter. Firmware/client protocol use must preserve one in-flight request per response type unless the correlation model is redesigned.
 - Before firmware advertises capabilities, define and test a versioned capability schema. Decide explicitly whether zero means “unsupported”, “zero capacity” or “not supplied”; reject malformed numeric values rather than silently substituting a permissive fallback. Add handshake fixtures for missing, zero, negative, fractional, string and out-of-range values.
+
+
+## 7. CAPABILITIES contract — implemented in frontend
+
+A strict machine-readable response contract now exists at `shared/schemas/wfs-v1-capabilities.schema.json`. Runtime validation is implemented in `web/device-compatibility.js` (`validateCapabilities`, blob `6dd546db034514601bf48b65c47487c3b00ac481`, lines 54–131) and is called immediately after decoding WF response type `0x04` in `web/app.js` (blob `c3970733618dae31ca8337d55ad6f4e7e8a3172a`, line 492).
+
+### Required fields and wire meaning
+
+All 15 fields are required. Unknown fields are rejected for schema version 1. The `v` field versions the CAPABILITIES JSON contract independently from the WF frame protocol major.
+
+| Field | Type / allowed value | Meaning |
+|---|---|---|
+| `v` | integer, exactly 1 | CAPABILITIES schema version |
+| `upload` | boolean | Face-package upload currently enabled |
+| `pid` | string, 1–64 chars | Stable device profile identifier |
+| `cw`, `ch` | integer, exactly 240 | Logical canvas dimensions |
+| `cs` | string, exactly `circle` | Logical canvas shape |
+| `bw`, `bh` | integer, 0–240 | Maximum image bitmap dimensions; both zero when image support is disabled |
+| `obj` | integer, 0–128 | Maximum design object count |
+| `assets` | integer, 0–65,535 | Maximum distinct RGB565 asset count; matches the WFS1 header's uint16 asset-count field |
+| `json` | uint32 byte count | Maximum serialized layout JSON bytes; zero means no layout JSON upload |
+| `img` | boolean | RGB565 image asset support |
+| `stage` | uint32 byte count | Currently available package staging capacity, including the 64-byte WFS1 header; zero means upload disabled |
+| `el` | string | Unique comma-separated element codes: `t,dc,ac,d,w,s,i,v`; empty means no element type is supported |
+| `wc` | integer, 0 or 1 | Weather condition support: 0=no, 1=yes |
+
+### Cross-field rules
+
+- `img=true` requires element code `i`, positive `bw` and `bh`, and at least one asset slot.
+- `img=false` requires `i` absent, `bw=0`, `bh=0`, and `assets=0`.
+- `wc=1` requires weather element code `w`.
+- `upload=true` requires `stage>=65` and `json>=1`.
+- `upload=false` requires `stage=0`.
+- Zero is a real value with the meanings above. Missing fields, strings in numeric fields, fractional values, negative values, unknown element codes, duplicate element codes and unknown keys are rejected. The client no longer converts missing/zero values into permissive defaults.
+- The current exporter still rejects a device whose profile ID, canvas dimensions or shape do not match its fixed 240×240 circular rasterizer.
+
+### Runtime integration and tests
+
+- The Web client validates the decoded CAPABILITIES object before exposing the connection as WFS v1 ready. A malformed response causes the WFS handshake to fail closed; the app may remain connected in legacy mode.
+- Package generation consumes negotiated `bw`, `bh`, `obj`, `assets`, `json`, `img`, `stage`, `el` and `wc` values directly. It no longer substitutes fallback values for missing or zero fields.
+- `tests/frontend/wfs-capabilities.test.cjs` covers valid image/no-image responses, explicit zero capacities, missing/unknown keys, type/range errors and contradictory cross-field combinations. It also checks that the runtime field list matches the checked-in JSON Schema.
+- The JSON Schema is a checked-in contract artifact; the browser runtime uses the hand-written validator rather than loading a general-purpose JSON Schema engine. The test guards field-set parity, while behavior tests exercise the runtime validator. A full JSON Schema engine conformance test is not currently included.
+- This is a frontend contract definition, not evidence that firmware currently emits these fields. Firmware-side CAPABILITIES generation and C++/host cross-validation remain pending.
+
+### Remaining CAPABILITIES work
+
+1. Freeze this schema as the WFS v1 handshake contract before implementing the firmware response.
+2. Add firmware-side capability construction from actual board/profile/storage/renderer limits; do not advertise unmeasured capacities.
+3. Add a shared golden CAPABILITIES JSON fixture and validate it with both the JS validator and the future C++ encoder/decoder tests.
+4. Add protocol tests for malformed UTF-8/JSON and the behavior when CAPABILITIES validation fails during handshake.
