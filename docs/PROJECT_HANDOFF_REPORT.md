@@ -1096,24 +1096,22 @@ Các run ID sau là bằng chứng lịch sử được ghi trong status/audit. 
 
 | Hạng mục | Evidence được ghi nhận | Giới hạn |
 |---|---|---|
-| Framework + board config compile | Run 46166188622 | CI compile/link; không phải board boot. |
-| GC9A01 experiment locked build | Run 46168117108 | Experiment branch; không phải screen test. |
-| GC9A01 probe compile/link | Run 46168744280 | Probe disabled by default; chưa chạy trên hardware. |
-| Main dependency lock build | Run 46169467067 | Locked CI build. |
-| CAPABILITIES frontend validator | Run 46213185646 | Frontend tests. |
-| Golden package frontend tests | Run 46214696871 | Frontend exporter regression. |
-| C++ WFS1 envelope reader host tests | Run 46214942998 | Host tests, không phải ESP32 runtime. |
-| ESP-IDF build có envelope reader | Run 46214942919 | CI compile/link; parser semantic chưa có. |
+| WFS1 envelope + JSON + manifest + layout validators | Host strict/sanitizer suites qua các Gate A–D | Host evidence; chưa có target resource measurements. |
+| Package Verify + streaming source | Host strict/ASan/UBSan run 46244319225; ESP-IDF build 46244241620 | Compile/test trên host; SHA known-answer chưa chạy trên board. |
+| POSIX/VFS package source | Host strict/ASan/UBSan run 46244718192; ESP-IDF build 46244619863 | Chưa chứng minh LittleFS mount/read trên ESP32-C3. |
+| LittleFS dependency | ESP-IDF build 46245033985 | Dependency compile/link; chưa mount hoặc có partition. |
+| POSIX staging writer | Host strict/ASan/UBSan run 46246004946; ESP-IDF build 46245814209 | Các run này có trước thay đổi từ chối O_APPEND. |
+| POSIX writer O_APPEND hardening | Source + regression test commits b1ad207, 0a6ba37, 0be729e | CI của snapshot mới phải được kiểm tra riêng; không dùng run cũ làm bằng chứng. |
+| Board/display experiment | Runs 46168117108, 46168744280 | Isolated build only; chưa chạy panel trên phần cứng. |
 
-Trạng thái tổng quát theo bằng chứng được ghi nhận:
-- Frontend CAPABILITIES contract: IMPLEMENTED + frontend tests.
-- Golden package fixtures: IMPLEMENTED + frontend tests.
-- C++ envelope reader: IMPLEMENTED + host tests + ESP-IDF build.
-- app_main smoke test: IMPLEMENTED + CI build; hardware boot chưa kiểm tra.
-- board_config: IMPLEMENTED + CI build; pin electrical validation chưa xong.
-- GC9A01 probe: isolated compile/link pass; hardware blocked.
-- Manifest semantic parser: NOT IMPLEMENTED.
-- BLE, filesystem, renderer, power management: NOT IMPLEMENTED.
+Trạng thái tổng quát theo source hiện tại:
+- WFS1 envelope, bounded JSON, manifest/assets, layout semantics và Package Verify: IMPLEMENTED.
+- Target-facing streaming verifier và mbedTLS SHA-256 adapter: IMPLEMENTED; target runtime/resource measurements BLOCKED.
+- POSIX/VFS source và staging writer: IMPLEMENTED; writer có thêm hardening O_APPEND, CI mới cần xác nhận.
+- LittleFS 1.23.3: direct dependency + compile/link evidence; mount/partition/runtime NOT IMPLEMENTED.
+- Storage lifecycle, A/B slot manager, active-slot metadata, cleanup và rollback: NOT IMPLEMENTED; thiết kế baseline nằm trong docs/phase0/STORAGE_DESIGN.md.
+- BLE Transfer, renderer/display runtime, time/weather và power management: NOT IMPLEMENTED hoặc chưa tích hợp hoàn chỉnh.
+- Physical board tests: BLOCKED; không có tuyên bố phần cứng đã chạy.
 
 ---
 
