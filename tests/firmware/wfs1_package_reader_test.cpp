@@ -368,6 +368,9 @@ int main() {
     test_header_rejections();
     test_length_rejections();
     test_digest_rejections();
-    std::cout << "WFS1 C++ package-reader tests: PASS (3 golden packages, malformed headers and CRC32 reference cases)\n";
+    test_stream_reader_golden_packages();
+    test_stream_reader_rejects_missing_buffers_and_readers();
+    test_stream_reader_rejects_payload_digest_mismatch();
+    std::cout << "WFS1 C++ package-reader tests: PASS (memory + streaming readers, golden packages, bounded buffers, failures, CRC32)\n";
     return 0;
 }
