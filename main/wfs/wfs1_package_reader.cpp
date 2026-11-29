@@ -142,7 +142,116 @@ PackageError parse_package(
     output->asset_data = payload + assets_offset;
     output->asset_data_length = static_cast<size_t>(payload_length) - assets_offset;
     output->asset_count = asset_count;
-    output->payload_sha256 = data + 24;
+    output->layout_offset = kPackageHeaderSize + manifest_size;
+    output->asset_data_offset = kPackageHeaderSize + assets_offset;
+    std::memcpy(output->payload_sha256, data + 24, sizeof(output->payload_sha256));
+    return PackageError::kOk;
+}
+
+PackageError parse_package_source(
+    const PackageSource& source,
+    const PackageStreamWorkspace& workspace,
+    PackageSha256RangeFunction sha256_range,
+    void* sha256_context,
+    PackageView* output) {
+    if (output == nullptr) return PackageError::kNullOutput;
+    *output = PackageView{};
+    if (source.length < kPackageHeaderSize) {
+        return PackageError::kTruncatedHeader;
+    }
+
+    uint8_t header[kPackageHeaderSize]{};
+    if (read_package_source(source, 0, header, sizeof(header)) !=
+        PackageSourceError::kOk) {
+        return PackageError::kSourceReadFailure;
+    }
+    if (!has_magic(header)) return PackageError::kBadMagic;
+    if (read_u16_le(header + 4) != kPackageFormatVersion) {
+        return PackageError::kUnsupportedVersion;
+    }
+    if (read_u16_le(header + 6) != kPackageHeaderSize) {
+        return PackageError::kBadHeaderSize;
+    }
+    if (!reserved_bytes_are_zero(header)) {
+        return PackageError::kReservedFieldNonZero;
+    }
+    if (read_u32_le(header + 56) != crc32_ieee(header, 56)) {
+        return PackageError::kHeaderCrcMismatch;
+    }
+
+    const uint32_t manifest_length = read_u32_le(header + 8);
+    const uint32_t layout_length = read_u32_le(header + 12);
+    const uint16_t asset_count = read_u16_le(header + 16);
+    const uint32_t payload_length = read_u32_le(header + 20);
+    const uint64_t actual_payload_length = source.length - kPackageHeaderSize;
+    if (static_cast<uint64_t>(payload_length) != actual_payload_length) {
+        return PackageError::kPayloadLengthMismatch;
+    }
+
+    const uint64_t json_sections =
+        static_cast<uint64_t>(manifest_length) +
+        static_cast<uint64_t>(layout_length);
+    if (manifest_length == 0 || layout_length == 0 ||
+        json_sections > payload_length) {
+        return PackageError::kInvalidSectionLengths;
+    }
+    if (workspace.manifest_buffer == nullptr ||
+        manifest_length > workspace.manifest_capacity) {
+        return PackageError::kManifestBufferTooSmall;
+    }
+    if (workspace.layout_buffer == nullptr ||
+        layout_length > workspace.layout_capacity) {
+        return PackageError::kLayoutBufferTooSmall;
+    }
+    if (workspace.io_buffer == nullptr || workspace.io_capacity == 0) {
+        return PackageError::kIoScratchTooSmall;
+    }
+    if (sha256_range == nullptr) return PackageError::kSha256Unavailable;
+
+    uint8_t calculated_digest[32]{};
+    const PackageRangeHashError hash_result = sha256_range(
+        source, kPackageHeaderSize, payload_length, calculated_digest,
+        workspace.io_buffer, workspace.io_capacity, sha256_context);
+    switch (hash_result) {
+        case PackageRangeHashError::kOk:
+            break;
+        case PackageRangeHashError::kInvalidRange:
+            return PackageError::kPayloadLengthMismatch;
+        case PackageRangeHashError::kScratchTooSmall:
+            return PackageError::kIoScratchTooSmall;
+        case PackageRangeHashError::kReadFailure:
+            return PackageError::kSourceReadFailure;
+        case PackageRangeHashError::kHashFailure:
+            return PackageError::kSha256Failure;
+    }
+    if (std::memcmp(calculated_digest, header + 24, sizeof(calculated_digest)) != 0) {
+        return PackageError::kPayloadSha256Mismatch;
+    }
+
+    const uint64_t layout_offset =
+        kPackageHeaderSize + static_cast<uint64_t>(manifest_length);
+    const uint64_t asset_data_offset = layout_offset + layout_length;
+    if (read_package_source(
+            source, kPackageHeaderSize, workspace.manifest_buffer,
+            manifest_length) != PackageSourceError::kOk ||
+        read_package_source(
+            source, layout_offset, workspace.layout_buffer,
+            layout_length) != PackageSourceError::kOk) {
+        return PackageError::kSourceReadFailure;
+    }
+
+    output->manifest_json = workspace.manifest_buffer;
+    output->manifest_length = manifest_length;
+    output->layout_json = workspace.layout_buffer;
+    output->layout_length = layout_length;
+    output->asset_data = nullptr;
+    output->asset_data_length =
+        static_cast<size_t>(payload_length - json_sections);
+    output->asset_count = asset_count;
+    output->source = source;
+    output->layout_offset = layout_offset;
+    output->asset_data_offset = asset_data_offset;
+    std::memcpy(output->payload_sha256, header + 24, sizeof(output->payload_sha256));
     return PackageError::kOk;
 }
 
@@ -162,6 +271,10 @@ const char* package_error_name(PackageError error) {
         case PackageError::kSha256Unavailable: return "sha256_unavailable";
         case PackageError::kSha256Failure: return "sha256_failure";
         case PackageError::kPayloadSha256Mismatch: return "payload_sha256_mismatch";
+        case PackageError::kSourceReadFailure: return "source_read_failure";
+        case PackageError::kManifestBufferTooSmall: return "manifest_buffer_too_small";
+        case PackageError::kLayoutBufferTooSmall: return "layout_buffer_too_small";
+        case PackageError::kIoScratchTooSmall: return "io_scratch_too_small";
     }
     return "unknown";
 }
