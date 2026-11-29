@@ -1,9 +1,9 @@
 # Project Handoff Snapshot — ESP32-C3 Smart Watch
 
 > **Branch:** firmware/phase0-foundation  
-> **Latest source commit:** `a2e95c2f4d0430e2204922055e7e768211425420`  
+> **Latest branch commit:** `64d24324cb5cc3d8e5ef2d468d71d376e06910d1`  
 > **Latest firmware build:** PASS — [run 46286385545](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286385545)  
-> **Latest host + ASan/UBSan suite:** PASS — [run 46286650737](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286650737)  
+> **Latest host + ASan/UBSan suite:** PASS — [run 46286974145](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286974145)  
 > **Snapshot date:** 2026-11-29  
 > **Purpose:** concise transfer status and verification index; not a second architecture handbook.
 
@@ -58,7 +58,7 @@ Source presence is not proof of target runtime. app_main.cpp currently initializ
 
 1. Continue storage application integration, but do not finalize the LittleFS partition label/size or wire a mount path until the board flash capacity is read with flash-id.
 2. Define stale staging-file recovery and the complete inactive-slot → metadata commit → apply/rollback lifecycle; preserve the active face on every failure.
-3. Begin Rendering R1 semantics and the bounded native/WASM feasibility prototype; keep browser font behavior out of the device framebuffer contract.
+3. Implement the R1 raster core and golden scenes from the now-documented semantics; generate/hash-pin the bitmap font asset, then begin the bounded native/WASM feasibility prototype. Keep browser font behavior out of the device framebuffer contract.
 4. Implement BLE Stop-and-Wait only after storage ACK/durability semantics and renderer input contracts are clear.
 5. When the board is available, run flash-id before final partition sizing, then perform hardware boot, NVS/LittleFS, panel and resource measurements.
 
