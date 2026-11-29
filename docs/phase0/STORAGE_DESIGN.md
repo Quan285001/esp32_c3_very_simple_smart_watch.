@@ -1,6 +1,6 @@
 # Storage design — WFS package staging and face slots
 
-Status: **DESIGN BASELINE / NOT IMPLEMENTED / TARGET VALIDATION BLOCKED**
+Status: **MOUNT ADAPTER IMPLEMENTED / CI BUILD PENDING / PARTITION + TARGET RUNTIME BLOCKED**
 
 Repository: `Quan285001/esp32_c3_very_simple_smart_watch.`  
 Branch: `firmware/phase0-foundation`  
@@ -19,6 +19,20 @@ This document defines the next implementation boundary. It does not claim that L
 - Mount failure must not trigger automatic formatting. Use `format_if_mount_failed=false`.
 
 These are source/build-level facts. Actual LittleFS behavior on the ESP32-C3 remains unverified.
+
+## 1.1 Mount adapter implementation (first storage code slice)
+
+Added `main/storage/littlefs_volume.h/.cpp` and registered the source in `main/CMakeLists.txt`.
+
+- `mount_littlefs_volume(label, base_path)` validates bounded, non-empty configuration strings and requires an absolute VFS mount path.
+- It refuses to take ownership of a partition that is already mounted outside this module.
+- The `esp_vfs_littlefs_conf_t` is zero-initialized and explicitly sets `format_if_mount_failed=false`, `read_only=false`, `dont_mount=false`, and `grow_on_mount=false`.
+- Repeated mount requests for the same partition are idempotent only while the module still sees that partition mounted. A different partition request is rejected.
+- Unmount is allowed only for the partition mounted through this module.
+- Filesystem info outputs are cleared before querying; the query is rejected unless this module owns a live mount.
+
+This is only a mount lifecycle wrapper. No partition label, partition table, boot integration, staging path, file recovery or automatic formatting is added. The module's state is intended for serialized startup/storage-manager calls; concurrent calls are not yet synchronized. CI build and target runtime remain pending.
+
 
 ## 2. Required invariants
 
