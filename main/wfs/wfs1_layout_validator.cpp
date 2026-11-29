@@ -1368,13 +1368,21 @@ private:
                     }
                 }
             }
-            const bool text_r1 = type_code == 1 && text_is_raw_ascii &&
+            const uint32_t r1_text_mask = (1U << 0) | (1U << 1) | (1U << 2) |
+                (1U << 3) | (1U << 4) | (1U << 5) | (1U << 16) | (1U << 17);
+            const uint32_t r1_shape_mask = (1U << 0) | (1U << 1) | (1U << 2) |
+                (1U << 3) | (1U << 4) | (1U << 5) | (1U << 6) | (1U << 8);
+            const bool r1_fields_only = type_code == 1
+                ? (all_seen & ~r1_text_mask) == 0U
+                : (all_seen & ~r1_shape_mask) == 0U;
+            const bool text_r1 = type_code == 1 && r1_fields_only &&
+                !has_data_binding && text_is_raw_ascii &&
                 text_style_has_fill && current_text_style_.has_fill &&
                 current_text_style_.wfs_mono_font &&
                 current_text_style_.supported_font_size &&
                 current_text_style_.supported_font_weight &&
                 current_text_style_.identity_scale;
-            const bool shape_r1 = type_code == 6 &&
+            const bool shape_r1 = type_code == 6 && r1_fields_only && !has_data_binding &&
                 (shape_code == 1U || shape_code == 2U) &&
                 style_has_fill && current_style_.has_fill &&
                 !style_has_stroke && !current_style_.has_stroke &&

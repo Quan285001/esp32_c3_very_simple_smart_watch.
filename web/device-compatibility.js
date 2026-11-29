@@ -518,5 +518,141 @@
     return [...new Set(result)];
   }
 
-  return Object.freeze({ errors, validateChunkSize, validateCapabilities });
+    function validateR1Design(design) {
+    const result = [];
+    const matrix = globalThis.WFS_RENDERING_FEATURES;
+    if (!matrix || matrix.profileId !== 'wfs-r1-240-circle') {
+      return ['R1 rendering feature matrix is unavailable or has an unknown profile'];
+    }
+    const canvas = design && design.canvas ? design.canvas : {};
+    const isColor = value => typeof value === 'string' &&
+      /^#[0-9a-f]{6}$/i.test(value);
+    if (canvas.width !== matrix.canvas.width ||
+        canvas.height !== matrix.canvas.height ||
+        canvas.shape !== matrix.canvas.shape ||
+        !isColor(canvas.backgroundColor)) {
+      result.push('canvas: R1 requires a 240×240 circular canvas and opaque #RRGGBB background');
+    }
+
+    const objects = Array.isArray(design && design.objects)
+      ? design.objects : [];
+    if (objects.length > matrix.objects.maximum) {
+      result.push('objects: exceeds the R1 object limit of ' + matrix.objects.maximum);
+    }
+    const roundPixel = value =>
+      Math.sign(value) * Math.floor(Math.abs(value) + 0.5);
+    const allowedObjectKeys = {
+      text: new Set(['id', 'type', 'name', 'visible', 'locked',
+        'transform', 'text', 'textStyle']),
+      shape: new Set(['id', 'type', 'name', 'visible', 'locked',
+        'transform', 'shape', 'style'])
+    };
+    const allowedTransformKeys = new Set([
+      'x', 'y', 'width', 'height', 'rotation', 'opacity', 'anchor', 'zIndex'
+    ]);
+    const allowedTextStyleKeys = new Set([
+      'fontFamily', 'textAlign', 'fontWeight', 'fontSize', 'scaleX', 'scaleY',
+      'fill', 'stroke', 'strokeWidth', 'backgroundColor', 'backgroundShape',
+      'backgroundRadius', 'opacity', 'rotation', 'letterSpacing', 'visible',
+      'zIndex'
+    ]);
+    const allowedShapeStyleKeys = new Set([
+      'fill', 'stroke', 'strokeWidth', 'backgroundColor', 'cornerRadius'
+    ]);
+
+    objects.forEach((object, index) => {
+      const prefix = 'objects[' + index + ']: ';
+      if (!object || typeof object !== 'object') {
+        result.push(prefix + 'must be an object');
+        return;
+      }
+      const type = object.type;
+      const allowedKeys = allowedObjectKeys[type];
+      if (!allowedKeys) {
+        result.push(prefix + 'only static text and shape objects are supported');
+        return;
+      }
+      if (Object.keys(object).some(key => !allowedKeys.has(key))) {
+        result.push(prefix + 'contains a dynamic or unsupported object property');
+      }
+
+      const transform = object.transform || {};
+      if (Object.keys(transform).some(key => !allowedTransformKeys.has(key))) {
+        result.push(prefix + 'transform contains unsupported properties');
+      }
+      const x = Number(transform.x);
+      const y = Number(transform.y);
+      const width = Number(transform.width);
+      const height = Number(transform.height);
+      const zIndex = Number(transform.zIndex ?? 0);
+      if (![x, y, width, height].every(Number.isFinite) ||
+          x < -1024 || x > 2048 || y < -1024 || y > 2048 ||
+          width <= 0 || width > 2048 || height <= 0 || height > 2048 ||
+          !Number.isInteger(zIndex) || zIndex < -32768 || zIndex > 32767 ||
+          roundPixel(width) <= 0 || roundPixel(height) <= 0) {
+        result.push(prefix + 'transform geometry is outside the R1 integer range');
+      }
+      if (Number(transform.rotation ?? 0) !== 0 ||
+          Number(transform.opacity ?? 1) !== 1 ||
+          (transform.anchor ?? 'top-left') !== 'top-left') {
+        result.push(prefix + 'requires rotation 0°, opacity 100% and top-left anchor');
+      }
+
+      if (type === 'shape') {
+        const style = object.style || {};
+        if (Object.keys(style).some(key => !allowedShapeStyleKeys.has(key))) {
+          result.push(prefix + 'shape style contains unsupported properties');
+        }
+        if (object.shape !== 'rect' && object.shape !== 'circle') {
+          result.push(prefix + 'only filled rectangles and circles are supported');
+        }
+        if (!isColor(style.fill) ||
+            (style.stroke !== undefined && style.stroke !== 'none') ||
+            Number(style.strokeWidth ?? 0) !== 0 ||
+            Number(style.cornerRadius ?? 0) !== 0) {
+          result.push(prefix + 'requires an opaque fill with no stroke or rounded corners');
+        }
+        if (object.shape === 'circle' &&
+            roundPixel(width) !== roundPixel(height)) {
+          result.push(prefix + 'circle width and height must round to the same pixel size');
+        }
+      } else {
+        const style = object.textStyle || {};
+        if (Object.keys(style).some(key => !allowedTextStyleKeys.has(key))) {
+          result.push(prefix + 'text style contains unsupported properties');
+        }
+        const text = object.text;
+        const scale = Number(style.fontSize) / matrix.text.lineHeight;
+        if (typeof text !== 'string' || text.length > matrix.text.maxCharacters ||
+            /[^\x20-\x7e]/.test(text)) {
+          result.push(prefix + 'text must be single-line printable ASCII within the R1 length limit');
+        }
+        if (style.fontFamily !== matrix.text.fontId ||
+            !Number.isInteger(scale) || scale < matrix.text.minScale ||
+            scale > matrix.text.maxScale ||
+            Number(style.fontWeight ?? 400) !== 400 ||
+            Number(style.letterSpacing ?? 0) !== 0 ||
+            Number(style.scaleX ?? 1) !== 1 ||
+            Number(style.scaleY ?? 1) !== 1 ||
+            !matrix.text.alignment.includes(style.textAlign ?? 'left') ||
+            !isColor(style.fill)) {
+          result.push(prefix + 'text style does not match WFS Mono 5x7 v1 R1 metrics');
+        }
+        if ((style.stroke !== undefined && style.stroke !== 'none') ||
+            Number(style.strokeWidth ?? 0) !== 0 ||
+            (style.backgroundColor !== undefined && style.backgroundColor !== '') ||
+            (style.backgroundShape !== undefined && style.backgroundShape !== 'none') ||
+            Number(style.backgroundRadius ?? 0) !== 0 ||
+            Number(style.opacity ?? 1) !== 1 ||
+            Number(style.rotation ?? 0) !== 0 ||
+            Number(style.zIndex ?? 0) !== 0 ||
+            style.visible === false) {
+          result.push(prefix + 'text style includes a non-R1 visual effect');
+        }
+      }
+    });
+    return [...new Set(result)];
+  }
+
+  return Object.freeze({ errors, validateChunkSize, validateCapabilities, validateR1Design });
 });

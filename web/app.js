@@ -693,6 +693,12 @@ async function buildWfsPackage(design){
  const availableAssetIds=new Set(state.images.map(asset=>asset.id));
  const compatibilityModule=globalThis.WfsDeviceCompatibility;
  if(!compatibilityModule||typeof compatibilityModule.errors!=='function')throw Error('Device compatibility validator is unavailable; reload Watch Face Studio before uploading.');
+ const usesR1BitmapFont=(packageDesign.objects||[]).some(object=>object.type==='text'&&object.textStyle?.fontFamily==='WFS Mono 5x7 v1');
+ if(usesR1BitmapFont){
+  if(typeof compatibilityModule.validateR1Design!=='function')throw Error('R1 renderer compatibility validator is unavailable; reload Watch Face Studio before uploading.');
+  const r1Errors=compatibilityModule.validateR1Design(packageDesign);
+  if(r1Errors.length)throw Error('R1 rendering profile validation failed:\\n'+r1Errors.join('\\n'));
+ }
  const compatibilityErrors=[...new Set(compatibilityModule.errors(packageDesign,effectiveCaps,availableAssetIds))];
  if(compatibilityErrors.length)throw Error('Firmware compatibility validation failed:\n'+compatibilityErrors.join('\n'));
  // Stage 3: package safety. Validate converted bitmaps and actual payload sizes before transfer.
