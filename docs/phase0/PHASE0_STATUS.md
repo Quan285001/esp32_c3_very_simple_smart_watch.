@@ -8,7 +8,7 @@ Firmware is being developed from scratch in this repository. The old firmware re
 
 ## Phase 0 storage progress
 
-`STORAGE_DESIGN.md` defines the staging, inactive-slot publication, metadata commit and boot-recovery contract. The LittleFS mount adapter exists in `main/storage/littlefs_volume.h/.cpp` and explicitly disables auto-format. The portable active-face metadata codec exists in `main/storage/active_face_metadata.h/.cpp`; it encodes a versioned 308-byte record and compares generation counters without guessing at the half-range ambiguity. Host and ESP-IDF CI are being checked for the current changes. No physical partition, NVS persistence adapter, LittleFS runtime, staging lifecycle, A/B manager or power-loss behavior is implemented or verified.
+`STORAGE_DESIGN.md` defines the staging, inactive-slot publication, metadata commit and boot-recovery contract. The LittleFS mount adapter exists in `main/storage/littlefs_volume.h/.cpp` and explicitly disables auto-format. The portable active-face metadata codec exists in `main/storage/active_face_metadata.h/.cpp`; it encodes a versioned 308-byte record and compares generation counters without guessing at the half-range ambiguity. Host strict + ASan/UBSan tests passed in run [46266751543](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46266751543); ESP-IDF 5.3.2 compile/link passed in run [46266494853](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46266494853). No physical partition, NVS persistence adapter, LittleFS runtime, staging lifecycle, A/B manager or power-loss behavior is implemented or verified.
 
 ## Phase gates
 
