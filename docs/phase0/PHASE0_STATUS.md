@@ -6,6 +6,10 @@ Repository: Quan285001/esp32_c3_very_simple_smart_watch.
 
 Firmware is being developed from scratch in this repository. The old firmware repository is not a source dependency and must not be copied into this project.
 
+## Security policy update — 2026-11-29
+
+The project now has a lightweight personal-device security policy in `docs/security/SECURITY_DESIGN.md`. Reliability, low resource use, battery life and recovery take priority over advanced hardening. The baseline keeps BLE off after boot, validates session commands and WFS packages, and preserves the active face on failure. Secure Boot V2, Flash Encryption, NVS Encryption, eFuse lockdown, signed WFS packages and complex key management are explicitly deferred. This is a policy decision, not proof that BLE/session security or hardware behavior is implemented; those checks remain part of later integration and hardware validation.
+
 ## Phase 0 storage progress
 
 `STORAGE_DESIGN.md` defines the staging, inactive-slot publication, metadata commit and boot-recovery contract. The LittleFS mount adapter exists in `main/storage/littlefs_volume.h/.cpp` and explicitly disables auto-format. The portable active-face metadata codec exists in `main/storage/active_face_metadata.h/.cpp`; it encodes a versioned 308-byte record and compares generation counters without guessing at the half-range ambiguity. Host strict + ASan/UBSan tests passed in run [46266751543](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46266751543); ESP-IDF 5.3.2 compile/link passed in run [46266494853](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46266494853). No physical partition, NVS persistence adapter, LittleFS runtime, staging lifecycle, A/B manager or power-loss behavior is implemented or verified.
