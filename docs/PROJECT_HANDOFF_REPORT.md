@@ -1913,3 +1913,16 @@ CI for these commits had not reported a result at the time of this update. The p
 6. Integrate BLE Stop-and-Wait only after storage lifecycle and ACK boundaries are tested.
 
 Partition sizing is intentionally blocked until the actual flash capacity is read with `esptool --chip esp32c3 -p PORT flash-id`. No hardware validation is claimed.
+
+
+---
+
+# Security policy update — 2026-11-29
+
+The device is intended for private personal use, with a possible second unit for a family member. Do not treat it as a commercial/high-risk product. The accepted priority order is reliability and recovery first, then low RAM/Flash/CPU/power use, maintainability, and finally practical baseline protection.
+
+Read `docs/security/SECURITY_DESIGN.md` for the full policy. In short: BLE stays off after boot and outside explicit user-initiated sessions; keep its command surface small; validate command/state/sequence/length; validate WFS before activation; preserve the active face on failures; do not introduce secrets without a real requirement. Pairing/bonding and link encryption may be evaluated during BLE integration only if the selected stack provides them without disproportionate complexity or resource cost. If not enabled, document the limited exposure during the short transfer window.
+
+Secure Boot V2, Flash Encryption, NVS Encryption, irreversible eFuse provisioning/debug lockdown, signed WFS packages and complex key infrastructure are deferred. Do not burn eFuses or enable irreversible production settings during ordinary development. Existing CRC/SHA-256 checks are integrity checks, not proof of package authorship.
+
+This policy is a design decision only. BLE session authorization, storage recovery, runtime resource use and all physical-board behavior remain unverified until implemented and tested. Do not claim security completion from host tests or compile-only CI.
