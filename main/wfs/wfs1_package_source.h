@@ -20,6 +20,17 @@ struct PackageSource {
     void* context = nullptr;
 };
 
+// Hashes a source range incrementally using caller-owned scratch memory.
+// The callback must not allocate or retain the scratch buffer.
+using PackageSha256RangeFunction = bool (*)(
+    const PackageSource& source,
+    uint64_t offset,
+    size_t length,
+    uint8_t digest[32],
+    uint8_t* scratch,
+    size_t scratch_capacity,
+    void* context);
+
 enum class PackageSourceError : uint8_t {
     kOk = 0,
     kReadUnavailable,
