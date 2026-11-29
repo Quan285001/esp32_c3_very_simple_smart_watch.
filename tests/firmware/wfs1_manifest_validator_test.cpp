@@ -253,7 +253,7 @@ void test_asset_field_and_integrity_rejections() {
     std::string duplicate_asset_key = valid;
     const size_t width_field = duplicate_asset_key.find("\\"width\\":2");
     duplicate_asset_key.insert(width_field + std::string("\\"width\\":2").size(),
-                               ",\\"wi\\\\u0064th\\":2");
+                               ",\\"wi\\u0064th\\":2");
     expect("duplicate escaped asset key", duplicate_asset_key, layout, kPixels, 1,
            ManifestError::kDuplicateField);
     const std::string layout_hash = digest_hex(std::vector<uint8_t>(layout.begin(), layout.end()));
@@ -287,7 +287,7 @@ void test_asset_count_scratch_and_range_rejections() {
     expect("duplicate asset id", duplicate, layout, two_pixels, 2, ManifestError::kDuplicateAssetId);
     std::string escaped_duplicate = two;
     const size_t escaped_id = escaped_duplicate.find("asset_two");
-    escaped_duplicate.replace(escaped_id, 9, "asset\\\\u005fone");
+    escaped_duplicate.replace(escaped_id, 9, "asset\\u005fone");
     expect("escaped duplicate asset id", escaped_duplicate, layout, two_pixels, 2,
            ManifestError::kDuplicateAssetId);
 
