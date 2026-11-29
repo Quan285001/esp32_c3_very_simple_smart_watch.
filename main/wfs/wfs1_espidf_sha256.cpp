@@ -11,7 +11,7 @@ bool espidf_sha256(
     void* context) {
     (void)context;
     if (data == nullptr || output == nullptr) return false;
-    return mbedtls_sha256_ret(data, length, output, 0) == 0;
+    return mbedtls_sha256(data, length, output, 0) == 0;
 }
 
 }  // namespace watch::wfs::v1
