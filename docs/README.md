@@ -28,8 +28,6 @@ This is the canonical Markdown handbook for the repository. GitHub automatically
 
 ---
 
-# ESP32-C3 Smart Watch Project Technical Handbook
-
 Sổ tay kỹ thuật mô tả mục tiêu, cấu trúc mã nguồn, kiến trúc, luồng dữ liệu, quyết định thiết kế, trạng thái triển khai và cách xác minh dự án.
 
 **Đọc trạng thái trước khi kết luận.** Tài liệu phân biệt rõ phần đã có trong source, phần mới được build/test, phần chỉ là thiết kế và phần còn chờ phần cứng. Một bản thiết kế không phải bằng chứng triển khai.
@@ -130,7 +128,8 @@ Bản đồ dưới đây mô tả các khu vực chính. Luôn đối chiếu c
 │   └── storage/              # LittleFS, metadata, NVS session, staging primitives
 ├── tests/firmware/           # Host-side C++ tests
 ├── docs/
-│   ├── handbook/             # HTML technical handbook (this book)
+│   ├── README.md             # Project Technical Handbook (this book)
+│   ├── handbook/             # Rendering specification and AI review brief
 │   ├── phase0/               # Phase 0 specifications, audits and gates
 │   ├── security/             # Lightweight security policy
 │   └── PROJECT_HANDOFF_REPORT.md
@@ -504,7 +503,7 @@ Với mỗi finding, yêu cầu reviewer ghi file/symbol/đường dẫn code, t
 Project Technical Handbook · ESP32-C3 Smart Watch
 
 Đây là bản đồ kỹ thuật sống; đối chiếu source, test logs và trạng thái branch trước khi thực hiện thay đổi.
-[↑ Về đầu trang](#top)
+[↑ Về mục lục](#table-of-contents)
 
 ---
 
