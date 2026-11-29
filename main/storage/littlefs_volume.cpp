@@ -15,7 +15,10 @@ char mounted_partition_label[kPartitionLabelMax] = {};
 
 bool valid_text(const char* value, size_t capacity) {
     if (value == nullptr || value[0] == '\0') return false;
-    return std::memchr(value, '\0', capacity) != nullptr;
+    for (size_t i = 0; i < capacity; ++i) {
+        if (value[i] == '\0') return true;
+    }
+    return false;
 }
 
 }  // namespace
