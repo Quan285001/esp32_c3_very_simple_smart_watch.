@@ -17,6 +17,9 @@ enum class ManifestError : uint8_t {
     kNullOutput,
     kNullWorkspace,
     kSha256Unavailable,
+    kSha256Failure,
+    kManifestTooLarge,
+    kLayoutTooLarge,
     kJsonSyntax,
     kExpectedObject,
     kExpectedArray,
@@ -51,6 +54,8 @@ enum class ManifestError : uint8_t {
 
 struct ManifestLimits {
     const char* expected_profile_id = kWfsV1DefaultProfileId;
+    uint32_t max_manifest_bytes = 8192;
+    uint32_t max_layout_bytes = 16384;
     uint16_t max_bitmap_width = 240;
     uint16_t max_bitmap_height = 240;
     uint8_t max_assets = static_cast<uint8_t>(kWfsV1MaximumAssets);
