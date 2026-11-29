@@ -391,3 +391,50 @@ Host run [46232466217](https://github.com/Quan285001/esp32_c3_very_simple_smart_
 - **Gate C sanitizer:** manifest host suite passes AddressSanitizer and UndefinedBehaviorSanitizer in CI, run [46235252396](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235252396).
 - **Still pending:** target ESP32-C3 stack/heap/CPU measurements, firmware mbedTLS callback integration, layout JSON semantics, object-to-asset resolution, unused-asset policy and capability-to-object consistency.
 - These gates validate the package envelope and manifest only. They do not yet establish a complete WFS1 package verification or BLE/storage/apply path.
+
+
+## 8. Layout JSON contract audit — 2026-11-29
+
+Source inspected:
+- `shared/schemas/watch-face.schema.json`
+- `web/device-compatibility.js` — `errors()`, `SUPPORTED_TYPES`, `TYPE_CAPABILITY`
+- `web/app.js` — `serializeDesign()`, `buildWfsPackage()`, `blankDesign()`
+
+### 8.1. Schema surface versus upload-compatible subset
+
+The JSON Schema permits 14 object types:
+`background`, `image`, `shape`, `analog-clock`, `digital-clock`, `date`, `text`, `weather`, `moon`, `sunrise-sunset`, `gauge`, `progress-ring`, `group`, `wave`.
+
+The current upload compatibility validator accepts only 8:
+`text`, `digital-clock`, `analog-clock`, `date`, `weather`, `shape`, `image`, `wave`.
+
+- Non-empty `children` arrays are rejected; nested group rendering is not part of the current firmware contract.
+- The root canvas must match the advertised 240×240 circular profile.
+- Object count and serialized JSON byte count are checked against negotiated `caps.obj` and `caps.json`; frontend fallbacks are 16 objects and 16,384 bytes.
+- Object-specific restrictions are stricter than the broad schema: rotation must be zero, opacity fully opaque, anchor top-left, only a limited font/data-binding/style/wave/hand subset is accepted.
+- Firmware layout validation must implement this upload-compatible subset, not every type/property accepted by the general project schema.
+
+### 8.2. Asset reference behavior
+
+- Before rasterization, compatibility checks that each image object's source `assetId` exists in the browser's available asset set.
+- During package construction, each image is converted to RGB565LE; the layout object's `assetId` is replaced with the generated package asset ID.
+- The exporter deduplicates identical converted image assets. Multiple layout objects may therefore reference one manifest asset record.
+- The manifest asset list is built from those generated records. The firmware layout validator must resolve every image object's final `assetId` against the validated manifest table, reject unknown references, and decide/reject unused asset records. Current exporter behavior indicates every generated record should be referenced at least once.
+
+### 8.3. Nesting-depth mismatch to resolve
+
+- Gate A JSON syntax validation has a fixed maximum nesting depth of 8.
+- The general design schema allows root `metadata` as an object with `additionalProperties: true`, with no schema-level bound on nested values.
+- `serializeDesign()` clones the full design and `buildWfsPackage()` currently serializes that full object as layout JSON. Therefore imported/custom metadata can be schema-valid and pass the current compatibility checks while exceeding the firmware JSON depth limit.
+- The normal blank design also includes `createdAt` and `updatedAt`; these are bounded strings and are not themselves a depth concern. No current app.js use of root `metadata` was found beyond schema acceptance.
+- This is a confirmed contract gap in validation policy, not a demonstrated device failure (layout parsing is not integrated yet).
+
+### 8.4. Recommended resolution before layout parser implementation
+
+1. Keep the 8-level parser bound unless a measured need justifies changing it.
+2. Make the WFS exporter/compatibility path reject layout JSON whose actual nesting exceeds 8, so the browser does not send a package the firmware must reject. Alternatively, define a WFS-specific layout projection that excludes non-rendering arbitrary metadata; if chosen, update golden fixtures and verify no user-visible project data is lost from the saved project.
+3. Freeze an explicit root/object/property allowlist from the current compatibility rules. Do not treat every schema-valid field as firmware-supported.
+4. Add caller-owned bounded object-reference scratch. Validate unique object IDs, object count, image asset references, duplicate/dangling references, and capability bits against actual top-level object types.
+5. Keep layout parsing allocation-free and validate JSON syntax before semantic extraction. Include boundary/adversarial tests for nesting, strings, object count, unknown fields, numeric ranges and asset-reference resolution.
+
+No layout validator code has been added in this audit step. The next implementation unit should begin with the frozen accepted-field table and a small test fixture matrix, then add the bounded parser.
