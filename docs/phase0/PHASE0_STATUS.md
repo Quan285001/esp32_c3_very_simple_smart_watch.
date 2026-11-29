@@ -367,5 +367,15 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 - Added a bounded field-by-field parser for `textStyle`; unknown/duplicate keys and unsupported properties are rejected rather than skipped.
 - Supports the current compatibility subset: safe font families (`system-ui`, `sans-serif`, `inherit`), schema text alignment, font size 0..256 exclusive at zero, weights 400/600, horizontal/vertical scale 0.1..8 and #RRGGBB fill. Unsupported custom font metrics (`fontId`, `width`, `height`) are rejected. Advanced glyph options are accepted only at the exact neutral defaults currently allowed by the frontend (e.g. strokeWidth/backgroundRadius/letterSpacing/rotation/zIndex 0, opacity 1, no stroke/background fill, visible not false).
 - Host tests cover supported values, unsafe font, out-of-range size, unsupported weight, unsupported metrics, nonzero letter spacing, malformed fill and duplicate nested keys.
-- Host strict + ASan/UBSan run [46239393613](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393613) passed all current suites. ESP-IDF build run [46239393690](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393690) was still running when this note was written.
-- `style`, `handConfig`, `renderHints` remain open; no package-level Verify/BLE/storage/apply integration or target measurements are claimed.
+- Host strict + ASan/UBSan run [46239393613](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393613) passed all current suites. ESP-IDF build run [46239393690](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393690) passed for source snapshot `5ec6676032ed5945d73587b8f27e828f54a9a645` (compile/link only).
+- `handConfig` and `renderHints` remain open; `style` now has an initial semantic parser and is recorded separately below. No package-level Verify/BLE/storage/apply integration or target measurements are claimed.
+
+
+## Gate D.4 — style semantic validation (2026-11-29)
+
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING.**
+- Added bounded `style` parser for fill/stroke colors, strokeWidth, backgroundColor and cornerRadius. Unknown/duplicate fields and malformed colors are rejected. `backgroundColor` is rejected when active, matching the current device compatibility limitation; stroke is shape-only; non-shape fill is rejected unless textStyle.fill is also supplied; nonzero cornerRadius requires `shape=rounded-rect`.
+- `strokeWidth` and `cornerRadius` must be integers in the frontend ranges (0–32 and 0–255 respectively). Nonzero `cornerRadius` on other shapes/types is rejected.
+- Added valid rounded-rectangle case and negative cases for width/radius limits, background fill, invalid text fill usage, non-shape stroke and corner-radius/type mismatch.
+- Host strict + ASan/UBSan run [46239587425](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239587425) passed all current suites. ESP-IDF build run [46239570838](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239570838) was still running at this update.
+- `handConfig` and `renderHints` remain open. No package-level Verify/BLE/storage/apply integration, target resource measurement or physical-board test is claimed.
