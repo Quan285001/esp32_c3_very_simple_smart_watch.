@@ -421,8 +421,41 @@ private:
     }
 
 
-    LayoutError parse_data_binding(char* source, size_t source_capacity) {
-        if (source == nullptr || source_capacity == 0 || !parser_.consume('{'))
+    bool valid_data_format(const char* format, uint8_t type_code) const {
+        if (format == nullptr) return false;
+        const char* const* tokens = nullptr;
+        size_t token_count = 0;
+        static const char* const digital_tokens[] = {"HH","mm","ss"};
+        static const char* const date_tokens[] = {"YYYY","ddd","MMM","MM","DD"};
+        if (type_code == 2) {
+            tokens = digital_tokens;
+            token_count = sizeof(digital_tokens) / sizeof(digital_tokens[0]);
+        } else if (type_code == 4) {
+            tokens = date_tokens;
+            token_count = sizeof(date_tokens) / sizeof(date_tokens[0]);
+        }
+        for (size_t i = 0; format[i] != '\\0';) {
+            bool matched = false;
+            for (size_t t = 0; t < token_count; ++t) {
+                const size_t n = std::strlen(tokens[t]);
+                if (std::strncmp(format + i, tokens[t], n) == 0) {
+                    i += n;
+                    matched = true;
+                    break;
+                }
+            }
+            if (matched) continue;
+            const unsigned char ch = static_cast<unsigned char>(format[i++]);
+            if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                ch < 0x20 || ch > 0x7e) return false;
+        }
+        return true;
+    }
+
+    LayoutError parse_data_binding(char* source, size_t source_capacity,
+                                   char* format, size_t format_capacity) {
+        if (source == nullptr || source_capacity == 0 || format == nullptr ||
+            format_capacity == 0 || !parser_.consume('{'))
             return LayoutError::kExpectedObject;
         bool source_seen = false;
         uint8_t seen = 0;
@@ -448,8 +481,9 @@ private:
                     if (!parser_.ascii_string(&value,source,source_capacity)) return LayoutError::kExpectedString;
                     source_seen=true;
                 } else if (bit==2U) {
-                    Span value{}; char format[65]{};
-                    if (!parser_.ascii_string(&value,format,sizeof(format))) return LayoutError::kExpectedString;
+                    Span value{};
+                    if (!parser_.ascii_string(&value,format,format_capacity))
+                        return LayoutError::kExpectedString;
                 } else if (bit==4U || bit==8U) {
                     Span value{}; char ignored[65]{};
                     if (!parser_.ascii_string(&value,ignored,sizeof(ignored))) return LayoutError::kExpectedString;
@@ -604,6 +638,7 @@ private:
         bool has_data_binding = false;
         bool has_text = false;
         char binding_source[32]{};
+        char binding_format[65]{};
         parser_.skip_ws();
         if (!parser_.consume('}')) {
             while (true) {
@@ -649,7 +684,8 @@ private:
                     has_asset=true;
                 } else if (std::strcmp(key,"dataBinding") == 0) {
                     bit=0; has_data_binding=true;
-                    const LayoutError e=parse_data_binding(binding_source,sizeof(binding_source));
+                    const LayoutError e=parse_data_binding(binding_source,sizeof(binding_source),
+                                                           binding_format,sizeof(binding_format));
                     if(e!=LayoutError::kOk)return e;
                 } else if (std::strcmp(key,"weatherFields") == 0) {
                     bit=1U<<5;
@@ -719,6 +755,8 @@ private:
             (type_code == 5 && (!has_data_binding || std::strcmp(binding_source,"temperature")!=0)) ||
             (type_code != 1 && type_code != 2 && type_code != 4 && type_code != 5 && has_data_binding) ||
             (type_code == 8 && !has_wave_config)) return LayoutError::kUnsupportedProperty;
+        if (has_data_binding && !valid_data_format(binding_format,type_code))
+            return LayoutError::kUnsupportedProperty;
         if ((has_shape && type_code != 6) ||
             ((has_show_seconds || has_show_am_pm) && type_code != 2) ||
             (has_wave_config && type_code != 8) ||
