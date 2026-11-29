@@ -17,6 +17,76 @@ struct Span {
     size_t offset = 0;
 };
 
+bool parse_rgb565_color(const char* color, uint16_t* output) {
+    if (color == nullptr || output == nullptr || std::strlen(color) != 7U ||
+        color[0] != '#') return false;
+    auto nibble = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    };
+    uint8_t rgb[3]{};
+    for (size_t i = 0; i < 3U; ++i) {
+        const int high = nibble(color[1U + i * 2U]);
+        const int low = nibble(color[2U + i * 2U]);
+        if (high < 0 || low < 0) return false;
+        rgb[i] = static_cast<uint8_t>((high << 4) | low);
+    }
+    *output = static_cast<uint16_t>(
+        (static_cast<uint16_t>(rgb[0] >> 3U) << 11U) |
+        (static_cast<uint16_t>(rgb[1] >> 2U) << 5U) |
+        static_cast<uint16_t>(rgb[2] >> 3U));
+    return true;
+}
+
+bool parse_rgb565_span(const Span& value, uint16_t* output) {
+    if (value.data == nullptr || value.length != 9U ||
+        value.data[0] != '"' || value.data[8] != '"') return false;
+    char color[8]{};
+    std::memcpy(color, value.data + 1U, 7U);
+    return parse_rgb565_color(color, output);
+}
+
+bool rounded_int16(double value, int16_t* output) {
+    if (output == nullptr || !std::isfinite(value)) return false;
+    const double rounded = std::round(value);
+    if (rounded < static_cast<double>(std::numeric_limits<int16_t>::min()) ||
+        rounded > static_cast<double>(std::numeric_limits<int16_t>::max())) {
+        return false;
+    }
+    *output = static_cast<int16_t>(rounded);
+    return true;
+}
+
+struct TransformCapture {
+    int16_t x = 0;
+    int16_t y = 0;
+    int16_t width = 0;
+    int16_t height = 0;
+    int16_t z_index = 0;
+    bool valid = false;
+};
+
+struct StyleCapture {
+    bool has_fill = false;
+    bool has_stroke = false;
+    bool has_corner_radius = false;
+    uint16_t corner_radius = 0U;
+    uint16_t fill_rgb565 = 0U;
+};
+
+struct TextStyleCapture {
+    bool has_fill = false;
+    bool wfs_mono_font = false;
+    bool supported_font_size = false;
+    bool supported_font_weight = true;
+    bool identity_scale = true;
+    uint16_t fill_rgb565 = 0U;
+    uint8_t scale = 1U;
+    uint8_t alignment = 0U;
+};
+
 class Parser {
 public:
     Parser(const uint8_t* data, size_t length) : data_(data), length_(length) {}
@@ -329,6 +399,7 @@ public:
         output->object_count = object_count_;
         output->actual_capabilities = actual_capabilities_;
         output->referenced_asset_mask = referenced_assets_;
+        output->background_rgb565 = background_rgb565_;
         output->objects = object_count_ == 0 ? nullptr : workspace_.objects;
         return LayoutError::kOk;
     }
@@ -381,7 +452,9 @@ private:
                     bit = 1U << 3;
                     Span value{};
                     if (!parser_.string(&value)) return LayoutError::kExpectedString;
-                    if (!hex_color(value)) return LayoutError::kInvalidCanvas;
+                    if (!hex_color(value) ||
+                        !parse_rgb565_span(value, &background_rgb565_))
+                        return LayoutError::kInvalidCanvas;
                 } else if (std::strcmp(key, "clipToShape") == 0) {
                     bool ignored = false;
                     if (!parser_.boolean(&ignored)) return LayoutError::kUnexpectedToken;
@@ -406,7 +479,7 @@ private:
         uint8_t seen = 0;
         uint32_t all_seen = 0;
         static const char* const transform_keys[] = {"x","y","width","height","rotation","opacity","anchor","zIndex"};
-        double x = 0, y = 0, width = 0, height = 0;
+        double x = 0, y = 0, width = 0, height = 0, z_index = 0;
         parser_.skip_ws();
         if (!parser_.consume('}')) {
             while (true) {
@@ -439,6 +512,7 @@ private:
                     double n=0; bool integer=false;
                     if (!parser_.number(&n,&integer)) return LayoutError::kExpectedNumber;
                     if (!integer || !in_range(n,-32768,32767)) return LayoutError::kInvalidTransform;
+                    z_index = n;
                 } else return LayoutError::kUnknownField;
                 if (bit != 0) {
                     if ((seen & bit) != 0) return LayoutError::kDuplicateField;
@@ -450,8 +524,18 @@ private:
                 parser_.skip_ws();
             }
         }
-        (void)x; (void)y; (void)width; (void)height;
-        return (seen & 0x0fU) == 0x0fU ? LayoutError::kOk : LayoutError::kMissingField;
+        if ((seen & 0x0fU) != 0x0fU) return LayoutError::kMissingField;
+        current_transform_ = TransformCapture{};
+        if (!rounded_int16(x, &current_transform_.x) ||
+            !rounded_int16(y, &current_transform_.y) ||
+            !rounded_int16(width, &current_transform_.width) ||
+            !rounded_int16(height, &current_transform_.height) ||
+            !rounded_int16(z_index, &current_transform_.z_index) ||
+            current_transform_.width <= 0 || current_transform_.height <= 0) {
+            return LayoutError::kInvalidTransform;
+        }
+        current_transform_.valid = true;
+        return LayoutError::kOk;
     }
 
 
@@ -697,6 +781,7 @@ private:
         *has_stroke = false;
         *has_corner_radius = false;
         *corner_radius = 0;
+        current_style_ = StyleCapture{};
         parser_.skip_ws();
         if (!parser_.consume('}')) {
             while (true) {
@@ -724,8 +809,12 @@ private:
                         return LayoutError::kUnsupportedProperty;
                     } else if (bit == (1U << 0)) {
                         *has_fill = true;
+                        current_style_.has_fill = true;
+                        if (!parse_rgb565_color(color, &current_style_.fill_rgb565))
+                            return LayoutError::kUnsupportedProperty;
                     } else {
                         *has_stroke = true;
+                        current_style_.has_stroke = true;
                     }
                 } else {
                     double value = 0; bool integer = false;
@@ -737,6 +826,8 @@ private:
                         if (!in_range(value, 0, 255)) return LayoutError::kUnsupportedProperty;
                         *has_corner_radius = true;
                         *corner_radius = static_cast<uint16_t>(value);
+                        current_style_.has_corner_radius = true;
+                        current_style_.corner_radius = static_cast<uint16_t>(value);
                     }
                 }
                 parser_.skip_ws();
@@ -752,6 +843,7 @@ private:
         if (has_fill == nullptr || !parser_.consume('{'))
             return LayoutError::kExpectedObject;
         *has_fill = false;
+        current_text_style_ = TextStyleCapture{};
         uint32_t seen = 0;
         parser_.skip_ws();
         if (!parser_.consume('}')) {
@@ -793,36 +885,51 @@ private:
                     Span value{}; char font[65]{};
                     if (!parser_.ascii_string(&value, font, sizeof(font)))
                         return LayoutError::kExpectedString;
-                    if (font[0] != '\0' && std::strcmp(font, "system-ui") != 0 &&
-                        std::strcmp(font, "sans-serif") != 0 &&
-                        std::strcmp(font, "inherit") != 0)
+                    if (std::strcmp(font, "WFS Mono 5x7 v1") == 0) {
+                        current_text_style_.wfs_mono_font = true;
+                    } else if (font[0] != '\0' && std::strcmp(font, "system-ui") != 0 &&
+                               std::strcmp(font, "sans-serif") != 0 &&
+                               std::strcmp(font, "inherit") != 0) {
                         return LayoutError::kUnsupportedProperty;
+                    }
                 } else if (bit == (1U << 2)) {
                     Span value{}; char align[16]{};
                     if (!parser_.ascii_string(&value, align, sizeof(align)))
                         return LayoutError::kExpectedString;
-                    if (std::strcmp(align, "left") != 0 && std::strcmp(align, "center") != 0 &&
-                        std::strcmp(align, "right") != 0)
-                        return LayoutError::kUnsupportedProperty;
+                    if (std::strcmp(align, "left") == 0) current_text_style_.alignment = 0U;
+                    else if (std::strcmp(align, "center") == 0) current_text_style_.alignment = 1U;
+                    else if (std::strcmp(align, "right") == 0) current_text_style_.alignment = 2U;
+                    else return LayoutError::kUnsupportedProperty;
                 } else if (bit == (1U << 3)) {
                     double value = 0; bool integer = false;
                     if (!parser_.number(&value, &integer)) return LayoutError::kExpectedNumber;
                     if (!integer || (value != 400 && value != 600))
                         return LayoutError::kUnsupportedProperty;
+                    current_text_style_.supported_font_weight = value == 400;
                 } else if (bit == (1U << 4)) {
                     double value = 0;
                     if (!parser_.number(&value) || !in_range(value, 0.000001, 256))
                         return LayoutError::kUnsupportedProperty;
+                    if (value == 8.0 || value == 16.0 ||
+                        value == 24.0 || value == 32.0) {
+                        current_text_style_.supported_font_size = true;
+                        current_text_style_.scale =
+                            static_cast<uint8_t>(value / 8.0);
+                    }
                 } else if (bit == (1U << 7) || bit == (1U << 8)) {
                     double value = 0;
                     if (!parser_.number(&value) || !in_range(value, 0.1, 8))
                         return LayoutError::kUnsupportedProperty;
+                    if (value != 1.0) current_text_style_.identity_scale = false;
                 } else if (bit == (1U << 9)) {
                     Span value{}; char color[16]{};
                     if (!parser_.ascii_string(&value, color, sizeof(color)))
                         return LayoutError::kExpectedString;
-                    if (!valid_hex_color(color)) return LayoutError::kUnsupportedProperty;
+                    if (!valid_hex_color(color) ||
+                        !parse_rgb565_color(color, &current_text_style_.fill_rgb565))
+                        return LayoutError::kUnsupportedProperty;
                     *has_fill = true;
+                    current_text_style_.has_fill = true;
                 } else if (bit == (1U << 10)) {
                     Span value{}; char stroke[16]{};
                     if (!parser_.ascii_string(&value, stroke, sizeof(stroke)))
@@ -997,6 +1104,12 @@ private:
         bool style_has_stroke = false;
         bool style_has_corner_radius = false;
         uint16_t style_corner_radius = 0;
+        current_transform_ = TransformCapture{};
+        current_style_ = StyleCapture{};
+        current_text_style_ = TextStyleCapture{};
+        Span text_span{};
+        bool object_visible = true;
+        uint8_t shape_code = 0U;
         bool text_style_has_fill = false;
         bool hand_config_nonempty = false;
         bool has_clock_mode = false;
@@ -1065,6 +1178,8 @@ private:
                     bit=1U<<7; has_shape=true;
                     Span value{};
                     if (!parser_.ascii_string(&value,shape_name,sizeof(shape_name))) return LayoutError::kExpectedString;
+                    if (std::strcmp(shape_name, "rect") == 0) shape_code = 1U;
+                    else if (std::strcmp(shape_name, "circle") == 0) shape_code = 2U;
                     if (std::strcmp(shape_name,"rect")!=0 && std::strcmp(shape_name,"circle")!=0 &&
                         std::strcmp(shape_name,"rounded-rect")!=0 && std::strcmp(shape_name,"line")!=0)
                         return LayoutError::kUnsupportedProperty;
@@ -1099,7 +1214,7 @@ private:
                     if (wave_error != LayoutError::kOk) return wave_error;
                 } else if (std::strcmp(key,"visible")==0 || std::strcmp(key,"locked")==0) {
                     bit=std::strcmp(key,"visible")==0 ? 1U<<8 : 1U<<9;
-                    bool ignored=false; if(!parser_.boolean(&ignored))return LayoutError::kUnexpectedToken;
+                    if(!parser_.boolean(&object_visible))return LayoutError::kUnexpectedToken;
                 } else if (std::strcmp(key,"glyphOverrides")==0) {
                     bit=1U<<12;
                     if (!parser_.consume('[')) return LayoutError::kExpectedArray;
@@ -1118,8 +1233,7 @@ private:
                         return LayoutError::kUnsupportedProperty;
                 } else if (std::strcmp(key,"text")==0) {
                     if (!parser_.next_is('"')) return LayoutError::kExpectedString;
-                    Span text_value{};
-                    if (!parser_.string(&text_value)) return LayoutError::kExpectedString;
+                    if (!parser_.string(&text_span)) return LayoutError::kExpectedString;
                     if (!valid_printable_ascii_json_string(text_value,256))
                         return LayoutError::kUnsupportedProperty;
                     has_text=true;
@@ -1218,6 +1332,45 @@ private:
         record.id_length=static_cast<uint8_t>(id_span.length-2);
         record.type_code=type_code;
         record.asset_index=0xff;
+        record.x = current_transform_.x;
+        record.y = current_transform_.y;
+        record.width = current_transform_.width;
+        record.height = current_transform_.height;
+        record.z_index = current_transform_.z_index;
+        record.visible = object_visible;
+        record.shape_code = shape_code;
+        record.text_scale = current_text_style_.scale;
+        record.text_alignment = current_text_style_.alignment;
+        record.color_rgb565 = type_code == 1
+            ? current_text_style_.fill_rgb565
+            : current_style_.fill_rgb565;
+        if (has_text && text_span.length >= 2U) {
+            record.text_offset = static_cast<uint32_t>(text_span.offset + 1U);
+            record.text_length = static_cast<uint16_t>(text_span.length - 2U);
+        }
+        bool text_is_raw_ascii = has_text && text_span.length >= 2U;
+        if (text_is_raw_ascii) {
+            for (size_t i = 1U; i + 1U < text_span.length; ++i) {
+                const uint8_t c = text_span.data[i];
+                if (c < 0x20U || c > 0x7eU || c == '\\') {
+                    text_is_raw_ascii = false;
+                    break;
+                }
+            }
+        }
+        const bool text_r1 = type_code == 1 && text_is_raw_ascii &&
+            text_style_has_fill && current_text_style_.has_fill &&
+            current_text_style_.wfs_mono_font &&
+            current_text_style_.supported_font_size &&
+            current_text_style_.supported_font_weight &&
+            current_text_style_.identity_scale;
+        const bool shape_r1 = type_code == 6 &&
+            (shape_code == 1U || shape_code == 2U) &&
+            style_has_fill && current_style_.has_fill &&
+            !style_has_stroke && !current_style_.has_stroke &&
+            (!style_has_corner_radius || style_corner_radius == 0U);
+        record.r1_renderable = current_transform_.valid &&
+            (text_r1 || shape_r1);
         if (type_code==7) {
             for (uint16_t i=0;i<manifest_.asset_count;++i)
                 if (std::strcmp(asset_id,manifest_.assets[i].asset_id)==0)
@@ -1233,6 +1386,10 @@ private:
     Parser parser_;
     Span design_id_{}, name_{}, profile_{}, manifest_design_id_{}, manifest_name_{};
     uint16_t object_count_=0, actual_capabilities_=0, referenced_assets_=0;
+    uint16_t background_rgb565_ = 0U;
+    TransformCapture current_transform_{};
+    StyleCapture current_style_{};
+    TextStyleCapture current_text_style_{};
 };
 
 }  // namespace

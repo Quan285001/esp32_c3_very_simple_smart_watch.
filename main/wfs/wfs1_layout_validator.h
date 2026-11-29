@@ -59,6 +59,19 @@ struct LayoutObjectView {
     uint8_t id_length = 0;
     uint8_t type_code = 0;
     uint8_t asset_index = 0xff;
+    int16_t x = 0;
+    int16_t y = 0;
+    int16_t width = 0;
+    int16_t height = 0;
+    int16_t z_index = 0;
+    uint16_t color_rgb565 = 0U;
+    uint32_t text_offset = 0U;
+    uint16_t text_length = 0U;
+    uint8_t shape_code = 0U;  // 1=rect, 2=circle, 0=not an R1 shape.
+    uint8_t text_scale = 1U;
+    uint8_t text_alignment = 0U;  // 0=left, 1=center, 2=right.
+    bool visible = true;
+    bool r1_renderable = false;
 };
 
 struct LayoutWorkspace {
@@ -70,6 +83,7 @@ struct LayoutView {
     uint16_t object_count = 0;
     uint16_t actual_capabilities = 0;
     uint16_t referenced_asset_mask = 0;
+    uint16_t background_rgb565 = 0U;
     const LayoutObjectView* objects = nullptr;
 };
 
