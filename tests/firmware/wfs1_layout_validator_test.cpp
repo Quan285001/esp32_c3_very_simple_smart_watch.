@@ -378,6 +378,60 @@ void test_render_hints_semantics() {
            LayoutError::kDuplicateField);
 }
 
+void test_hand_config_semantics() {
+    const std::string analog =
+        "{\"id\":\"analog\",\"type\":\"analog-clock\",\"name\":\"Analog\","
+        "\"handConfig\":{\"hour\":{\"length\":0,\"width\":0.25,\"tail\":0,"
+        "\"color\":\"#112233\",\"visible\":true},"
+        "\"minute\":{\"length\":72,\"width\":3,\"tail\":5},"
+        "\"second\":{\"length\":100,\"width\":16,\"tail\":50},"
+        "\"centerRadius\":12,\"centerColor\":\"#AABBCC\","
+        "\"showOuterRing\":false,\"showHourTicks\":true},"
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":200,\"height\":200}}";
+    assert(validate(base("[" + analog + "]"), kManifestCapabilityClockAnalog) ==
+           LayoutError::kOk);
+
+    std::string bad = analog;
+    bad.replace(bad.find("\"length\":100"), 12, "\"length\":101");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockAnalog) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = analog;
+    bad.replace(bad.find("\"width\":0.25"), 12, "\"width\":0.1");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockAnalog) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = analog;
+    bad.replace(bad.find("\"centerRadius\":12"), 17, "\"centerRadius\":12.5");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockAnalog) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = analog;
+    bad.replace(bad.find("#112233"), 7, "#GGGGGG");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockAnalog) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = analog;
+    bad.insert(bad.find("\"tail\":0"), "\"unknown\":1,");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockAnalog) ==
+           LayoutError::kUnknownField);
+
+    bad = analog;
+    bad.insert(bad.find("\"tail\":0"), "\"length\":10,");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockAnalog) ==
+           LayoutError::kDuplicateField);
+
+    std::string wrong_type = text_object();
+    wrong_type.insert(wrong_type.find("\"transform\""), "\"handConfig\":{\"hour\":{}},");
+    assert(validate(base("[" + wrong_type + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    std::string empty_on_text = text_object();
+    empty_on_text.insert(empty_on_text.find("\"transform\""), "\"handConfig\":{},");
+    assert(validate(base("[" + empty_on_text + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kOk);
+}
+
 void test_duplicate_keys_and_type_order() {
     std::string duplicate = text_object();
     duplicate.insert(duplicate.find("\"transform\""), "\"name\":\"Second\",");
@@ -469,6 +523,7 @@ int main() {
     test_text_style_semantics();
     test_style_semantics();
     test_render_hints_semantics();
+    test_hand_config_semantics();
     test_duplicate_keys_and_type_order();
     test_asset_dedup_and_unsupported_combinations();
     test_failure_clears_output();
