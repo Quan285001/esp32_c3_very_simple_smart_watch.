@@ -46,9 +46,10 @@ Source presence is not proof of target runtime. app_main.cpp currently initializ
 | Check | Status |
 |---|---|
 | Source inventory / API review | SOURCE-INSPECTED |
-| Host tests and sanitizers on audited source baseline | Prior workflow evidence exists in archived history; not re-run for this documentation snapshot |
-| ESP-IDF compile/link on audited source baseline | Prior workflow evidence exists in archived history; not re-run for this documentation snapshot |
-| Current branch CI after documentation/test changes | PENDING |
+| Firmware host tests + ASan/UBSan | PASS — run [46283322347](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322347), including 65,535 asset-count rejection and non-owning view lifetime scope tests |
+| ESP-IDF compile/link | PASS — run [46283005704](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283005704), compile/link only |
+| Face staging strict host tests + ASan/UBSan | PASS — run [46283322346](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322346) |
+| ESP-IDF 5.3.2 compile/link after ownership-contract changes | PASS — run [46283005704](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283005704); test-only follow-up does not change firmware objects |
 | Hardware tests | BLOCKED — board unavailable |
 
 Do not copy old workflow PASS claims forward without checking the exact commit/run. Use GitHub Actions and the current source commit for fresh evidence.
