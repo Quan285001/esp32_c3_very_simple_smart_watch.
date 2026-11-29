@@ -518,6 +518,45 @@ private:
         return true;
     }
 
+    LayoutError parse_render_hints() {
+        if (!parser_.consume('{')) return LayoutError::kExpectedObject;
+        uint8_t seen = 0;
+        parser_.skip_ws();
+        if (!parser_.consume('}')) {
+            while (true) {
+                char key[32]{};
+                if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                uint8_t bit = 0;
+                if (std::strcmp(key, "preferredUpdateMs") == 0) bit = 1U << 0;
+                else if (std::strcmp(key, "staticLayer") == 0) bit = 1U << 1;
+                else if (std::strcmp(key, "requiresAntialias") == 0) bit = 1U << 2;
+                else if (std::strcmp(key, "requiresBitmap") == 0) bit = 1U << 3;
+                else return LayoutError::kUnknownField;
+                if ((seen & bit) != 0) return LayoutError::kDuplicateField;
+                seen = static_cast<uint8_t>(seen | bit);
+                parser_.skip_ws();
+                if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+                if (bit == (1U << 0)) {
+                    double value = 0; bool integer = false;
+                    if (!parser_.number(&value, &integer)) return LayoutError::kExpectedNumber;
+                    if (!integer || !in_range(value, 100, 86400000))
+                        return LayoutError::kUnsupportedProperty;
+                } else {
+                    bool value = false;
+                    if (!parser_.boolean(&value)) return LayoutError::kUnexpectedToken;
+                    if ((bit == (1U << 2) || bit == (1U << 3)) && value)
+                        return LayoutError::kUnsupportedProperty;
+                }
+                parser_.skip_ws();
+                if (parser_.consume('}')) break;
+                if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+            }
+        }
+        return LayoutError::kOk;
+    }
+
     LayoutError parse_style(bool* has_fill, bool* has_stroke,
                             bool* has_corner_radius, uint16_t* corner_radius) {
         if (has_fill == nullptr || has_stroke == nullptr ||
@@ -936,6 +975,10 @@ private:
                     const LayoutError style_error=parse_style(&style_has_fill,&style_has_stroke,
                                                               &style_has_corner_radius,&style_corner_radius);
                     if (style_error!=LayoutError::kOk) return style_error;
+                } else if (std::strcmp(key,"renderHints")==0) {
+                    bit=0;
+                    const LayoutError hints_error=parse_render_hints();
+                    if (hints_error!=LayoutError::kOk) return hints_error;
                 } else {
                     // Remaining schema-shaped nested properties are syntax checked
                     // here; their renderer-specific ranges are a follow-up gate.
