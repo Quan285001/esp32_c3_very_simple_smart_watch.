@@ -130,6 +130,7 @@ Bản đồ dưới đây mô tả các khu vực chính. Luôn đối chiếu c
 ├── docs/
 │   ├── README.md             # Project Technical Handbook (this book)
 │   ├── handbook/             # Rendering specification and AI review brief
+│   ├── archive/               # Historical handoff notes; not current source of truth
 │   ├── phase0/               # Phase 0 specifications, audits and gates
 │   ├── security/             # Lightweight security policy
 │   └── PROJECT_HANDOFF_REPORT.md
