@@ -267,8 +267,12 @@ public:
                     if ((std::strcmp(key,"metadata")==0 && !parser_.next_is('{')) ||
                         ((std::strcmp(key,"description")==0 || std::strcmp(key,"createdAt")==0 || std::strcmp(key,"updatedAt")==0) && !parser_.next_is('"')))
                         return LayoutError::kUnexpectedToken;
-                    if (std::strcmp(key,"text")==0 && !parser_.next_is('"')) return LayoutError::kExpectedString;
-                    if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
+                    if (std::strcmp(key,"text")==0) {
+                        if (!parser_.next_is('"')) return LayoutError::kExpectedString;
+                        Span text_value{};
+                        if (!parser_.string(&text_value)) return LayoutError::kExpectedString;
+                        has_text=true;
+                    } else if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
                 }
                 if (bit != 0) {
                     if ((seen & bit) != 0) return LayoutError::kDuplicateField;
@@ -421,6 +425,54 @@ private:
         return (seen & 0x0fU) == 0x0fU ? LayoutError::kOk : LayoutError::kMissingField;
     }
 
+
+    LayoutError parse_data_binding(char* source, size_t source_capacity) {
+        if (source == nullptr || source_capacity == 0 || !parser_.consume('{'))
+            return LayoutError::kExpectedObject;
+        bool source_seen = false;
+        uint8_t seen = 0;
+        parser_.skip_ws();
+        if (!parser_.consume('}')) {
+            while (true) {
+                char key[32]{};
+                if (!parser_.key(key,sizeof(key))) return LayoutError::kExpectedString;
+                uint8_t bit = 0;
+                if (std::strcmp(key,"source")==0) bit=1U;
+                else if (std::strcmp(key,"format")==0) bit=2U;
+                else if (std::strcmp(key,"timezone")==0) bit=4U;
+                else if (std::strcmp(key,"fallbackText")==0) bit=8U;
+                else if (std::strcmp(key,"visibleWhenMissing")==0) bit=16U;
+                else return LayoutError::kUnknownField;
+                if ((seen & bit)!=0) return LayoutError::kDuplicateField;
+                seen=static_cast<uint8_t>(seen|bit);
+                parser_.skip_ws();
+                if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+                if (bit==1U) {
+                    Span value{};
+                    if (!parser_.ascii_string(&value,source,source_capacity)) return LayoutError::kExpectedString;
+                    source_seen=true;
+                } else if (bit==2U) {
+                    Span value{}; char format[65]{};
+                    if (!parser_.ascii_string(&value,format,sizeof(format))) return LayoutError::kExpectedString;
+                } else if (bit==4U || bit==8U) {
+                    Span value{}; char ignored[65]{};
+                    if (!parser_.ascii_string(&value,ignored,sizeof(ignored))) return LayoutError::kExpectedString;
+                    if (ignored[0]!='\\0') return LayoutError::kUnsupportedProperty;
+                } else {
+                    bool enabled=false;
+                    if (!parser_.boolean(&enabled)) return LayoutError::kUnexpectedToken;
+                    if (enabled) return LayoutError::kUnsupportedProperty;
+                }
+                parser_.skip_ws();
+                if (parser_.consume('}')) break;
+                if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+            }
+        }
+        return source_seen ? LayoutError::kOk : LayoutError::kMissingField;
+    }
+
     LayoutError parse_weather_fields(bool* has_condition) {
         if (has_condition == nullptr || !parser_.consume('[')) return LayoutError::kExpectedArray;
         *has_condition = false;
@@ -484,6 +536,9 @@ private:
         bool has_show_seconds = false;
         bool has_show_am_pm = false;
         bool has_wave_config = false;
+        bool has_data_binding = false;
+        bool has_text = false;
+        char binding_source[32]{};
         parser_.skip_ws();
         if (!parser_.consume('}')) {
             while (true) {
@@ -527,6 +582,10 @@ private:
                     if (!parser_.ascii_string(&asset_span,asset_id,sizeof(asset_id)) || !valid_id(asset_id))
                         return LayoutError::kInvalidAssetReference;
                     has_asset=true;
+                } else if (std::strcmp(key,"dataBinding") == 0) {
+                    bit=1U<<16; has_data_binding=true;
+                    const LayoutError e=parse_data_binding(binding_source,sizeof(binding_source));
+                    if(e!=LayoutError::kOk)return e;
                 } else if (std::strcmp(key,"weatherFields") == 0) {
                     bit=1U<<5;
                     const LayoutError e=parse_weather_fields(&has_condition); if(e!=LayoutError::kOk)return e;
@@ -584,6 +643,12 @@ private:
             }
         }
         if ((seen & 0x0fU) != 0x0fU) return LayoutError::kMissingField;
+        if ((type_code == 1 && (!has_text || has_data_binding)) ||
+            (type_code == 2 && (!has_data_binding || std::strcmp(binding_source,"time")!=0)) ||
+            (type_code == 4 && (!has_data_binding || std::strcmp(binding_source,"date")!=0)) ||
+            (type_code == 5 && (!has_data_binding || std::strcmp(binding_source,"temperature")!=0)) ||
+            (type_code != 1 && type_code != 2 && type_code != 4 && type_code != 5 && has_data_binding) ||
+            (type_code == 8 && !has_wave_config)) return LayoutError::kUnsupportedProperty;
         if ((has_shape && type_code != 6) ||
             ((has_show_seconds || has_show_am_pm) && type_code != 2) ||
             (has_wave_config && type_code != 8) ||
