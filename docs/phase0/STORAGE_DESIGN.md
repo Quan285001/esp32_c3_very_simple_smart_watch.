@@ -8,6 +8,12 @@ Scope: local storage for WFS1 packages and active watch-face selection on ESP32-
 
 This document defines the next implementation boundary. It does not claim that LittleFS is mounted, that a partition has been sized, or that power-loss behavior has been proven.
 
+## Security scope
+
+The active-face metadata is operational state, not a secret. The current personal-device baseline does not require NVS Encryption or a separate key-management path for this record. Keep the canonical record CRC for accidental-corruption detection and validate it on every read. CRC is not authentication. The metadata store must still use two-copy update/recovery logic so an interrupted write does not discard the last known-good selection.
+
+Do not add credentials or private keys to this record. Any future feature that introduces secrets must trigger a separate storage/security review. See `docs/security/SECURITY_DESIGN.md` for the project-wide lightweight security policy.
+
 ## 1. Decisions already supported by the repository
 
 - `joltwallet/littlefs: 1.23.3` is a direct ESP-IDF component dependency and is linked by the firmware component.
