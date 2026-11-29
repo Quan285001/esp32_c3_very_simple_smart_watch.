@@ -1,6 +1,9 @@
 #include <Arduino.h>
 
+#include <inttypes.h>
+
 #include "board_config.h"
+#include "storage/nvs_metadata_session.h"
 #include "wfs/wfs1_espidf_sha256.h"
 #include "wfs/wfs1_package_verify.h"
 #include "esp_chip_info.h"
@@ -13,10 +16,62 @@ namespace {
 
 constexpr char kTag[] = "watch_boot";
 
+// Lives for the lifetime of app_main and owns the opened NVS namespace handle.
+watch::storage::NvsMetadataSession g_nvs_metadata_session;
+
 static_assert(sizeof(void*) == 4, "ESP32-C3 target must use 32-bit pointers");
 static_assert(
     watch::wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes == 28480,
     "WFS v1 streaming workspace budget changed; review target memory impact");
+
+void initialize_active_face_metadata() {
+    using namespace watch::storage;
+
+    const NvsMetadataSessionError begin_result =
+        g_nvs_metadata_session.begin();
+    if (begin_result != NvsMetadataSessionError::kOk) {
+        if (begin_result == NvsMetadataSessionError::kRecoveryRequired) {
+            ESP_LOGE(
+                kTag,
+                "NVS metadata unavailable: recovery required; flash was NOT erased.");
+        } else {
+            ESP_LOGE(
+                kTag,
+                "NVS metadata session could not start: %s",
+                nvs_metadata_session_error_name(begin_result));
+        }
+        return;
+    }
+
+    ActiveFaceMetadata metadata{};
+    MetadataLoadResult load_result{};
+    MetadataStoreError store_error = MetadataStoreError::kOk;
+    const NvsMetadataSessionError result =
+        g_nvs_metadata_session.load(&metadata, &load_result, &store_error);
+
+    if (result != NvsMetadataSessionError::kOk) {
+        ESP_LOGE(
+            kTag,
+            "Active-face metadata load failed: session=%s store=%s",
+            nvs_metadata_session_error_name(result),
+            metadata_store_error_name(store_error));
+        return;
+    }
+
+    if (load_result.state == MetadataLoadState::kEmpty) {
+        ESP_LOGI(kTag, "No active-face metadata record exists yet.");
+        return;
+    }
+
+    ESP_LOGI(
+        kTag,
+        "Active-face metadata loaded: generation=%" PRIu32
+        " slot=%c design_id=%.*s",
+        metadata.generation,
+        metadata.active_slot == 0U ? 'A' : 'B',
+        static_cast<int>(metadata.design_id_length),
+        metadata.design_id);
+}
 
 void log_memory_snapshot(const char* checkpoint) {
     const size_t free_8bit = heap_caps_get_free_size(MALLOC_CAP_8BIT);
@@ -94,6 +149,11 @@ extern "C" void app_main(void) {
         kTag,
         "Arduino API smoke test passed: millis=%lu",
         arduino_millis);
+
+    // Read-only boot integration for active-face metadata. No metadata is
+    // created or modified here; empty storage falls back to the built-in face.
+    initialize_active_face_metadata();
+    log_memory_snapshot("M2_AFTER_NVS_METADATA_LOAD");
 
     // Future BLE integration note for the pinned Arduino-ESP32 3.1.2:
     // when CONFIG_BT_ENABLED is set, its weak btInUse() implementation returns
