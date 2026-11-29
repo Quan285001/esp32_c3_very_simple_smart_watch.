@@ -2,10 +2,10 @@
 
 # WFS v1 frontend audit — Phase 0
 
-Status: **FRONTEND SOURCE MAPPING + WFS1 ENVELOPE/MANIFEST/LAYOUT VALIDATORS + STREAMING PACKAGE VERIFY IMPLEMENTED; POSIX/VFS SOURCE AND STAGING WRITER IMPLEMENTED; LITTLEFS MOUNT, STORAGE LIFECYCLE, BLE/APPLY AND HARDWARE VALIDATION PENDING.**
+Status: **FRONTEND SOURCE MAPPING + WFS1 ENVELOPE/MANIFEST/LAYOUT VALIDATORS + STREAMING PACKAGE VERIFY + POSIX/VFS SOURCE/WRITER + LITTLEFS VOLUME ADAPTER + METADATA/NVS PRIMITIVES + FACE PACKAGE STAGING SLICE IMPLEMENTED; PHYSICAL FILESYSTEM, METADATA-COUPLED APPLY, BLE, RENDERING AND HARDWARE VALIDATION PENDING.**
 
 Audited branch: firmware/phase0-foundation  
-Audited source baseline: 75c9299f786e944680cce8eea165579c1bb472a8  
+Audited source baseline: 019d8d2cadfa19c3839cb7b5352a64a098d4bdb9  
 Target profile in frontend: ESP32-C3 / GC9A01 / 240×240 / circular / RGB565.
 
 Storage lifecycle design is tracked separately in [`STORAGE_DESIGN.md`](STORAGE_DESIGN.md); it is a design baseline, not an implemented filesystem manager.
@@ -616,3 +616,18 @@ This audit is separate from WFS package correctness. A valid WFS1 package does n
 WFS v1 package parsing and semantic validation are implemented to the recorded gates. Rendering the validated layout is **NOT IMPLEMENTED**. BLE transfer/apply and hardware rendering remain separate pending integration tasks. Do not describe the package pipeline as end-to-end watch-face synchronization.
 
 The visual parity requirement, preferred shared C/C++ core prototype, fallback conformance approach, test strategy and revised gates are defined in `docs/handbook/RENDERING.md`.
+
+
+## 8.19. Latest lifetime, adversarial-header and staging test reconciliation — 2026-11-29
+
+The current source baseline is 019d8d2cadfa19c3839cb7b5352a64a098d4bdb9. This section records the latest additions after the earlier Gate E notes above.
+
+- PackageVerifyView documentation now states the non-owning lifetime contract for contiguous and streaming paths: original package bytes or source context/backing descriptor, manifest/layout scratch buffers and asset/object arrays must remain alive and immutable until every returned view is released. Reusing a workspace or closing/destroying the backing source invalidates the corresponding view.
+- FacePackageStager's verification callback is synchronous. It must consume PackageSource and any derived views before returning and must not retain pointers or workspace-backed views beyond the callback.
+- The package-verify suite now mutates a valid golden package header to asset_count = 65,535 while keeping the manifest asset list and asset-data region empty. It recomputes package integrity fields so both contiguous and streaming verification reach semantic validation, then assert fail-closed rejection as an asset-count mismatch with cleared output.
+- A lifetime-scope test consumes the returned manifest/layout/asset/object views and reads from the source while all owners are still alive. It deliberately does not dereference a freed buffer: doing so would be undefined behavior rather than a valid passing test.
+- Firmware host strict + ASan/UBSan passed for these tests and the complete host suite on 019d8d2 (run [46283322347](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322347)).
+- FacePackageStager strict host + ASan/UBSan passed on 019d8d2 (run [46283322346](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322346)). The host test had a compile-time type mismatch because read_package_source returns PackageSourceError rather than bool; the test now compares explicitly with PackageSourceError::kOk.
+- ESP-IDF 5.3.2 compile/link with the updated public lifetime comments passed on commit 700e59c (run [46283005704](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283005704)); the later 019d8d2 change is test-only.
+- LittleFS adapter-level mount registration failure is covered by littlefs_volume_test.cpp, including no ownership claim and no auto-format/grow flags. This is not an application-level fallback test: app_main does not mount LittleFS, and there is no boot coordinator or fallback renderer yet.
+- The 28,480-byte streaming scratch budget is compile-time sizeof-derived under the asserted 32-bit ESP32-C3 ABI. It is not a measured runtime heap or stack peak. Target resource measurements remain BLOCKED.
