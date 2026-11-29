@@ -7,11 +7,17 @@ on:
     paths:
       - "web/**"
       - "tests/frontend/**"
+      - "tests/helpers/**"
+      - "tests/fixtures/**"
+      - "tests/tools/**"
       - ".github/workflows/frontend-tests.yml"
   pull_request:
     paths:
       - "web/**"
       - "tests/frontend/**"
+      - "tests/helpers/**"
+      - "tests/fixtures/**"
+      - "tests/tools/**"
       - ".github/workflows/frontend-tests.yml"
   workflow_dispatch:
 
@@ -38,5 +44,16 @@ jobs:
           node --check web/device-compatibility.js
           node --check web/device-profile.js
 
+      - name: Generate the initial WFS1 golden binary when absent
+        if: ${{ !hashFiles('tests/fixtures/wfs-v1-golden.wfs') }}
+        run: node tests/tools/generate-wfs-v1-golden.cjs --write
+
       - name: Run frontend regression tests
         run: node --test tests/frontend/*.test.cjs
+
+      - name: Upload initial WFS1 golden binary
+        if: ${{ !hashFiles('tests/fixtures/wfs-v1-golden.wfs') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wfs-v1-golden-bootstrap
+          path: tests/fixtures/wfs-v1-golden.wfs

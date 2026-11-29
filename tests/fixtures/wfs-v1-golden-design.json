@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "designId": "golden-wfs1-text-face",
+  "name": "WFS1 Golden Text",
+  "description": "Deterministic exporter fixture; no image assets.",
+  "deviceProfileId": "esp32-c3-gc9a01-240",
+  "canvas": {
+    "width": 240,
+    "height": 240,
+    "shape": "circle",
+    "backgroundColor": "#080B10",
+    "clipToShape": true
+  },
+  "objects": [
+    {
+      "id": "golden_label",
+      "type": "text",
+      "name": "Golden Label",
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "x": 40, "y": 100, "width": 160, "height": 40,
+        "rotation": 0, "opacity": 1, "anchor": "top-left", "zIndex": 0
+      },
+      "text": "WFS1 GOLDEN",
+      "textStyle": {
+        "fontSize": 18, "fontWeight": 400, "fill": "#FFFFFF", "fontFamily": "system-ui"
+      }
+    }
+  ]
+}
