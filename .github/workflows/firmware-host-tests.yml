@@ -132,6 +132,27 @@ jobs:
           UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             /tmp/nvs_metadata_session_sanitized
 
+      - name: Compile and run LittleFS volume ownership tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Itests/firmware/stubs -Imain/storage \
+            main/storage/littlefs_volume.cpp \
+            tests/firmware/littlefs_volume_test.cpp \
+            -o /tmp/littlefs_volume_test
+          /tmp/littlefs_volume_test
+
+      - name: Compile and run LittleFS volume tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Itests/firmware/stubs -Imain/storage \
+            main/storage/littlefs_volume.cpp \
+            tests/firmware/littlefs_volume_test.cpp \
+            -o /tmp/littlefs_volume_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/littlefs_volume_sanitized
+
       - name: Compile bounded random-access package source tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
