@@ -20,6 +20,12 @@ Host CI for the two-copy state machine, including strict compiler flags and ASan
 
 The NVS adapter is source-implemented and registered with `nvs_flash` in the firmware component. Host strict + ASan/UBSan tests passed in [run 46269615876](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269615876), and the combined two-copy store + NVS adapter integration tests passed in [run 46269967377](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269967377). Integration cases include alternating copies, corrupt-newest fallback and reopening after an uncertain commit. ESP-IDF 5.3.2 compile/link passed in [run 46269606456](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269606456). Hardware runtime and flash persistence remain BLOCKED. No NVS initialization, physical flash persistence, power-cut test, or hardware validation is claimed.
 
+## Latest NVS session lifecycle implementation — CI PENDING
+
+Added `main/storage/nvs_metadata_session.h/.cpp`. It owns the NVS namespace handle, calls `nvs_flash_init()` once per session object, opens the `watch_face` namespace, and exposes load/save through the existing two-copy store. It explicitly returns `kRecoveryRequired` for `ESP_ERR_NVS_NO_FREE_PAGES` and `ESP_ERR_NVS_NEW_VERSION_FOUND`; it never automatically erases NVS. If a write/commit error poisons the backend, it closes and reopens the namespace before returning the original store error.
+
+Host tests cover initialization/open lifecycle, retrying namespace open without reinitializing NVS, empty load, alternating saves, and reopen/read after uncertain commit. Strict and sanitizer CI plus ESP-IDF 5.3.2 build are pending. This module is not yet integrated into `app_main()`; no physical flash behavior is claimed.
+
 ## Phase gates
 
 | Work item | Status | Evidence / exit condition |
