@@ -1,6 +1,6 @@
 # Phase 0 status — firmware foundation
 
-> Project-wide navigation and architecture map: [Project Technical Handbook](../handbook/index.html). Detailed rendering requirements and R0–R6 gates: [Rendering Engineering Reference](../handbook/RENDERING.md). This status file remains the Phase 0 gate/evidence record.
+> Project-wide navigation and architecture map: [Project Technical Handbook](../README.md). Detailed rendering requirements and R0–R6 gates: [Rendering Engineering Reference](../handbook/RENDERING.md). This status file remains the Phase 0 gate/evidence record.
 
 Baseline architecture: ESP32-C3 Smart Watch Firmware Architecture & Technical Specification v2.3.
 
