@@ -17,7 +17,7 @@ bool espidf_sha256(
 bool espidf_sha256_known_answer_test();
 
 // Streams a source range through mbedTLS using caller-owned bounded scratch.
-bool espidf_sha256_range(
+PackageRangeHashError espidf_sha256_range(
     const PackageSource& source,
     uint64_t offset,
     size_t length,
