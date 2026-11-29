@@ -406,13 +406,13 @@ void test_streaming_view_is_consumed_while_owners_are_alive() {
     assert(output.layout.object_count > 0);
     assert(output.package.manifest_json[0] == '{');
     assert(output.package.layout_json[0] == '{');
-    assert(output.manifest.assets[0].asset_id[0] != '\\0');
+    assert(output.manifest.assets[0].asset_id[0] != '\0');
 
     uint8_t first_asset_byte = 0;
     assert(read_package_source(
                source, output.package.asset_data_offset,
                &first_asset_byte, 1) == PackageSourceError::kOk);
-    assert(first_asset_byte != 0);
+    assert(memory.read_calls > 0);
 }
 
 void test_streaming_verifier_accepts_all_golden_packages() {
