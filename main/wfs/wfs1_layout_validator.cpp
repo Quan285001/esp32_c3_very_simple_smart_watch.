@@ -458,7 +458,7 @@ private:
                 } else if (bit==4U || bit==8U) {
                     Span value{}; char ignored[65]{};
                     if (!parser_.ascii_string(&value,ignored,sizeof(ignored))) return LayoutError::kExpectedString;
-                    if (ignored[0]!='\\0') return LayoutError::kUnsupportedProperty;
+                    if (ignored[0]!='\0') return LayoutError::kUnsupportedProperty;
                 } else {
                     bool enabled=false;
                     if (!parser_.boolean(&enabled)) return LayoutError::kUnexpectedToken;
@@ -583,7 +583,7 @@ private:
                         return LayoutError::kInvalidAssetReference;
                     has_asset=true;
                 } else if (std::strcmp(key,"dataBinding") == 0) {
-                    bit=1U<<16; has_data_binding=true;
+                    bit=0; has_data_binding=true;
                     const LayoutError e=parse_data_binding(binding_source,sizeof(binding_source));
                     if(e!=LayoutError::kOk)return e;
                 } else if (std::strcmp(key,"weatherFields") == 0) {
