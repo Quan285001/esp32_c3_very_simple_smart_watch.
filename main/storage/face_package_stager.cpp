@@ -39,7 +39,7 @@ bool valid_slot_path(const char* path, bool allow_empty) {
     if (path[0] != '/') return false;
     for (size_t i = 0; i < kFaceSlotPathCapacity; ++i) {
         if (path[i] == '\\0') return i > 1U;
-        if (path[i] == '\\\\' || path[i] == '\\n' || path[i] == '\\r') {
+        if (path[i] == '\\' || path[i] == '\n' || path[i] == '\r') {
             return false;
         }
     }
@@ -110,7 +110,7 @@ FacePackageStagerError FacePackageStager::begin(
     if (receiving_ || write_fd_ >= 0) {
         return FacePackageStagerError::kInvalidState;
     }
-    if (paths.staging_path[0] == '\0' || paths.inactive_path[0] == '\0') {
+    if (!valid_resolved_paths(paths)) {
         return FacePackageStagerError::kNullArgument;
     }
     if (!remove_if_present(paths.staging_path)) {
