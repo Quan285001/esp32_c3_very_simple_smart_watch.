@@ -19,21 +19,22 @@ bool posix_fd_read_at(
         (length != 0 && destination == nullptr)) {
         return false;
     }
-    if (offset > static_cast<uint64_t>(std::numeric_limits<off_t>::max())) {
+    const uint64_t max_offset =
+        static_cast<uint64_t>(std::numeric_limits<off_t>::max());
+    if (offset > max_offset ||
+        (length != 0 &&
+         static_cast<uint64_t>(length - 1U) > max_offset - offset)) {
         return false;
     }
     if (length == 0) return true;
 
-    // The verifier owns this descriptor exclusively during validation because
-    // lseek()+read() share the descriptor's current file position.
-    if (lseek(context->fd, static_cast<off_t>(offset), SEEK_SET) < 0) {
-        return false;
-    }
-
+    // pread() preserves the descriptor's shared file position. The LittleFS
+    // VFS implements pread and serializes its internal file operations.
     size_t completed = 0;
     while (completed < length) {
-        const ssize_t count = read(
-            context->fd, destination + completed, length - completed);
+        const ssize_t count = pread(
+            context->fd, destination + completed, length - completed,
+            static_cast<off_t>(offset + completed));
         if (count < 0) {
             if (errno == EINTR) continue;
             return false;
