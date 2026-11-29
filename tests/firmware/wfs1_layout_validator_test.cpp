@@ -646,7 +646,7 @@ void test_r1_capture_does_not_narrow_general_layout_acceptance() {
     assert(validate(base("[" + tiny + "]"), kManifestCapabilityTextBasic,
                     nullptr, 0, 128, 128, &view) == LayoutError::kOk);
     assert(view.object_count == 1U);
-    assert(!view.objects[0].r1_renderable);
+    assert(!view.r1_objects[0].r1_renderable);
 }
 
 void test_failure_clears_output() {
