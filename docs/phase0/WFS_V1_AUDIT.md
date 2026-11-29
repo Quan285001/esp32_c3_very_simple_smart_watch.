@@ -558,3 +558,6 @@ The adapter does not own the descriptor. The context and fd must remain alive fo
 Host strict + ASan/UBSan run [46244718192](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244718192) passed regular-file reads, exact tail reads, invalid arguments, truncated-file short reads, offset representability, and end-to-end streaming verification from a temporary file descriptor. ESP-IDF build [46244619863](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244619863) passed with the adapter registered (compile/link only).
 
 This proves the generic POSIX/VFS adapter compiles and works against host regular files. It does **not** prove actual LittleFS mount, flash read, power-loss behavior or target read latency. Those require a board and a mounted LittleFS volume.
+
+
+Source lifetime rule: the backing bytes must remain immutable for the entire verification and while the returned `PackageVerifyView` is consumed. The VFS descriptor is exclusively owned by the verifier; no concurrent readers/writers or other writer descriptors may mutate the file. The adapter does not provide locking.
