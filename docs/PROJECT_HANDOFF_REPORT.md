@@ -1786,3 +1786,7 @@ Host CI run [46237199584](https://github.com/Quan285001/esp32_c3_very_simple_sma
 
 The earlier file inventory snapshot listed 66 tracked files. Three new layout-validator files bring the tracked-file count to 69. A recursive Git tree check at commit `5591cb95a10909b139336959fee6d9018f21e6c2` confirmed 69 tracked files with no truncation.
 
+## Gate D.1 handoff — waveConfig semantic validation
+
+Firmware no longer treats `waveConfig` as an opaque JSON value. It now validates the exact supported key allowlist, duplicate keys, integer/number/boolean types, numeric boundaries and #RRGGBB colors against the current frontend compatibility rules. Host run [46237877269](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237877269) passed all current host suites, including AddressSanitizer/UndefinedBehaviorSanitizer layout tests. ESP-IDF build for source snapshot `a4601c041ce5a3ba7876b41d048e23533e86240f` was still running when this note was written. Style/textStyle, handConfig, format-token and renderHints validation remain pending.
+
