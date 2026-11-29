@@ -473,3 +473,10 @@ The firmware layout validator now parses the waveConfig object field-by-field. I
 
 Remaining nested-property work: style/textStyle, handConfig, data-format token allowlists and renderHints.
 
+
+
+### 8.8. Data-binding source and format validation
+
+The firmware parser now retains the optional `dataBinding.format` string and validates it after the full object is read, so the JSON property order does not affect the type/source decision. Digital-clock formats accept only the frontend token set `HH`, `mm`, `ss`; date formats accept `YYYY`, `ddd`, `MMM`, `MM`, `DD`. Unsupported alphabetic tokens are rejected. Weather retains the frontend's current permissive format handling and still requires `source=temperature`; digital-clock/date/weather source pairing and prohibition of bindings on unrelated object types are enforced by the object-level checks.
+
+Host strict + ASan/UBSan run [46238463909](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46238463909) passed. ESP-IDF build run [46238346336](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46238346336) was in progress when this note was written. Remaining nested-property gates include `style`, `textStyle`, `handConfig` and `renderHints`.
