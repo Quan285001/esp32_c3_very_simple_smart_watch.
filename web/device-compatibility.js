@@ -624,9 +624,14 @@
         }
         const text = object.text;
         const scale = Number(style.fontSize) / matrix.text.lineHeight;
+        const requiresJsonEscape = typeof text === 'string' &&
+          matrix.text.jsonEscapePolicy === 'reject-backslash-and-quote' &&
+          /["\\\\]/.test(text);
         if (typeof text !== 'string' || text.length > matrix.text.maxCharacters ||
             /[^\x20-\x7e]/.test(text)) {
           result.push(prefix + 'text must be single-line printable ASCII within the R1 length limit');
+        } else if (requiresJsonEscape) {
+          result.push(prefix + 'text cannot contain quote or backslash characters that require JSON escaping in R1');
         }
         if (style.fontFamily !== matrix.text.fontId ||
             !Number.isInteger(scale) || scale < matrix.text.minScale ||
