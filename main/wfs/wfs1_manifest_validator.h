@@ -111,6 +111,18 @@ ManifestError validate_manifest(
     ManifestWorkspace* workspace,
     ManifestView* output);
 
+// Streaming variant: metadata is already bounded in PackageView buffers while
+// asset bytes are hashed directly from PackageView::source using caller scratch.
+ManifestError validate_manifest_stream(
+    const PackageView& package,
+    const ManifestLimits& limits,
+    PackageSha256RangeFunction sha256_range,
+    void* sha256_context,
+    uint8_t* range_scratch,
+    size_t range_scratch_capacity,
+    ManifestWorkspace* workspace,
+    ManifestView* output);
+
 const char* manifest_error_name(ManifestError error);
 
 }  // namespace watch::wfs::v1
