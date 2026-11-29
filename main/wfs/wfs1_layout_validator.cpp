@@ -518,6 +518,102 @@ private:
         return true;
     }
 
+    LayoutError parse_hand(const char* hand_name) {
+        (void)hand_name;
+        if (!parser_.consume('{')) return LayoutError::kExpectedObject;
+        uint8_t seen = 0;
+        parser_.skip_ws();
+        if (!parser_.consume('}')) {
+            while (true) {
+                char key[24]{};
+                if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                uint8_t bit = 0;
+                if (std::strcmp(key, "length") == 0) bit = 1U << 0;
+                else if (std::strcmp(key, "width") == 0) bit = 1U << 1;
+                else if (std::strcmp(key, "tail") == 0) bit = 1U << 2;
+                else if (std::strcmp(key, "color") == 0) bit = 1U << 3;
+                else if (std::strcmp(key, "visible") == 0) bit = 1U << 4;
+                else return LayoutError::kUnknownField;
+                if ((seen & bit) != 0) return LayoutError::kDuplicateField;
+                seen = static_cast<uint8_t>(seen | bit);
+                parser_.skip_ws();
+                if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+                if (bit == (1U << 3)) {
+                    Span value{}; char color[16]{};
+                    if (!parser_.ascii_string(&value, color, sizeof(color)))
+                        return LayoutError::kExpectedString;
+                    if (!valid_hex_color(color)) return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 4)) {
+                    bool visible = false;
+                    if (!parser_.boolean(&visible)) return LayoutError::kUnexpectedToken;
+                } else {
+                    double value = 0;
+                    if (!parser_.number(&value)) return LayoutError::kExpectedNumber;
+                    if ((bit == (1U << 0) && !in_range(value, 0, 100)) ||
+                        (bit == (1U << 1) && !in_range(value, 0.25, 16)) ||
+                        (bit == (1U << 2) && !in_range(value, 0, 50)))
+                        return LayoutError::kUnsupportedProperty;
+                }
+                parser_.skip_ws();
+                if (parser_.consume('}')) break;
+                if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+            }
+        }
+        return LayoutError::kOk;
+    }
+
+    LayoutError parse_hand_config(bool* nonempty) {
+        if (nonempty == nullptr || !parser_.consume('{'))
+            return LayoutError::kExpectedObject;
+        *nonempty = false;
+        uint8_t seen = 0;
+        parser_.skip_ws();
+        if (!parser_.consume('}')) {
+            while (true) {
+                char key[24]{};
+                if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                uint8_t bit = 0;
+                if (std::strcmp(key, "hour") == 0) bit = 1U << 0;
+                else if (std::strcmp(key, "minute") == 0) bit = 1U << 1;
+                else if (std::strcmp(key, "second") == 0) bit = 1U << 2;
+                else if (std::strcmp(key, "centerRadius") == 0) bit = 1U << 3;
+                else if (std::strcmp(key, "centerColor") == 0) bit = 1U << 4;
+                else if (std::strcmp(key, "showOuterRing") == 0) bit = 1U << 5;
+                else if (std::strcmp(key, "showHourTicks") == 0) bit = 1U << 6;
+                else return LayoutError::kUnknownField;
+                if ((seen & bit) != 0) return LayoutError::kDuplicateField;
+                seen = static_cast<uint8_t>(seen | bit);
+                *nonempty = true;
+                parser_.skip_ws();
+                if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+                if (bit == (1U << 0) || bit == (1U << 1) || bit == (1U << 2)) {
+                    const LayoutError hand_error = parse_hand(key);
+                    if (hand_error != LayoutError::kOk) return hand_error;
+                } else if (bit == (1U << 3)) {
+                    double value = 0;
+                    if (!parser_.number(&value)) return LayoutError::kExpectedNumber;
+                    if (!in_range(value, 0.5, 12)) return LayoutError::kUnsupportedProperty;
+                } else if (bit == (1U << 4)) {
+                    Span value{}; char color[16]{};
+                    if (!parser_.ascii_string(&value, color, sizeof(color)))
+                        return LayoutError::kExpectedString;
+                    if (!valid_hex_color(color)) return LayoutError::kUnsupportedProperty;
+                } else {
+                    bool enabled = false;
+                    if (!parser_.boolean(&enabled)) return LayoutError::kUnexpectedToken;
+                }
+                parser_.skip_ws();
+                if (parser_.consume('}')) break;
+                if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+            }
+        }
+        return LayoutError::kOk;
+    }
+
     LayoutError parse_render_hints() {
         if (!parser_.consume('{')) return LayoutError::kExpectedObject;
         uint8_t seen = 0;
@@ -868,6 +964,7 @@ private:
         bool style_has_corner_radius = false;
         uint16_t style_corner_radius = 0;
         bool text_style_has_fill = false;
+        bool hand_config_nonempty = false;
         char shape_name[24]{};
         char binding_source[32]{};
         char binding_format[65]{};
@@ -979,6 +1076,10 @@ private:
                     bit=0;
                     const LayoutError hints_error=parse_render_hints();
                     if (hints_error!=LayoutError::kOk) return hints_error;
+                } else if (std::strcmp(key,"handConfig")==0) {
+                    bit=0;
+                    const LayoutError hand_error=parse_hand_config(&hand_config_nonempty);
+                    if (hand_error!=LayoutError::kOk) return hand_error;
                 } else {
                     // Remaining schema-shaped nested properties are syntax checked
                     // here; their renderer-specific ranges are a follow-up gate.
@@ -995,6 +1096,8 @@ private:
             }
         }
         if ((seen & 0x0fU) != 0x0fU) return LayoutError::kMissingField;
+        if (hand_config_nonempty && type_code != 3)
+            return LayoutError::kUnsupportedProperty;
         if (style_has_stroke && type_code != 6)
             return LayoutError::kUnsupportedProperty;
         if (style_has_fill && type_code != 6 && !text_style_has_fill)
