@@ -50,7 +50,7 @@ Host tests pass with strict compiler warnings; ESP-IDF build passes; no heap all
 
 ## Gate A — JSON syntax validator implementation — 2026-11-29
 
-Status: **IMPLEMENTED / HOST TEST PASS / GOLDEN-PACKAGE INTEGRATION PASS / ESP-IDF BUILD PENDING**.
+Status: **IMPLEMENTED / HOST TEST PASS / GOLDEN-PACKAGE INTEGRATION PASS / ESP-IDF BUILD PASS**.
 
 Files:
 - `main/wfs/wfs1_json_validator.h`
@@ -70,7 +70,7 @@ Implementation properties:
 Initial host CI:
 - Run [46223301344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223301344) passed the syntax validator tests with C++17 and `-Wall -Wextra -Werror -pedantic`.
 - Tests cover valid JSON, malformed grammar, invalid UTF-8, invalid escapes, unpaired surrogates, number grammar, trailing data and nesting boundary.
-- A subsequent change adds syntax validation of the manifest spans in all three golden WFS1 packages; that integration run is pending and must pass before Gate A is marked fully accepted.
+- Follow-up host run [46223361245](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223361245) passed syntax validation of all three golden manifest spans. ESP-IDF build run [46223298365](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223298365) also passed after the validator was added to the firmware component. These are host/build results only; no physical-board runtime or memory measurement has been performed.
 
 Not implemented by Gate A:
 - No manifest field extraction or semantic validation.
