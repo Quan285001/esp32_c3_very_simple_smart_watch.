@@ -316,7 +316,7 @@ void test_asset_count_scratch_and_range_rejections() {
 }
 
 void test_hash_callback_failure() {
-    const std::string layout = "{\\"objects\\":[]}";
+    const std::string layout = "{\"objects\":[]}";
     const auto bytes = make_package(make_empty_manifest(layout), layout, {}, 0);
     PackageView package{};
     assert(parse_package(bytes.data(), bytes.size(), sha256, nullptr, &package) == PackageError::kOk);
