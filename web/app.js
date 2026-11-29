@@ -697,7 +697,7 @@ async function buildWfsPackage(design){
  if(usesR1BitmapFont){
   if(typeof compatibilityModule.validateR1Design!=='function')throw Error('R1 renderer compatibility validator is unavailable; reload Watch Face Studio before uploading.');
   const r1Errors=compatibilityModule.validateR1Design(packageDesign);
-  if(r1Errors.length)throw Error('R1 rendering profile validation failed:\\n'+r1Errors.join('\\n'));
+  if(r1Errors.length)throw Error('R1 rendering profile validation failed:\n'+r1Errors.join('\\n'));
  }
  const compatibilityErrors=[...new Set(compatibilityModule.errors(packageDesign,effectiveCaps,availableAssetIds))];
  if(compatibilityErrors.length)throw Error('Firmware compatibility validation failed:\n'+compatibilityErrors.join('\n'));
