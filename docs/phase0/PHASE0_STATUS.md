@@ -398,9 +398,21 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 
 ## Gate D.7 — clock modes and text payload validation (2026-11-29)
 
-- **SOURCE + TEST CASES COMMITTED / CI VERIFICATION PENDING.**
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PASS.**
 - `clockMode` now accepts only the frontend's `analog`/`digital` pairing for the corresponding clock element; `hybrid` is rejected for the current firmware profile.
 - `timeFormat` is restricted to `12h` or `24h`. `showSeconds` and `showAmPm` require booleans and are digital-clock-only. AM/PM true requires 12-hour format; AM/PM false with 12-hour format is rejected, matching the browser compatibility gate.
 - `text` is limited to 256 decoded printable ASCII characters. JSON-escaped printable ASCII remains accepted; control escapes and non-ASCII text are rejected.
 - Source commit: [9bd4dad](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/9bd4dad0298add9272ad75314db073a478e90ca0). Test commit: [ec47eb1](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/ec47eb1728795ae54aa2e2eb3cb09ba19cee48ad).
-- CI host strict/sanitizer and ESP-IDF build have not yet been confirmed for these commits. Package Verify, mbedTLS callback, target resource measurements, BLE/storage/apply and physical-board tests remain pending.
+- Host strict + ASan/UBSan suites passed in [run 46241681344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46241681344). ESP-IDF build passed in [run 46241302873](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46241302873), source snapshot `5c8729f509ce10df1387298e325c61f3ddb15085` (compile/link only). Package Verify, mbedTLS callback, target resource measurements, BLE/storage/apply and physical-board tests remain pending.
+
+
+## Gate E — package-level Verify orchestrator (2026-11-29)
+
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PASS / TARGET MEASUREMENTS BLOCKED.**
+- Added `main/wfs/wfs1_package_verify.h/.cpp`. `verify_package()` runs envelope parsing/integrity, manifest/assets validation, then layout validation in that exact order. It returns the first failing stage and preserves the underlying typed error in `PackageVerifyDiagnostics`.
+- Output is zeroed before validation and remains empty on failure. The orchestrator performs no heap allocation, no file/storage writes and no package-buffer mutation. Caller supplies separate manifest-asset and layout-object workspaces.
+- `PackageVerifyView` contains non-owning views into the input package and caller workspaces; all backing memory must remain alive while the view is consumed.
+- Tests run the complete pipeline against all three existing golden packages. Negative tests force envelope, manifest-scratch and layout-scratch failures; assert exact stage/error reporting and cleared output; then reuse the same workspace through failure→failure→success.
+- Host strict + ASan/UBSan run [46241681344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46241681344) passed package-reader, manifest, layout, package-verify and JSON syntax suites.
+- ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build [46241302873](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46241302873) passed for source snapshot `5c8729f509ce10df1387298e325c61f3ddb15085` (compile/link only).
+- **Still open:** connect the actual ESP-IDF mbedTLS SHA-256 adapter; measure workspace size, peak stack, heap delta and CPU time on target; fuzz the complete pipeline; connect Verify to transfer gating only after those checks. BLE, storage, apply and physical-board behavior are not implemented or claimed by this gate.
