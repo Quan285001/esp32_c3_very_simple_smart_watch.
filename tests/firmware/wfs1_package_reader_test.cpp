@@ -91,10 +91,32 @@ void test_golden_fixture(
     assert(view.payload_sha256 == bytes.data() + 24);
 }
 
-void test_crc32_reference_vector() {
+uint32_t reference_crc32_bitwise(const uint8_t* data, size_t length) {
+    uint32_t crc = 0xffffffffU;
+    for (size_t i = 0; i < length; ++i) {
+        crc ^= data[i];
+        for (uint8_t bit = 0; bit < 8; ++bit) {
+            crc = (crc & 1U) != 0
+                      ? ((crc >> 1U) ^ 0xedb88320U)
+                      : (crc >> 1U);
+        }
+    }
+    return crc ^ 0xffffffffU;
+}
+
+void test_crc32_reference_vectors() {
     constexpr char input[] = "123456789";
     assert(crc32_ieee(
         reinterpret_cast<const uint8_t*>(input), sizeof(input) - 1) == 0xcbf43926U);
+    assert(crc32_ieee(nullptr, 0) == 0U);
+
+    std::vector<uint8_t> sample(4097);
+    for (size_t i = 0; i < sample.size(); ++i) {
+        sample[i] = static_cast<uint8_t>((i * 37U + (i >> 3U)) & 0xffU);
+    }
+    assert(crc32_ieee(sample.data(), sample.size()) ==
+           reference_crc32_bitwise(sample.data(), sample.size()));
+    assert(crc32_ieee(nullptr, 1) == 0U);
 }
 
 void test_invalid_inputs() {
@@ -161,7 +183,7 @@ void test_digest_rejections() {
 }  // namespace
 
 int main() {
-    test_crc32_reference_vector();
+    test_crc32_reference_vectors();
     test_golden_fixture("tests/fixtures/wfs-v1-golden.wfs", 943, 0, 277, 602, 0);
     test_golden_fixture("tests/fixtures/wfs-v1-golden-image.wfs", 1070, 1, 478, 520, 8);
     test_golden_fixture("tests/fixtures/wfs-v1-golden-multi-image.wfs", 1778, 2, 705, 993, 16);
