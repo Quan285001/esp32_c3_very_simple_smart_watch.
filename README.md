@@ -1,56 +1,11 @@
 # ESP32-C3 Smart Watch
 
-This repository contains the new ESP32-C3 Smart Watch project and its offline-first Watch Face Studio frontend.
+Offline-first Watch Face Studio and a new ESP32-C3 smartwatch firmware, developed from scratch in this repository.
 
-The firmware is being developed **from scratch** here. The previous firmware repository is not a code or architecture dependency.
+**Current state:** Phase 0 firmware foundation; not a complete watch. WFS1 validation and storage primitives exist, while BLE transfer, rendering and hardware validation remain incomplete.
 
-## Project layout
-
-- index.html, web/ — Watch Face Studio frontend (plain HTML, CSS and JavaScript).
-- shared/schemas/ — shared watch-face and device-profile JSON schemas.
-- main/ — ESP-IDF firmware application (currently Phase 0 framework prototype).
-- docs/phase0/ — hardware checklist and Phase 0 acceptance status.
-- docs/README.md — project-wide Markdown technical handbook; docs/handbook/ — detailed engineering references.
-- long_term_vision/ — long-term ideas, their prerequisites, research notes and decision history. These ideas do not automatically enter the active implementation plan.
-
-## Firmware baseline
-
-- Target: ESP32-C3.
-- Application/build system: ESP-IDF.
-- Arduino framework: Arduino-ESP32 as an ESP-IDF managed component.
-- Initial Phase 0 toolchain pin: ESP-IDF 5.3.2; Arduino-ESP32 3.1.2.
-- Hardware target: ESP32-C3 DevKitM-1 with GC9A01 240×240 round display.
-
-The framework prototype is not a complete watch firmware. It logs M0/M1 memory snapshots and suspends the smoke-test task after initialization. Display, BLE, storage, watch-face decoding and power-management modules are intentionally not implemented yet.
-
-## Build firmware
-
-Install ESP-IDF 5.3.2 and its supported toolchain, then from the repository root:
-
-    . "$IDF_PATH/export.sh"
-    idf.py set-target esp32c3
-    idf.py build
-
-The build downloads the pinned Arduino-ESP32 component through the ESP-IDF Component Manager. A matching GitHub Actions workflow builds the ESP32-C3 target on firmware-related changes.
-
-Do not flash a hardware build until the board revision, flash capacity and reset-time strapping behavior have been checked. See docs/phase0/HARDWARE_BOOT_CHECKLIST.md.
-
-## Run the frontend
-
-The frontend remains a static web application. Open index.html with a local static HTTP server (for example, VS Code Live Server). No frontend bundler is required.
-
-## Project Technical Handbook
-
-The project-wide technical guide is [docs/README.md](docs/README.md), a Markdown handbook with a linked multi-level table of contents. The detailed rendering engineering reference is [docs/handbook/RENDERING.md](docs/handbook/RENDERING.md). For a structured independent review, use [docs/handbook/AI_REVIEW_BRIEF.md](docs/handbook/AI_REVIEW_BRIEF.md).
-
-## Project handoff report
-
-For a portable summary of the current repository structure, implementation status, verification evidence, open tasks and guidance for other AI reviewers, see [docs/PROJECT_HANDOFF_REPORT.md](docs/PROJECT_HANDOFF_REPORT.md).
-
-## Architecture and verification
-
-The firmware follows the reviewed Architecture & Technical Specification v2.3. Development is gated by Phase 0 measurements and frontend WFS v1 source audit. Every implementation step must include build/test evidence, independent review and regression checks. Hardware-only checks are reported as BLOCKED until physically performed.
-
-## Long-term vision
-
-See [long_term_vision/README.md](long_term_vision/README.md) for the long-term idea index, shared idea template, status definitions and rules for promoting an idea into the active development plan. The vision workspace is intentionally separate from Phase 0 so future ambitions do not expand the current implementation scope by default.
+- **Start here:** [Project Technical Handbook](docs/README.md)
+- [Rendering specification](docs/handbook/RENDERING.md) · [AI review brief](docs/handbook/AI_REVIEW_BRIEF.md) · [Current handoff snapshot](docs/PROJECT_HANDOFF_REPORT.md)
+- **Firmware:** ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 managed component. Build with idf.py build after exporting the ESP-IDF environment.
+- **Frontend:** static HTML/CSS/JavaScript; open index.html through a local static HTTP server.
+- **Hardware:** ESP32-C3 DevKitM-1 + GC9A01 240×240 target. Do not flash or finalize partition sizing before checking the actual board and running esptool --chip esp32c3 -p PORT flash-id.
