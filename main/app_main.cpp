@@ -15,8 +15,8 @@ constexpr char kTag[] = "watch_boot";
 
 static_assert(sizeof(void*) == 4, "ESP32-C3 target must use 32-bit pointers");
 static_assert(
-    watch::wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes == 3392,
-    "WFS v1 maximum scratch budget changed; review target memory impact");
+    watch::wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes == 28480,
+    "WFS v1 streaming workspace budget changed; review target memory impact");
 
 void log_memory_snapshot(const char* checkpoint) {
     const size_t free_8bit = heap_caps_get_free_size(MALLOC_CAP_8BIT);
@@ -105,8 +105,8 @@ extern "C" void app_main(void) {
 
     ESP_LOGI(
         kTag,
-        "WFS1 maximum validation scratch arrays: %u bytes "
-        "(manifest assets + layout objects; excludes package input and stack)",
+        "WFS1 maximum streaming verification workspace: %u bytes "
+        "(JSON buffers + I/O chunk + asset/object records; excludes package input, descriptors and stack)",
         static_cast<unsigned>(
             watch::wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes));
 
