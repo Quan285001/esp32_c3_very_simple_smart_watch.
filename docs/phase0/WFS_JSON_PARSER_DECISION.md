@@ -1,6 +1,6 @@
 # WFS v1 manifest parser decision
 
-Status: Gate A syntax validator and Gate B manifest validator implemented and host/build tested; target runtime memory/performance remains unmeasured.
+Status: Gate A and Gate B implemented; Gate C boundary/adversarial host tests and ASan/UBSan pass; target runtime memory/performance remains unmeasured.
 Date: 2026-11-29
 
 ## Decision
@@ -104,3 +104,26 @@ Remaining boundary:
 - This validator does not parse the layout JSON's object/property schema, resolve each image object's `assetId`, reject unused asset records, or compare all `requiredCapabilities` with actual layout object types. Those checks belong to the next layout-validation gate.
 - The SHA callback used in host tests is OpenSSL EVP. Firmware mbedTLS integration is not yet connected.
 - No BLE transfer, storage, apply/rollback, runtime memory measurement or physical-board test is claimed.
+
+
+## Gate C — manifest validator boundary and adversarial tests — 2026-11-29
+
+Status: **C1 HOST PASS / C2 HOST SANITIZER PASS / C3 TARGET RESOURCE MEASUREMENTS BLOCKED**.
+
+The manifest test suite now checks:
+- Manifest size exactly 8,192 bytes (accepted) and 8,193 bytes (rejected).
+- Asset count 16 with exact 16-record scratch, 16 with only 15 records, and 17 assets against the protocol maximum.
+- Design ID and asset ID lengths at 64/65 characters.
+- Name length at 80/81 Unicode code points, including an escaped surrogate-pair emoji at the boundary.
+- 100 repeated failure→success cycles with the same workspace. A bad asset hash must clear the output view and scratch record; a subsequent valid package must succeed.
+- Every non-empty truncated prefix of a valid manifest must fail JSON syntax validation.
+
+CI:
+- Combined strict host + AddressSanitizer + UndefinedBehaviorSanitizer run [46235252396](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235252396) passed on commit `3e68eb285129509dcf361d289c0cfae53be22beb`.
+- Sanitizer flags: `-fsanitize=address,undefined -fno-omit-frame-pointer`; runtime options enable leak detection, strict string checks and halt-on-UB.
+- This is host evidence only. It does not establish ESP32-C3 stack usage, heap headroom, execution time or mbedTLS callback cost.
+
+Remaining Gate C work:
+- Measure stack high-water, free/largest heap before and after validation, and worst-case CPU time on the actual ESP32-C3.
+- Repeat measurements with the maximum supported manifest and 16 assets, using the intended caller-owned workspace placement.
+- Layout validation needs its own bounded/adversarial test suite before the full package verification path can be integrated.
