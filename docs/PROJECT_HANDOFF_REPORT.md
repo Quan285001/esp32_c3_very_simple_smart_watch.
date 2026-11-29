@@ -1594,7 +1594,7 @@ This addendum supersedes the older source snapshot for the files listed below. T
 
 ## Source hardening completed after the review of the four Phase 0 files
 
-Current source snapshot commit: `1d54a785285383dfdf50ef84efaa1820350b0bc7` on `firmware/phase0-foundation`.
+Current source snapshot commit: `1ec5a29908c5606a38d7e26fc4b70787b6f30641` on `firmware/phase0-foundation`. The later `1d54a785...` commit adds the final CRC test summary wording.
 
 | File | Current change | Verification / remaining limit |
 |---|---|---|
@@ -1622,7 +1622,8 @@ Pinned source:
 
 - Source changes are committed on `firmware/phase0-foundation`.
 - An isolated host sanity harness for the table-driven CRC algorithm and board GPIO constexpr checks passed with C++17 strict warnings. This is only a supplementary check; it did not execute the repository's complete golden-fixture host test suite.
-- GitHub Actions results for the repository's full host tests and ESP-IDF build have not yet been confirmed in this handoff snapshot. Do not mark CI PASS until the workflow result is inspected.
+- Full WFS1 C++ host tests: **PASS**, GitHub Actions run https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223016665 on commit `1d54a785285383dfdf50ef84efaa1820350b0bc7`. It passed all three golden packages, malformed-header cases and CRC32 reference cases under C++17 strict warnings.
+- ESP-IDF firmware build: **PASS** for the functional changes on runs https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46222874063 (commit `50bd3bc45c6716a93df339df8f6d5e8460eba010`) and https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46222790895 (commit `a91453aea87a74d61abcd90236bab666cc027f89`). Two later runs for the final comment/log-label-only commits `aab8de26...` and `1ec5a299...` were still in progress when this addendum was updated; their exact commit results are not yet claimed.
 - No hardware is connected. GPIO strapping, actual SPI transfers at 20 MHz, panel output, Arduino runtime startup, flash JEDEC capacity and BLE behavior remain BLOCKED / NOT TESTED.
 - The WFS1 manifest parser is still not implemented. The next functional gate remains Gate A syntax validation, then Gate B manifest semantics, then Gate C adversarial/capacity tests.
 
