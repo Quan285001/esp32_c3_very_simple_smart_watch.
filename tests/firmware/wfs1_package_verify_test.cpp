@@ -138,7 +138,7 @@ void test_workspace_reuse_after_stage_failures() {
            PackageVerifyError::kManifestFailure);
     assert(diagnostics.failed_stage == PackageVerifyStage::kManifest);
     assert(output.package.manifest_json == nullptr);
-    assert(storage.assets[0].asset_id[0] == '\\0');
+    assert(storage.assets[0].asset_id[0] == '\0');
 
     workspace.manifest.asset_capacity = kWfsV1MaximumAssets;
     workspace.layout.object_capacity = 0;
