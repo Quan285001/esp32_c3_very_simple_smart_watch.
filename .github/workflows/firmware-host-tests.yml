@@ -44,6 +44,19 @@ jobs:
       - name: Run golden-package and malformed-header tests
         run: /tmp/wfs1_package_reader_test
 
+      - name: Compile bounded manifest validator tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain/wfs \
+            main/wfs/wfs1_package_reader.cpp \
+            main/wfs/wfs1_json_validator.cpp \
+            main/wfs/wfs1_manifest_validator.cpp \
+            tests/firmware/wfs1_manifest_validator_test.cpp \
+            -lcrypto -o /tmp/wfs1_manifest_validator_test
+
+      - name: Run bounded manifest validator tests
+        run: /tmp/wfs1_manifest_validator_test
+
       - name: Compile bounded JSON syntax validator tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
