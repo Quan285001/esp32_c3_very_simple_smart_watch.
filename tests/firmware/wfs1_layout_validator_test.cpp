@@ -133,7 +133,7 @@ void test_image_reference_and_asset_usage() {
 void test_capability_and_type_specific_fields() {
     const std::string weather =
         "{\"id\":\"weather\",\"type\":\"weather\",\"name\":\"Weather\","
-        "\"weatherFields\":[\"temperature\",\"condition\"],"
+        "\"weatherFields\":[\"temperature\",\"condition\"],\"dataBinding\":{\"source\":\"temperature\"},"
         "\"transform\":{\"x\":0,\"y\":0,\"width\":80,\"height\":30}}";
     assert(validate(base("[" + weather + "]"),
                     kManifestCapabilityWeatherTemperature |
@@ -147,6 +147,41 @@ void test_capability_and_type_specific_fields() {
            LayoutError::kUnsupportedProperty);
 }
 
+
+
+void test_required_type_properties() {
+    const std::string digital =
+        "{\"id\":\"clock\",\"type\":\"digital-clock\",\"name\":\"Clock\","
+        "\"dataBinding\":{\"source\":\"time\"},"
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":100,\"height\":30}}";
+    assert(validate(base("[" + digital + "]"), kManifestCapabilityClockDigital) == LayoutError::kOk);
+
+    const std::string date =
+        "{\"id\":\"date\",\"type\":\"date\",\"name\":\"Date\","
+        "\"dataBinding\":{\"source\":\"date\"},"
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":100,\"height\":30}}";
+    assert(validate(base("[" + date + "]"), kManifestCapabilityDateBasic) == LayoutError::kOk);
+
+    std::string missing_text = text_object();
+    const size_t text_at = missing_text.find(",\"text\":\"Hello\"");
+    assert(text_at != std::string::npos);
+    missing_text.erase(text_at, std::string(",\"text\":\"Hello\"").size());
+    assert(validate(base("[" + missing_text + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    std::string missing_wave =
+        "{\"id\":\"wave\",\"type\":\"wave\",\"name\":\"Wave\","
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":20,\"height\":20}}";
+    assert(validate(base("[" + missing_wave + "]"), kManifestCapabilityWaveParametric) ==
+           LayoutError::kUnsupportedProperty);
+
+    std::string wrong_binding = digital;
+    wrong_binding.replace(wrong_binding.find("\"source\":\"time\""),
+                          std::string("\"source\":\"time\"").size(),
+                          "\"source\":\"date\"");
+    assert(validate(base("[" + wrong_binding + "]"), kManifestCapabilityClockDigital) ==
+           LayoutError::kUnsupportedProperty);
+}
 
 void test_duplicate_keys_and_type_order() {
     std::string duplicate = text_object();
@@ -233,6 +268,7 @@ int main() {
     test_object_limit_and_scratch();
     test_image_reference_and_asset_usage();
     test_capability_and_type_specific_fields();
+    test_required_type_properties();
     test_duplicate_keys_and_type_order();
     test_asset_dedup_and_unsupported_combinations();
     test_failure_clears_output();
