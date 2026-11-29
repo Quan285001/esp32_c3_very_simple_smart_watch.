@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const compatibility = require('../../web/device-compatibility.js');
 
@@ -108,4 +110,21 @@ test('rejects contradictory weather and upload fields', () => {
   assert.throws(() => compatibility.validateCapabilities(validCapabilities({ upload: true, stage: 64 })), RangeError);
   assert.throws(() => compatibility.validateCapabilities(validCapabilities({ upload: true, json: 0 })), RangeError);
   assert.throws(() => compatibility.validateCapabilities(validCapabilities({ upload: false, stage: 65 })), RangeError);
+});
+
+test('checked-in JSON Schema matches the strict runtime capability field set', () => {
+  const schemaPath = path.join(__dirname, '../../shared/schemas/wfs-v1-capabilities.schema.json');
+  const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
+  const expected = [
+    'v','upload','pid','cw','ch','cs','bw','bh','obj','assets','json',
+    'img','stage','el','wc'
+  ];
+  assert.equal(schema.additionalProperties, false);
+  assert.deepEqual(schema.required, expected);
+  assert.deepEqual(Object.keys(schema.properties).sort(), [...expected].sort());
+  assert.equal(schema.properties.v.const, 1);
+  assert.equal(schema.properties.cw.const, 240);
+  assert.equal(schema.properties.ch.const, 240);
+  assert.equal(schema.properties.cs.const, 'circle');
+  assert.equal(schema.properties.assets.maximum, 65535);
 });
