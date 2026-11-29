@@ -13,6 +13,11 @@ namespace {
 
 constexpr char kTag[] = "watch_boot";
 
+static_assert(sizeof(void*) == 4, "ESP32-C3 target must use 32-bit pointers");
+static_assert(
+    watch::wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes == 3392,
+    "WFS v1 maximum scratch budget changed; review target memory impact");
+
 void log_memory_snapshot(const char* checkpoint) {
     const size_t free_8bit = heap_caps_get_free_size(MALLOC_CAP_8BIT);
     const size_t largest_8bit = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
