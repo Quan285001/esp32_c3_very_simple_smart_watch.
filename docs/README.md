@@ -1,0 +1,517 @@
+# Project Technical Handbook — ESP32-C3 Smart Watch
+
+> **Branch:** `firmware/phase0-foundation`  
+> **Snapshot:** 2026-11-29  
+> **Purpose:** Project-wide technical guide and navigation index.  
+> **Evidence rule:** Source implementation, host tests, CI build/link, design proposals and hardware verification are separate evidence levels.
+
+This is the canonical Markdown handbook for the repository. GitHub automatically generates heading anchors, so the table of contents links directly to each chapter. The handbook explains the project and points to authoritative engineering references; it does not replace source code, test logs or hardware evidence.
+
+## Table of contents
+
+- [01. Tổng quan dự án](#tổng-quan-dự-án)
+- [02. Nguyên tắc và ưu tiên kỹ thuật](#nguyên-tắc-và-ưu-tiên-kỹ-thuật)
+- [03. Phần cứng và cấu hình](#phần-cứng-và-cấu-hình)
+- [04. Cấu trúc repository](#cấu-trúc-repository)
+- [05. Kiến trúc phần mềm](#kiến-trúc-phần-mềm)
+- [06. Luồng khởi động và vận hành](#luồng-khởi-động-và-vận-hành)
+- [07. Watch Face Studio và WFS1](#watch-face-studio-và-wfs1)
+- [08. Rendering parity: Web and ESP32](#rendering-parity-web-and-esp32)
+- [09. Lưu trữ và phục hồi](#lưu-trữ-và-phục-hồi)
+- [10. Kết nối và truyền dữ liệu](#kết-nối-và-truyền-dữ-liệu)
+- [11. Tài nguyên, hiệu năng và năng lượng](#tài-nguyên-hiệu-năng-và-năng-lượng)
+- [12. Kiểm thử và bằng chứng](#kiểm-thử-và-bằng-chứng)
+- [13. Quy trình phát triển và bảo trì](#quy-trình-phát-triển-và-bảo-trì)
+- [14. Quyết định kỹ thuật và lịch sử](#quyết-định-kỹ-thuật-và-lịch-sử)
+- [15. Hướng dẫn Gemini, Meta và reviewer](#hướng-dẫn-gemini-meta-và-reviewer)
+- [16. Thuật ngữ](#thuật-ngữ)
+
+---
+
+# ESP32-C3 Smart Watch Project Technical Handbook
+
+Sổ tay kỹ thuật mô tả mục tiêu, cấu trúc mã nguồn, kiến trúc, luồng dữ liệu, quyết định thiết kế, trạng thái triển khai và cách xác minh dự án.
+
+**Đọc trạng thái trước khi kết luận.** Tài liệu phân biệt rõ phần đã có trong source, phần mới được build/test, phần chỉ là thiết kế và phần còn chờ phần cứng. Một bản thiết kế không phải bằng chứng triển khai.
+
+**CHƯƠNG 01**
+
+## Tổng quan dự án
+
+Dự án xây dựng một đồng hồ thông minh cá nhân dựa trên ESP32-C3, màn hình tròn GC9A01 240×240 và ứng dụng Watch Face Studio chạy offline-first trên trình duyệt. Người dùng thiết kế mặt đồng hồ trên Web, đóng gói thiết kế, sau đó trong tương lai truyền gói đó đến firmware để hiển thị trên thiết bị.
+
+### Mục tiêu sản phẩm
+
+- Watch Face Studio hoạt động offline, không yêu cầu tài khoản hoặc dịch vụ cloud.
+
+- Firmware nhẹ, ổn định, dễ bảo trì và tiết kiệm pin trên ESP32-C3 không có PSRAM.
+
+- Thiết kế được xem trong Device Preview phải được tái tạo trên màn hình thiết bị với độ chính xác pixel cao nhất trong phạm vi tính năng được hỗ trợ.
+
+- Quy trình truyền, xác minh, lưu trữ và áp dụng mặt đồng hồ phải có khả năng phục hồi; mặt đang hoạt động không bị phá hủy bởi gói lỗi.
+
+### Phạm vi hiện tại
+
+**Firmware**
+PHASE 0
+
+Nền tảng ESP-IDF, WFS validation và một số storage primitives; chưa phải firmware đồng hồ hoàn chỉnh.
+
+**Web Studio**
+SOURCE EXISTS
+
+Ứng dụng HTML/CSS/JS và exporter WFS1; preview hiện chưa dùng shared raster core.
+
+**Thiết bị**
+HARDWARE PENDING
+
+Boot, flash, panel, BLE và hiệu năng thực tế chưa được xác minh trên board trong giai đoạn này.
+
+Nguồn: [README](../README.md) · [Project handoff report](PROJECT_HANDOFF_REPORT.md) · [Phase 0 status](phase0/PHASE0_STATUS.md)
+
+**CHƯƠNG 02**
+
+## Nguyên tắc và ưu tiên kỹ thuật
+
+1. Độ ổn định và khả năng phục hồi: lỗi gói dữ liệu hoặc lỗi cập nhật không được làm mất mặt đồng hồ đang hoạt động.
+2. Tiết kiệm tài nguyên: RAM, Flash, CPU, stack và năng lượng đều là ngân sách hữu hạn.
+3. Dễ tìm, dễ hiểu, dễ sửa: module và tài liệu phải có trách nhiệm rõ ràng; không chia nhỏ hoặc trừu tượng hóa khi chưa có lợi ích thực tế.
+4. Đúng bằng chứng: phân biệt source inspection, host test, CI build và kiểm thử phần cứng.
+5. Không over-engineering: bảo mật ở mức cơ bản, thực dụng; chỉ thêm cơ chế phức tạp khi có nhu cầu cụ thể.
+6. Không đóng băng giả định: công nghệ hoặc kiến trúc đang thử nghiệm phải được ghi là candidate cho đến khi có kết quả.
+
+**Thứ tự ưu tiên:** hoạt động mượt và tin cậy → nhẹ tài nguyên và tiết kiệm pin → dễ bảo trì/phát triển → bảo vệ cơ bản phù hợp. Không hy sinh các ưu tiên đầu cho tính năng chưa chứng minh được giá trị.
+
+Firmware mới được phát triển từ đầu trong repository này. Repository firmware cũ chỉ có thể dùng làm tài liệu tham chiếu phần cứng/cấu hình; không được sao chép hoặc kế thừa code và kiến trúc firmware cũ.
+
+**CHƯƠNG 03**
+
+## Phần cứng và cấu hình
+
+| Thành phần | Thông tin | Trạng thái |
+| --- | --- | --- |
+| MCU | ESP32-C3, single-core RISC-V, tối đa 160 MHz, internal SRAM; không giả định có PSRAM. | Target |
+| Board | ESP32-C3 DevKitM-1 | Target, cần xác minh board revision |
+| Display | GC9A01, round 240×240, RGB565, SPI | Driver/runtime chưa tích hợp vào nhánh chính |
+| SPI pins | SCLK GPIO4 · MOSI GPIO6 · CS GPIO7 · DC GPIO2 · RST GPIO3 | Provisional; kiểm tra strap/reset trên board |
+| BOOT | GPIO9 | Phải giữ đúng hành vi boot/reset |
+| MISO | Không dùng cho panel hiện tại | Optional / unused |
+
+### Ràng buộc cần lưu ý
+
+- GPIO12–17 gắn với SPI flash nội bộ, không dùng làm GPIO thông thường.
+
+- GPIO2, GPIO8, GPIO9 có liên quan strapping; GPIO2 đang được dự kiến dùng làm DC và GPIO9 là BOOT. Phải đo mức điện áp lúc reset.
+
+- GPIO18/19 liên quan USB D−/D+; GPIO20/21 UART0 RX/TX; GPIO4–7 cần xem xét multiplexing/JTAG và cấu hình board thực tế.
+
+- Clock SPI 20 MHz là mức bring-up ban đầu được ghi trong board configuration; chưa phải kết quả benchmark tối ưu.
+
+**Chưa chốt flash/partition.** Trước khi flash hoặc quyết định partition cuối cùng, đọc dung lượng flash thực tế bằng `esptool --chip esp32c3 -p PORT flash-id`. Không suy luận dung lượng board từ cấu hình mặc định của CI.
+
+[Board configuration](phase0/BOARD_CONFIGURATION.md) · [Hardware preflight](phase0/HARDWARE_PREFLIGHT.md) · [Boot checklist](phase0/HARDWARE_BOOT_CHECKLIST.md)
+
+**CHƯƠNG 04**
+
+## Cấu trúc repository
+
+Bản đồ dưới đây mô tả các khu vực chính. Luôn đối chiếu cây file thực tế của branch trước khi sửa; đây không phải danh sách đầy đủ mọi file.
+
+```
+/
+├── README.md                 # Entry point ngắn cho GitHub
+├── index.html                # Watch Face Studio entry
+├── web/                      # Frontend logic, styles, compatibility, WFS export
+├── shared/schemas/           # JSON schemas dùng chung
+├── main/                     # ESP-IDF firmware component
+│   ├── app_main.cpp          # Application entry / current smoke path
+│   ├── include/              # Board configuration and public headers
+│   ├── wfs/                  # WFS1 parsing, validation, verification, source adapters
+│   └── storage/              # LittleFS, metadata, NVS session, staging primitives
+├── tests/firmware/           # Host-side C++ tests
+├── docs/
+│   ├── handbook/             # HTML technical handbook (this book)
+│   ├── phase0/               # Phase 0 specifications, audits and gates
+│   ├── security/             # Lightweight security policy
+│   └── PROJECT_HANDOFF_REPORT.md
+├── long_term_vision/         # Future ideas, not an active backlog
+└── .github/workflows/        # CI build and host-test workflows
+```
+
+### Frontend entry points
+
+- `index.html` is the app entry, not a generated build output.
+
+- `web/app.js` contains the application logic, preview construction and WFS package export path.
+
+- `web/` also contains CSS, device compatibility logic and related frontend modules; inspect current imports before editing.
+
+- No React/Vue/Vite build pipeline is assumed; the frontend is plain HTML/CSS/JavaScript.
+
+### Firmware entry points
+
+- `main/CMakeLists.txt` registers the firmware component sources and dependencies.
+
+- `main/app_main.cpp` owns the current ESP-IDF application startup path.
+
+- `main/wfs/` and `main/storage/` contain the implemented foundations described in later chapters.
+
+[Repository root](../) · [Firmware component registration](../main/CMakeLists.txt) · [Frontend app source](../web/app.js)
+
+**CHƯƠNG 05**
+
+## Kiến trúc phần mềm
+
+### Phân vùng trách nhiệm
+
+**Watch Face Studio**
+HTML · CSS · JS
+Design model / editor
+
+↓
+
+**WFS1 exporter**
+Header + JSON + binary assets
+
+⇢
+
+**Transport layer**
+BLE transfer — planned integration
+
+↓
+
+**Firmware WFS verifier**
+Envelope · manifest · layout · hashes
+
+↓
+
+**Design Runtime + Rasterizer**
+Not implemented yet
+
+↓
+
+**GC9A01 display adapter**
+Not implemented in active path
+
+Sơ đồ mô tả pipeline sản phẩm dự kiến; các node có nhãn planned/not implemented không được hiểu là code đã tồn tại.
+
+### Firmware boundaries
+
+- **Application:** điều phối startup và vòng đời các subsystem.
+
+- **WFS package layer:** đọc envelope, kiểm tra manifest/layout, xác minh hash; không vẽ màn hình.
+
+- **Storage layer:** LittleFS/VFS source, metadata codec/store/NVS session và staging primitive; chưa đồng nghĩa với A/B apply lifecycle hoàn chỉnh.
+
+- **Rendering layer:** Design Runtime, rasterizer và display adapter là workstream tiếp theo; chưa có trong main build.
+
+- **Connectivity:** BLE transfer/session tích hợp còn chờ; BLE phải tắt ngoài phiên do người dùng chủ động yêu cầu.
+
+### Nguyên tắc phụ thuộc
+
+Renderer không sở hữu BLE, NVS, LittleFS hay vòng đời driver. Display adapter sở hữu giao tiếp panel/SPI/DMA. Các module nên giao tiếp qua API hẹp, dữ liệu có giới hạn và ownership/lifetime được ghi rõ.
+
+**CHƯƠNG 06**
+
+## Luồng khởi động và vận hành
+
+### Hiện trạng startup
+
+Nhánh hiện tại là Phase 0 framework/storage/WFS foundation. `app_main()` khởi tạo Arduino component theo cấu hình ESP-IDF, thực hiện smoke checks và metadata session read-only. Luồng smoke test hiện tại không phải runtime của smartwatch hoàn chỉnh; task smoke có hành vi suspend tạm thời theo tài liệu Phase 0.
+
+### Luồng sản phẩm mục tiêu (chưa tích hợp)
+
+1. Khởi tạo nền tảng và kiểm tra cấu hình board.
+2. Khởi tạo storage an toàn, không tự động format hoặc erase khi lỗi.
+3. Đọc metadata và xác định face slot hợp lệ; nếu không có face hợp lệ thì dùng fallback độc lập.
+4. Khởi tạo display và render face hiện hành.
+5. Khởi tạo các dịch vụ cần thiết theo chính sách năng lượng; BLE mặc định OFF.
+6. Khi người dùng chủ động bắt đầu transfer, bật BLE cho session, nhận và xác minh gói, publish vào inactive slot rồi áp dụng có kiểm soát.
+7. Khi session kết thúc, tắt BLE; runtime cập nhật dynamic state và quản lý sleep.
+
+**Không nhầm roadmap với implementation.** Các bước từ chọn face đến render, transfer/apply và power lifecycle vẫn cần code và xác minh trên thiết bị.
+
+**CHƯƠNG 07**
+
+## Watch Face Studio và WFS1
+
+Watch Face Studio lưu thiết kế dưới dạng declarative model. WFS1 là container/transport package candidate, không phải một renderer và không tự đảm bảo visual parity.
+
+### WFS1 package shape
+
+```
+WFS1 package
+├── 64-byte binary header
+├── JSON manifest
+├── JSON layout
+└── binary assets (for example RGB565 image payloads)
+```
+
+Header/section integrity, payload hash, manifest, asset metadata và layout semantics được kiểm tra qua các lớp validator. Firmware sử dụng bounded buffers và streaming source thay vì yêu cầu giữ toàn bộ gói lớn trong RAM.
+
+### Đã có trong source (theo audit)
+
+- WFS1 envelope/package reader và CRC32.
+
+- Bounded JSON syntax validator, manifest/assets validator và layout validator.
+
+- Package Verify orchestrator và mbedTLS SHA-256 adapter.
+
+- Streaming PackageSource và POSIX/VFS descriptor adapter.
+
+- POSIX/VFS staging writer với kiểm tra offset/length, fsync/fstat finalization.
+
+- Exporter-generated golden packages cho text-only, one-image và multi-image layouts.
+
+### Chưa được suy diễn là hoàn chỉnh
+
+- BLE Stop-and-Wait transfer runtime và ACK handling.
+
+- End-to-end staging → verify → inactive slot → metadata commit → apply/rollback.
+
+- Design Runtime chuyển layout thành render scene.
+
+- Rendering ra GC9A01 và parity với Web preview.
+
+[WFS v1 audit](phase0/WFS_V1_AUDIT.md) · [Parser decision](phase0/WFS_JSON_PARSER_DECISION.md) · [Storage design](phase0/STORAGE_DESIGN.md)
+
+**CHƯƠNG 08**
+
+## Rendering parity: Web and ESP32
+
+**Yêu cầu sản phẩm cốt lõi:** những gì được thiết kế và nhìn thấy trong Device Preview phải được tái tạo trên màn hình ESP32-C3 giống hệt nhất có thể trong phạm vi tính năng được hỗ trợ. Chỉ giống bố cục hoặc gần đúng là chưa đủ.
+
+### Parity contract
+
+Contract bao gồm tọa độ và rounding, clipping, z-order, transform/anchor/rotation/opacity, geometry/stroke, glyph metrics/baseline/spacing, image crop/scale/sampling, RGB565 conversion/byte order, alpha compositing, background restoration, dynamic values và không để stale pixels sau cập nhật.
+
+Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffer RGB565 240×240 giống byte-for-byte trên Web và native renderer cho tập tính năng exact-match. Khác biệt do panel vật lý phải tách khỏi khác biệt framebuffer.
+
+### Audit hiện tại
+
+- Web preview dùng DOM/CSS, SVG cho analog/shape, Canvas 2D cho wave và browser font/layout cho text.
+
+- Firmware có WFS parsing/validation và storage primitives, nhưng chưa có scene renderer, Design Runtime, GC9A01 rendering path hoặc Web-vs-native golden framebuffer suite.
+
+- Do đó rendering parity hiện là NOT IMPLEMENTED.
+
+### Hướng nghiên cứu
+
+Ưu tiên prototype rasterization core C/C++ do dự án sở hữu, build WebAssembly cho Web preview và native C++ cho firmware/host test. Đây là candidate cần đo WASM bundle, build complexity, Flash/RAM/stack/CPU trên ESP32-C3. Nếu không phù hợp, hai renderer riêng phải tuân theo cùng Rendering Specification và cùng golden-image suite. Không nhúng JavaScript engine chỉ để đạt pixel parity.
+
+### Roadmap
+
+1. R0 — source audit: SOURCE-INSPECTED.
+2. R1 — Rendering Specification + feature matrix: NOT STARTED.
+3. R2 — shared-core feasibility prototype: NOT STARTED.
+4. R3 — raster core, font/image assets: NOT STARTED.
+5. R4 — Web preview migration: NOT STARTED.
+6. R5 — firmware Design Runtime, renderer, GC9A01: NOT STARTED.
+7. R6 — dynamic behavior, hardware and performance validation: NOT STARTED.
+
+[Rendering specification and work plan](handbook/RENDERING.md) · [Display benchmark plan](phase0/DISPLAY_BENCHMARK.md)
+
+**CHƯƠNG 09**
+
+## Lưu trữ và phục hồi
+
+### Phân chia dữ liệu
+
+- **LittleFS:** dự kiến lưu package/face files; mount adapter có policy không auto-format.
+
+- **NVS:** lưu metadata nhỏ, dùng namespace `watch_face` và hai key độc lập cho hai bản metadata.
+
+- **Staging:** nhận package vào file tạm, finalize/fsync rồi verify trước khi publish.
+
+### Đã có trong source
+
+- LittleFS volume adapter và host tests cho ownership/idempotency/error handling.
+
+- Active-face metadata codec (record 308 byte), generation comparison và two-copy store state machine.
+
+- ESP-IDF NVS backend và metadata session lifecycle; app startup hiện load metadata read-only, không ghi default và không tự erase NVS.
+
+- POSIX/VFS source và staging writer primitives.
+
+### Còn thiếu / chưa xác minh
+
+- Physical LittleFS mount/read/write và flash persistence.
+
+- Full slot manager, commit/apply/rollback lifecycle.
+
+- Power-cut recovery trên board và flash wear/timing.
+
+- Partition layout cuối cùng sau khi biết flash capacity.
+
+[Storage design](phase0/STORAGE_DESIGN.md) · [Security design](security/SECURITY_DESIGN.md)
+
+**CHƯƠNG 10**
+
+## Kết nối và truyền dữ liệu
+
+BLE là transport dự kiến cho WFS transfer, nhưng chưa được tích hợp end-to-end trong runtime hiện tại. BLE phải OFF sau khi boot hoàn tất và chỉ được bật trong phiên transfer do người dùng chủ động bắt đầu.
+
+### Protocol direction
+
+- Stop-and-Wait để giới hạn dữ liệu đang chờ và đơn giản hóa flow control.
+
+- Chunk payload giới hạn theo ATT MTU và protocol overhead; mức tối đa dự kiến 216 byte khi MTU đủ lớn.
+
+- ACK chỉ sau khi chunk được chấp nhận và ghi đầy đủ vào VFS writer; ACK hiện không phải cam kết fsync từng chunk.
+
+- Duplicate cùng sequence và cùng bytes không được ghi lặp; sequence reuse với payload khác phải báo lỗi; out-of-order yêu cầu sequence mong đợi.
+
+- Retry exhaustion kết thúc session, staging bị bỏ và active face phải được giữ nguyên.
+
+Các quy tắc trên là protocol contract/planning; chưa chứng minh BLE runtime, điện thoại/browser interoperability hoặc target timing.
+
+**CHƯƠNG 11**
+
+## Tài nguyên, hiệu năng và năng lượng
+
+- ESP32-C3 không có PSRAM theo cấu hình mục tiêu; mọi buffer cần bounded và có ngân sách.
+
+- WFS streaming workspace được ghi nhận 28,480 bytes theo ABI ESP32-C3; đây chưa gồm task stack, package storage và mọi runtime overhead.
+
+- Ưu tiên tile/scanline rendering, không dùng full framebuffer 240×240 mặc định nếu chưa có benchmark chứng minh phù hợp.
+
+- DMA buffer ownership phải rõ: FREE → COMPOSING → IN_FLIGHT → FREE; chỉ hoàn tất giao dịch mới cho phép tái sử dụng buffer.
+
+- Đo render-only, SPI-only và combined; theo dõi median/P95/max, free heap, largest block, minimum heap, stack high-water và DMA heap.
+
+- BLE OFF ngoài transfer session; sleep policy chỉ chốt sau khi có runtime và đo phần cứng.
+
+[Display benchmark](phase0/DISPLAY_BENCHMARK.md) · [Phase 0 measurements and gates](phase0/PHASE0_STATUS.md)
+
+**CHƯƠNG 12**
+
+## Kiểm thử và bằng chứng
+
+### Phân loại bằng chứng
+
+| Loại | Chứng minh được | Không chứng minh được |
+| --- | --- | --- |
+| Source inspection | Logic, API, giới hạn và cấu trúc được thấy trong code | Code chạy đúng trên target |
+| Host tests | Behavior trong môi trường host; có thể kèm sanitizer | ESP-IDF integration hoặc peripheral behavior |
+| ESP-IDF CI build | Compile/link với toolchain và dependency đã pin | Boot, GPIO, SPI, flash persistence, timing |
+| Hardware test | Behavior thực tế trên board được thử | Không tự động chứng minh mọi board/revision hoặc mọi điều kiện |
+
+### Quy tắc báo cáo
+
+- Dùng PASS / FAIL / INCOMPLETE / BLOCKED theo từng gate.
+
+- Ghi commit SHA, workflow run, test suite và phạm vi test.
+
+- Không dùng “tested on hardware” nếu không có board run/log/evidence.
+
+- Không kết luận “zero defects”; nêu phạm vi đã kiểm tra và phần còn rủi ro.
+
+CI status và kết quả phải được đọc từ run tương ứng; nội dung handbook không thay thế workflow logs.
+
+**CHƯƠNG 13**
+
+## Quy trình phát triển và bảo trì
+
+1. Xác định mục tiêu nhỏ, file/module bị ảnh hưởng và điều kiện chấp nhận.
+2. Đọc source, API callers, build registration, schema/protocol và test liên quan trước khi sửa.
+3. Thực hiện thay đổi có phạm vi giới hạn; giữ ownership, lifetime, bounds và error handling rõ ràng.
+4. Chạy test gần nhất trước, sau đó chạy regression suites và ESP-IDF build phù hợp.
+5. Đọc lại diff, tìm stale references, duplicate logic, unreachable paths và mismatch giữa docs/schema/code.
+6. Cập nhật handbook/chuyên đề nếu thay đổi kiến trúc, API, trạng thái hoặc quyết định.
+7. Báo cáo kết quả với commit/run evidence và các hạng mục BLOCKED.
+
+### Quy tắc tài liệu
+
+- Handbook là điểm vào và bản đồ tổng thể; tài liệu chuyên đề giữ thông tin chi tiết có tính chuẩn tắc.
+
+- `README.md` ở root giữ ngắn, giới thiệu và trỏ đến handbook.
+
+- Không sao chép nguyên văn nội dung dài giữa handoff và handbook; handoff là snapshot bàn giao, handbook là tài liệu điều hướng/giải thích.
+
+- Khi có thay đổi, cập nhật trạng thái và liên kết; không để hai nguồn có cùng vai trò nhưng khác nội dung.
+
+**CHƯƠNG 14**
+
+## Quyết định kỹ thuật và lịch sử
+
+| Chủ đề | Quyết định hiện tại | Trạng thái |
+| --- | --- | --- |
+| Firmware framework | ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 managed component, app_main sở hữu startup. | Baseline Phase 0 |
+| Storage | LittleFS cho file package; NVS cho metadata nhỏ; không auto-format/erase khi lỗi. | Source foundation; hardware pending |
+| WFS1 | Binary envelope + JSON manifest/layout + binary assets; bounded streaming verification. | Validation implemented; transfer/apply pending |
+| Rendering | Đánh giá shared C/C++ raster core build WASM + native; fallback conformant renderers theo spec. | Candidate, not frozen |
+| Embedded JS engine | Không chọn làm giải pháp chính cho pixel parity. | RENDER-001 deferred |
+| Fonts | Shared bitmap font assets là hướng nghiên cứu; converter/tool chưa được chọn. | Idea |
+| Security | Baseline nhẹ cho thiết bị cá nhân; không thêm encryption/key management nặng khi chưa có nhu cầu. | Policy |
+
+[Security policy](security/SECURITY_DESIGN.md) · [Long-term vision index](../long_term_vision/README.md)
+
+**CHƯƠNG 15**
+
+## Hướng dẫn Gemini, Meta và reviewer
+
+Reviewer nên đánh giá repository ở branch được chỉ rõ, không chỉ dựa trên tài liệu. Ưu tiên phát hiện sai lệch giữa mô tả và code, rủi ro tích lũy, complexity không cần thiết và thiếu test.
+
+### Phạm vi review đề nghị
+
+1. Đối chiếu kiến trúc trong handbook với source tree, dependency graph và CMake registration.
+2. Rà soát ownership/lifetime của non-owning views, caller-owned workspaces, file descriptor và storage session.
+3. Kiểm tra bounds, integer overflow, error propagation, retry behavior và failure recovery.
+4. Đánh giá RAM/stack/Flash/CPU của WFS validators và storage path; phân biệt host estimates với target measurements.
+5. Kiểm tra schema ↔ frontend exporter ↔ firmware validator consistency.
+6. Đánh giá roadmap rendering parity: feature matrix, shared core feasibility, font/image pipeline và golden tests.
+7. Chỉ ra module/file có thể đơn giản hóa hoặc gộp; tránh đề xuất abstraction chung chung.
+8. Đề xuất test cụ thể và thứ tự triển khai theo mức độ rủi ro/giá trị.
+
+[Mở AI Review Brief](handbook/AI_REVIEW_BRIEF.md) — checklist và định dạng báo cáo dành cho Gemini, Meta hoặc reviewer độc lập.
+
+### Định dạng phản hồi mong muốn
+
+- **Critical:** lỗi có thể gây mất dữ liệu, crash, sai hiển thị nghiêm trọng hoặc chặn build.
+
+- **High:** thiết kế/logic có rủi ro lớn hoặc thiếu kiểm chứng quan trọng.
+
+- **Medium:** maintainability, performance hoặc coverage có thể cải thiện.
+
+- **Low:** cleanup, naming, documentation và tối ưu nhỏ.
+
+Với mỗi finding, yêu cầu reviewer ghi file/symbol/đường dẫn code, tình huống tái hiện, tác động, bằng chứng và đề xuất sửa tối thiểu. Không chấp nhận nhận xét kiểu “nên tối ưu memory” nếu không chỉ ra allocation/buffer/stack cụ thể.
+
+**CHƯƠNG 16**
+
+## Thuật ngữ
+
+**WFS1** — Container format cho watch-face package; gồm header nhị phân, manifest/layout JSON và binary assets.
+
+**RGB565** — Pixel format 16-bit dùng cho màn hình; 5 bit đỏ, 6 bit xanh lá, 5 bit xanh dương.
+
+**Framebuffer** — Vùng dữ liệu pixel hoàn chỉnh hoặc vùng pixel được render để gửi ra display.
+
+**Golden image** — Output tham chiếu xác định từ scene/state cố định, dùng để so sánh pixel và hash.
+
+**WASM** — WebAssembly; target biên dịch có thể chạy trong browser sandbox.
+
+**DMA** — Direct Memory Access; cơ chế truyền dữ liệu phần cứng mà không cần CPU copy từng byte.
+
+**LittleFS** — Filesystem dành cho embedded flash.
+
+**NVS** — Non-Volatile Storage của ESP-IDF, phù hợp metadata/key-value nhỏ.
+
+**Non-owning view** — Struct giữ con trỏ/span đến dữ liệu do caller sở hữu; dữ liệu gốc phải còn sống và không bị sửa trong thời gian view được dùng.
+
+**Stop-and-Wait** — Protocol chỉ cho phép một chunk đang chờ ACK tại một thời điểm.
+
+Project Technical Handbook · ESP32-C3 Smart Watch
+
+Đây là bản đồ kỹ thuật sống; đối chiếu source, test logs và trạng thái branch trước khi thực hiện thay đổi.
+[↑ Về đầu trang](#top)
+
+---
+
+## Related engineering documents
+
+- [Rendering Specification & Engineering Plan](handbook/RENDERING.md) — normative rendering parity contract, feature matrix, candidate shared raster core, resource constraints and R0–R6 gates.
+- [AI Review Brief](handbook/AI_REVIEW_BRIEF.md) — mandatory review scope, evidence rules and response format.
+- [Project Handoff Report](PROJECT_HANDOFF_REPORT.md) — detailed implementation snapshot and historical evidence.
+- [Phase 0 Status](phase0/PHASE0_STATUS.md) — current phase gates and CI evidence.
+- [WFS v1 Audit](phase0/WFS_V1_AUDIT.md) — frontend protocol and package contract audit.
