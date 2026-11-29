@@ -213,7 +213,6 @@ void test_root_contract_rejections() {
     std::string unknown = valid;
     unknown.insert(1, "\"future\":0,");
     expect("malformed manifest JSON", "{\"packageFormatVersion\":1,}", layout, {},
-    expect("malformed manifest JSON", "{\\"packageFormatVersion\\":1,}", layout, {},
            0, ManifestError::kJsonSyntax);
     std::string wrong_version = valid;
     wrong_version.replace(wrong_version.find("\"packageFormatVersion\":1") ,
