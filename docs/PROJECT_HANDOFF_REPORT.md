@@ -1594,7 +1594,7 @@ This addendum supersedes the older source snapshot for the files listed below. T
 
 ## Source hardening completed after the review of the four Phase 0 files
 
-Current source snapshot commit: `1ec5a29908c5606a38d7e26fc4b70787b6f30641` on `firmware/phase0-foundation`. The later `1d54a785...` commit adds the final CRC test summary wording.
+Current source snapshot commit: `1d54a785285383dfdf50ef84efaa1820350b0bc7` on `firmware/phase0-foundation`; it includes the final app_main log label, board pin notes, CRC implementation and expanded host tests.
 
 | File | Current change | Verification / remaining limit |
 |---|---|---|
