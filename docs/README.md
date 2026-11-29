@@ -301,10 +301,10 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 ### Roadmap
 
 1. R0 — source audit: SOURCE-INSPECTED.
-2. R1 — Rendering Specification + feature matrix: NOT STARTED.
-3. R2 — shared-core feasibility prototype: NOT STARTED.
-4. R3 — raster core, font/image assets: NOT STARTED.
-5. R4 — Web preview migration: NOT STARTED.
+2. R1 — chốt semantics và feature matrix cho solid background, bitmap-font text, filled rectangle/circle và RGB565: NOT STARTED.
+3. R2 — prototype native + WASM chỉ với subset R1, kiểm tra framebuffer byte-for-byte và đo chi phí: NOT STARTED.
+4. R3 — quyết định shared core/fallback dựa trên số đo; mở rộng ảnh, alpha, rotation, arcs và effects theo từng feature gate: NOT STARTED.
+5. R4 — Web preview migration sau khi R2/R3 chứng minh hướng đi phù hợp: NOT STARTED.
 6. R5 — firmware Design Runtime, renderer, GC9A01: NOT STARTED.
 7. R6 — dynamic behavior, hardware and performance validation: NOT STARTED.
 
@@ -342,6 +342,12 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 - Partition layout cuối cùng sau khi biết flash capacity.
 
+### Chính sách khi LittleFS mount thất bại
+
+Mục tiêu runtime là không reboot loop và tuyệt đối không tự format/erase. Coordinator phải chuyển sang degraded mode: giữ nguyên dữ liệu, không truy cập custom-face slots, tắt chức năng nhận/cập nhật face và dùng built-in fallback face nằm độc lập với LittleFS. Chỉ phục hồi storage qua quy trình chủ động, có kiểm tra.
+
+**Ranh giới hiện tại:** LittleFS adapter đã cấu hình format_if_mount_failed=false và grow_on_mount=false. littlefs_volume_test.cpp mô phỏng lỗi VFS registration và xác nhận adapter không nhận quyền sở hữu mount khi thất bại. Tuy nhiên app_main chưa gọi mount adapter; chưa có boot coordinator, fallback renderer hay application-level degraded-mode test. Vì vậy chính sách trên là yêu cầu thiết kế, chưa phải hành vi firmware đã triển khai.
+
 [Storage design](phase0/STORAGE_DESIGN.md) · [Security design](security/SECURITY_DESIGN.md)
 
 **CHƯƠNG 10**
@@ -370,7 +376,7 @@ Các quy tắc trên là protocol contract/planning; chưa chứng minh BLE runt
 
 - ESP32-C3 không có PSRAM theo cấu hình mục tiêu; mọi buffer cần bounded và có ngân sách.
 
-- WFS streaming workspace được ghi nhận 28,480 bytes theo ABI ESP32-C3; đây chưa gồm task stack, package storage và mọi runtime overhead.
+- Ngân sách scratch tối đa của WFS streaming được tính tại compile-time là 28.480 bytes theo ABI ESP32-C3 (32-bit pointer): manifest 8.192 + layout 16.384 + I/O 512 + asset/object records 3.392 bytes. Đây là tổng dung lượng mảng caller-owned tính từ sizeof và được khóa bằng static_assert, **không phải số RAM đã đo khi chạy**. Không gồm backing package/source, descriptor, view descriptor hoặc task stack.
 
 - Ưu tiên tile/scanline rendering, không dùng full framebuffer 240×240 mặc định nếu chưa có benchmark chứng minh phù hợp.
 
@@ -438,10 +444,11 @@ CI status và kết quả phải được đọc từ run tương ứng; nội d
 | Firmware framework | ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 managed component, app_main sở hữu startup. | Baseline Phase 0 |
 | Storage | LittleFS cho file package; NVS cho metadata nhỏ; không auto-format/erase khi lỗi. | Source foundation; hardware pending |
 | WFS1 | Binary envelope + JSON manifest/layout + binary assets; bounded streaming verification. | Validation implemented; transfer/apply pending |
-| Rendering | Đánh giá shared C/C++ raster core build WASM + native; fallback conformant renderers theo spec. | Candidate, not frozen |
+| Rendering | Giữ parity pixel-level là mục tiêu sản phẩm; R1/R2 chỉ prototype solid background, bitmap text, filled rectangle/circle và RGB565. Shared C/C++ core WASM/native vẫn là candidate, không phải quyết định đóng băng. | Narrow prototype; not frozen |
 | Embedded JS engine | Không chọn làm giải pháp chính cho pixel parity. | RENDER-001 deferred |
-| Fonts | Shared bitmap font assets là hướng nghiên cứu; converter/tool chưa được chọn. | Idea |
-| Security | Baseline nhẹ cho thiết bị cá nhân; không thêm encryption/key management nặng khi chưa có nhu cầu. | Policy |
+| Fonts | Prototype dùng bitmap font được bundle và có metrics xác định; pipeline font mở rộng để sau. | Initial subset only |
+| Security | Baseline nhẹ cho thiết bị cá nhân; không thêm encryption/key management nặng khi chưa có nhu cầu cụ thể. | Policy |
+| BLE pairing/bonding | Chưa quyết định; đánh giá khi chọn stack dựa trên chi phí thực tế và mức phơi nhiễm trong transfer window ngắn. | Deferred to BLE integration |
 
 [Security policy](security/SECURITY_DESIGN.md) · [Long-term vision index](../long_term_vision/README.md)
 
@@ -449,7 +456,7 @@ CI status và kết quả phải được đọc từ run tương ứng; nội d
 
 ## Hướng dẫn Gemini, Meta và reviewer
 
-Reviewer nên đánh giá repository ở branch được chỉ rõ, không chỉ dựa trên tài liệu. Ưu tiên phát hiện sai lệch giữa mô tả và code, rủi ro tích lũy, complexity không cần thiết và thiếu test.
+Reviewer nên đánh giá repository ở branch được chỉ rõ, không chỉ dựa trên tài liệu. Nếu môi trường review không truy cập/clone được repository, phải nói rõ review chỉ dựa trên handbook và source được paste/đính kèm; không được tuyên bố đã kiểm tra branch hoặc source mới nhất. Reviewer cần liệt kê chính xác file còn thiếu để xác minh các nhận xét. Ưu tiên phát hiện sai lệch giữa mô tả và code, rủi ro tích lũy, complexity không cần thiết và thiếu test.
 
 ### Phạm vi review đề nghị
 
@@ -511,6 +518,7 @@ Project Technical Handbook · ESP32-C3 Smart Watch
 
 - [Rendering Specification & Engineering Plan](handbook/RENDERING.md) — normative rendering parity contract, feature matrix, candidate shared raster core, resource constraints and R0–R6 gates.
 - [AI Review Brief](handbook/AI_REVIEW_BRIEF.md) — mandatory review scope, evidence rules and response format.
-- [Project Handoff Report](PROJECT_HANDOFF_REPORT.md) — detailed implementation snapshot and historical evidence.
+- [Project Handoff Report](PROJECT_HANDOFF_REPORT.md) — concise current implementation/status snapshot.
+- [Archived Handoff History](archive/PROJECT_HANDOFF_HISTORY_2026-11-29.md) — chronological historical notes; not authoritative for current status.
 - [Phase 0 Status](phase0/PHASE0_STATUS.md) — current phase gates and CI evidence.
 - [WFS v1 Audit](phase0/WFS_V1_AUDIT.md) — frontend protocol and package contract audit.
