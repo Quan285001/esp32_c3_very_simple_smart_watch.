@@ -71,6 +71,18 @@ jobs:
           UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             /tmp/wfs1_manifest_validator_sanitized
 
+      - name: Compile bounded layout validator tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain/wfs \
+            main/wfs/wfs1_json_validator.cpp \
+            main/wfs/wfs1_layout_validator.cpp \
+            tests/firmware/wfs1_layout_validator_test.cpp \
+            -o /tmp/wfs1_layout_validator_test
+
+      - name: Run bounded layout validator tests
+        run: /tmp/wfs1_layout_validator_test
+
       - name: Compile bounded JSON syntax validator tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
