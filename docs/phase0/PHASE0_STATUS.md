@@ -513,3 +513,12 @@ Do not mark this latest change PASS until the host strict/sanitizer workflow and
 - Define A/B promotion and crash-consistent metadata commit. Never overwrite the active slot during staging.
 - Add reboot/power-cut fault-injection tests at each transition.
 - Keep the initial protocol non-resumable unless durable chunk checkpoints are deliberately designed.
+
+
+## 2026-11-29 — inactive-slot staging implementation slice
+
+**IMPLEMENTED / CI PENDING / HARDWARE BLOCKED:** Added `main/storage/face_package_stager.h/.cpp` and registered it in `main/CMakeLists.txt`.
+
+The new helper resolves A/B and `.part` paths, selects A for first install or the slot opposite the current active slot, writes sequential chunks through the existing POSIX/VFS package writer, finalizes and reopens the staging file read-only, invokes a caller-supplied package verification callback, and renames the verified package into the inactive slot. It does not touch the active slot. A failed verification removes only the temporary file and preserves the previous inactive file too.
+
+Added strict host + ASan/UBSan workflow `.github/workflows/face-staging-tests.yml` and tests in `tests/firmware/face_package_stager_test.cpp`. The workflow result must be checked before marking tests PASS. This implementation is not yet connected to NVS metadata save; metadata remains unchanged by design. LittleFS runtime, rename durability, power-cut behavior and hardware validation remain BLOCKED.
