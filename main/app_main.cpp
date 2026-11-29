@@ -2,6 +2,7 @@
 
 #include "board_config.h"
 #include "wfs/wfs1_espidf_sha256.h"
+#include "wfs/wfs1_package_verify.h"
 #include "esp_chip_info.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -96,6 +97,13 @@ extern "C" void app_main(void) {
     // Arduino-ESP32 is upgraded; newer releases use explicit BLE-memory marker
     // headers. Verify the resolved config and linked implementation before
     // enabling direct ESP-IDF NimBLE.
+
+    ESP_LOGI(
+        kTag,
+        "WFS1 maximum validation scratch arrays: %u bytes "
+        "(manifest assets + layout objects; excludes package input and stack)",
+        static_cast<unsigned>(
+            watch::wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes));
 
     ESP_LOGI(kTag, "Phase 0 framework smoke test reached M1.");
 
