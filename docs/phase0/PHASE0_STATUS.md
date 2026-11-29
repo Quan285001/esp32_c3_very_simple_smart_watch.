@@ -358,4 +358,14 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 - Other binding types retain the frontend's current permissive format behavior; weather still requires `source=temperature`. Existing type/source pairing checks remain enforced after the complete object is parsed, independent of JSON property order.
 - Added host cases for valid digital/date formats, unsupported tokens, escaped format content and weather-format compatibility.
 - Host strict + ASan/UBSan run [46238463909](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46238463909) passed all package, manifest, layout and JSON syntax suites.
-- ESP-IDF build run [46238346336](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46238346336) was still running at this update. No target runtime/resource or physical-board result is claimed.
+- ESP-IDF build run [46238346336](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46238346336) passed for source snapshot `0c95ae4320de815b887ad68c0d08f30a902f0ca7` (compile/link only). No target runtime/resource or physical-board result is claimed.
+
+
+## Gate D.3 — textStyle semantic validation (2026-11-29)
+
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING.**
+- Added a bounded field-by-field parser for `textStyle`; unknown/duplicate keys and unsupported properties are rejected rather than skipped.
+- Supports the current compatibility subset: safe font families (`system-ui`, `sans-serif`, `inherit`), schema text alignment, font size 0..256 exclusive at zero, weights 400/600, horizontal/vertical scale 0.1..8 and #RRGGBB fill. Unsupported custom font metrics (`fontId`, `width`, `height`) are rejected. Advanced glyph options are accepted only at the exact neutral defaults currently allowed by the frontend (e.g. strokeWidth/backgroundRadius/letterSpacing/rotation/zIndex 0, opacity 1, no stroke/background fill, visible not false).
+- Host tests cover supported values, unsafe font, out-of-range size, unsupported weight, unsupported metrics, nonzero letter spacing, malformed fill and duplicate nested keys.
+- Host strict + ASan/UBSan run [46239393613](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393613) passed all current suites. ESP-IDF build run [46239393690](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393690) was still running when this note was written.
+- `style`, `handConfig`, `renderHints` remain open; no package-level Verify/BLE/storage/apply integration or target measurements are claimed.
