@@ -25,6 +25,9 @@ enum class PackageError : uint8_t {
     kPayloadSha256Mismatch,
 };
 
+// Non-owning view: every pointer below refers into the caller-owned input
+// buffer passed to parse_package(). Do not free, mutate, or reuse that buffer
+// while this view is in use; never retain the view beyond the buffer lifetime.
 struct PackageView {
     const uint8_t* manifest_json = nullptr;
     size_t manifest_length = 0;
@@ -32,6 +35,8 @@ struct PackageView {
     size_t layout_length = 0;
     const uint8_t* asset_data = nullptr;
     size_t asset_data_length = 0;
+    // Untrusted value copied from the package header. Do not use for allocation
+    // or iteration until the manifest parser validates it against the asset table.
     uint16_t asset_count = 0;
     const uint8_t* payload_sha256 = nullptr;
 };
