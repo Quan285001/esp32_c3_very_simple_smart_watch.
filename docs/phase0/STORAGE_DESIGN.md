@@ -266,3 +266,18 @@ Storage lifecycle is ready for BLE integration only when:
 - no claim of power-loss safety exceeds the fault-injection evidence.
 
 Until those criteria are met, storage is **DESIGN BASELINE**, not completed firmware functionality.
+
+
+## 2E. Inactive-slot staging and verified publication — first implementation slice
+
+Added `main/storage/face_package_stager.h/.cpp`.
+
+- `resolve_face_slot_paths()` maps the mount path to fixed `A.wfs`, `B.wfs`, `A.part`, and `B.part` paths. With no active metadata, the first install targets A. Otherwise it always targets the slot opposite the active slot.
+- `FacePackageStager::begin()` removes only a stale temporary file for the chosen inactive slot, opens a fresh empty staging file and initializes the existing bounded `PosixFdPackageWriter`.
+- `write_chunk()` delegates to the existing sequential `pwrite()` writer. The caller must ACK a transfer chunk only after this method returns success.
+- `verify_and_publish()` finalizes (including `fsync()` and exact-size check), closes the writer, reopens the temporary file read-only, creates a `PackageSource`, and calls a supplied verification callback. It publishes by removing the previous inactive-slot file and renaming `.part` to `.wfs` only after verification succeeds.
+- Verification failure removes the temporary file and leaves both the active file and any previous inactive file untouched. Abort removes only the temporary file.
+- The staging helper does **not** load or save NVS metadata. The application must update active-face metadata only after this function returns success; that integration is a separate next step.
+- The helper assumes calls are serialized and the LittleFS mount is already ready. It does not create the mount directory. The VFS implementation for the pinned LittleFS dependency registers `rename_p`; source audit confirms the operation is available. This is not runtime evidence for rename behavior on the target.
+- Host tests cover first-install slot selection, inactive-slot selection, contiguous chunk writes, successful read-only verification/publication, incomplete transfer, verification rejection, abort cleanup, and preservation of the active file.
+- Host tests do not prove LittleFS flash semantics, directory-entry durability, or power-loss behavior. No metadata update or boot recovery is integrated in this slice.
