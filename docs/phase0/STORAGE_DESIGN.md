@@ -1,6 +1,6 @@
 # Storage design — WFS package staging and face slots
 
-Status: **MOUNT ADAPTER + METADATA CODEC + TWO-COPY STORE + NVS BACKEND IMPLEMENTED / HOST STRICT + ASan/UBSan PASS / ESP-IDF BUILD PENDING FOR NVS BACKEND / PARTITION + TARGET RUNTIME BLOCKED**
+Status: **MOUNT ADAPTER + METADATA CODEC + TWO-COPY STORE + NVS BACKEND IMPLEMENTED / HOST STRICT + ASan/UBSan PASS / ESP-IDF 5.3.2 BUILD PASS / PARTITION + TARGET RUNTIME BLOCKED**
 
 Repository: `Quan285001/esp32_c3_very_simple_smart_watch.`  
 Branch: `firmware/phase0-foundation`  
@@ -16,7 +16,7 @@ Do not add credentials or private keys to this record. Any future feature that i
 
 ## 2A. Two-copy active-face metadata store — host-tested state machine
 
-The portable state machine is implemented in `main/storage/active_face_metadata_store.h/.cpp`. Its backend interface maps copy indexes 0 and 1 to two independent persistent keys. The ESP-IDF adapter is implemented in `main/storage/nvs_active_face_metadata_backend.h/.cpp`. Its strict host and ASan/UBSan tests passed in [run 46269615876](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269615876); the ESP-IDF 5.3.2 build is pending in [run 46269606456](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269606456).
+The portable state machine is implemented in `main/storage/active_face_metadata_store.h/.cpp`. Its backend interface maps copy indexes 0 and 1 to two independent persistent keys. The ESP-IDF adapter is implemented in `main/storage/nvs_active_face_metadata_backend.h/.cpp`. Its strict host and ASan/UBSan tests passed in [run 46269615876](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269615876); the ESP-IDF 5.3.2 compile/link build passed in [run 46269606456](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269606456). This is not hardware runtime or power-loss evidence.
 
 - Both keys missing means an empty store. A backend read error is never treated as a missing key.
 - Existing records are decoded independently. One valid copy is usable even if the other is missing or corrupt.
