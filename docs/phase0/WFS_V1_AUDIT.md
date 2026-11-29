@@ -561,3 +561,15 @@ This proves the generic POSIX/VFS adapter compiles and works against host regula
 
 
 Source lifetime rule: the backing bytes must remain immutable for the entire verification and while the returned `PackageVerifyView` is consumed. The VFS descriptor is exclusively owned by the verifier; no concurrent readers/writers or other writer descriptors may mutate the file. The adapter does not provide locking.
+
+### 8.17. LittleFS component selection and build integration
+
+The current storage direction is **LittleFS for package/face files and NVS for small metadata**. The project now declares a direct, exact dependency on `joltwallet/littlefs: 1.23.3` in `main/idf_component.yml`, and `main/CMakeLists.txt` explicitly requires the `littlefs` component. `dependencies.lock` records LittleFS under direct dependencies; this avoids relying only on the copy that was previously pulled transitively by Arduino-ESP32.
+
+The component uses ESP-IDF's POSIX/VFS interface, which matches `PosixFdPackageSource`; the component documentation describes the VFS layer as the intended usage path. ESP-IDF's filesystem guide describes LittleFS as a recommended general-purpose embedded filesystem with power-failure resilience, dynamic wear levelling and low RAM requirements. References: [ESP-IDF filesystem considerations](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32c3/api-guides/file-system-considerations.html), [joltwallet/littlefs 1.23.3](https://components.espressif.com/components/joltwallet/littlefs/versions/1.23.3/readme).
+
+ESP-IDF 5.3.2 build [46245033985](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46245033985) passed with the LittleFS component compiled and linked. This is dependency/build evidence only.
+
+No mount code, partition table, partition label or format operation is present yet. When mount code is added, `format_if_mount_failed` must remain false so a mount error cannot silently erase stored faces. The POSIX source descriptor must be opened/owned exclusively during verification and the backing file must remain immutable while the returned view is used.
+
+Partition sizing and actual LittleFS read/write behavior remain blocked until the physical flash capacity is confirmed with `esptool --chip esp32c3 -p PORT flash-id`. Do not infer actual flash capacity from the CI build's default partition table.
