@@ -262,7 +262,7 @@ The first C++ parser layer is implemented in `main/wfs/wfs1_package_reader.h` an
 - Validates WFS1 magic, format version, 64-byte header size, reserved fields, header CRC32, exact payload length, non-empty manifest/layout sections, section boundaries and payload SHA-256.
 - SHA-256 is supplied through a callback. The host test uses OpenSSL EVP; the ESP-IDF/mbedTLS callback is not yet connected to a firmware transfer/apply path.
 - Returns raw manifest JSON, layout JSON and concatenated asset-data slices plus the header asset count.
-- Deliberately does **not** parse JSON, validate manifest asset records/offsets, validate object/property semantics, write storage, or render a face. It is an envelope/integrity reader, not yet the complete firmware WFS parser.
+- At the time this historical gate was introduced, it deliberately did **not** parse JSON, validate manifest asset records/offsets, validate object/property semantics, write storage, or render a face. Later manifest/layout validators and the Package Verify orchestrator are documented in the subsequent gate sections; do not interpret this historical scope statement as the current overall status.
 
 Host test: `tests/firmware/wfs1_package_reader_test.cpp` compiles with C++17, `-Wall -Wextra -Werror -pedantic` and OpenSSL; it parses all three golden packages and checks malformed headers, reserved fields, lengths, CRC32, missing/failing SHA callback and payload-digest mismatch. Host workflow run [46214942998](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46214942998) passed. The ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 project build also passed after adding the source to `main/CMakeLists.txt`, on run [46214942919](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46214942919), commit `a4b1ac0e635e96caeea024b1abd830e2e625d0a4`. This is compile/link evidence only: the parser is not yet called at runtime, and no physical board test has been performed.
 
@@ -380,7 +380,7 @@ The current exporter was source-checked: it sets each asset offset from the runn
 
 Host run [46232466217](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232466217) passed all three golden packages and adversarial manifest cases under strict C++17 warnings. ESP-IDF build run [46232233451](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232233451) passed with the new source in the firmware component.
 
-**Scope still excluded:** layout JSON semantics, object-to-asset reference resolution, unused-asset rejection, full required-capability comparison against layout objects, firmware SHA callback wiring, BLE/storage integration, and target runtime memory/stack/CPU measurements. Host/build results are not physical-board evidence.
+**Scope at this historical manifest-only gate:** layout JSON semantics, object-to-asset reference resolution, unused-asset rejection and full required-capability comparison were not yet included. These were added by the later layout validator and Verify gates. BLE/storage integration and target runtime memory/stack/CPU measurements remain outside this validator. Host/build results are not physical-board evidence.
 
 
 ## 7. Firmware package-validation progress — 2026-11-29
@@ -463,7 +463,7 @@ Host verification: run [46237199584](https://github.com/Quan285001/esp32_c3_very
 2. Validate data-format tokens, printable text, font/style limits, hand configuration and full wave ranges.
 3. Add boundary and adversarial tests for every nested object, wrong JSON types, duplicate nested keys, numeric overflow and string edge cases.
 4. Add a package verification orchestrator that runs envelope → manifest → layout in order and only publishes a complete verified view on success.
-5. Wire the ESP-IDF mbedTLS SHA callback, then measure target stack/heap/CPU with maximum negotiated limits. Keep BLE/storage/apply integration blocked until this verifier is complete.
+5. The mbedTLS callback and Package Verify orchestrator were added in later gates. Remaining target work is to measure stack/heap/CPU with maximum negotiated limits; keep BLE/storage/apply integration blocked until the storage lifecycle and target resource checks are accepted.
 
 ESP-IDF build integration for the first layout structural pass also passed on run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504), source snapshot `e2b3228b0aca2359d044da9decc778c7ec918982`. This does not close the nested-property or target-resource gates.
 
@@ -546,7 +546,7 @@ Caller-owned streaming workspace is bounded at 28,480 bytes on the ESP32-C3 ABI:
 
 Host strict + ASan/UBSan run [46244319225](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244319225) passed all existing suites plus streamed golden-package verification, workspace reuse, source-read failures, payload integrity failures, per-asset/layout hash mismatch cases and 768 deterministic mutations. ESP-IDF build [46244241620](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244241620) passed for source snapshot `59dcc1a56f797c300db6f78826980541f519d4e3` (compile/link only).
 
-**Not yet complete:** a LittleFS-backed exact-read adapter, real file seek/read and interrupted-read tests, target execution of the SHA known-answer test, target stack/heap/CPU/read-latency measurements, BLE staging integration and apply/rollback. Do not connect Verify to the transfer state machine until the storage adapter and target resource measurements are accepted.
+**Status at the time of this historical streaming-verifier gate:** the LittleFS-backed adapter had not yet been added. Gate E.2 subsequently introduced a generic POSIX/VFS descriptor adapter, and Gate E.3 pinned LittleFS. Still outstanding are actual LittleFS mount/read tests, target execution of the SHA known-answer test, target stack/heap/CPU/read-latency measurements, BLE staging integration and apply/rollback. Do not connect Verify to the transfer state machine until the storage lifecycle and target resource measurements are accepted.
 
 
 ### 8.16. POSIX/VFS file-descriptor source adapter
@@ -560,7 +560,7 @@ Host strict + ASan/UBSan run [46244718192](https://github.com/Quan285001/esp32_c
 This proves the generic POSIX/VFS adapter compiles and works against host regular files. It does **not** prove actual LittleFS mount, flash read, power-loss behavior or target read latency. Those require a board and a mounted LittleFS volume.
 
 
-Source lifetime rule: the backing bytes must remain immutable for the entire verification and while the returned `PackageVerifyView` is consumed. The VFS descriptor is exclusively owned by the verifier; no concurrent readers/writers or other writer descriptors may mutate the file. The adapter does not provide locking.
+Source lifetime rule: the backing bytes must remain immutable for the entire verification and while the returned `PackageVerifyView` is consumed. The verifier requires the backing file to remain immutable while verification runs and while returned views are consumed. `pread()` does not alter the shared file position, so concurrent positional readers are technically possible; however, the adapter provides no locking or snapshot isolation. The storage lifecycle must therefore enforce one owner and prohibit all mutation until the view is released.
 
 ### 8.17. LittleFS component selection and build integration
 
