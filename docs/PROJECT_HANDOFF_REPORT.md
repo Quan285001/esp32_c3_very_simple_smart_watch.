@@ -1583,7 +1583,7 @@ Danh sách dưới đây là inventory chính xác của branch tại snapshot n
 - long_term_vision/rendering/FONT-001-shared-bitmap-font-assets.md
 - long_term_vision/rendering/RENDER-001-shared-javascript-watch-face.md
 
-Tổng cộng tại snapshot: **60 file được Git track**. Đây là inventory source control, không phải danh sách mọi file sinh ra ở máy local hoặc mọi file trong các nhánh experiment.
+Tổng cộng tại snapshot gốc: **60 file được Git track**. Gate A sau đó bổ sung 3 file, nên inventory hiện tại cần tính là **63 file** (không tính file sinh ra local hoặc nhánh experiment). Ba file mới được liệt kê trong addendum Gate A bên dưới.
 
 
 ---
@@ -1627,3 +1627,30 @@ Pinned source:
 - No hardware is connected. GPIO strapping, actual SPI transfers at 20 MHz, panel output, Arduino runtime startup, flash JEDEC capacity and BLE behavior remain BLOCKED / NOT TESTED.
 - Gate A JSON syntax validation is implemented and host-tested; all three golden package manifest spans pass syntax validation in run https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223361245. The ESP-IDF build that includes the validator source is still pending. Gate B manifest semantics and Gate C adversarial/capacity validation are not implemented yet.
 
+
+
+## Gate A implementation addendum — 2026-11-29
+
+Source/test snapshot: `8bc0125787e813b17bbe5266d1c7b0c4acbb36b6` on `firmware/phase0-foundation`.
+
+Three new tracked files:
+- `main/wfs/wfs1_json_validator.h` — bounded syntax-validation API and error/result types.
+- `main/wfs/wfs1_json_validator.cpp` — allocation-free JSON grammar, UTF-8, escape, surrogate and number validation; maximum nesting depth 8.
+- `tests/firmware/wfs1_json_validator_test.cpp` — host tests for valid/invalid grammar, Unicode, UTF-8, number syntax, trailing bytes and depth limits.
+
+Integration updates:
+- `main/CMakeLists.txt` now compiles `wfs1_json_validator.cpp` into the ESP-IDF component.
+- `.github/workflows/firmware-host-tests.yml` compiles/runs the standalone JSON tests and links the validator into the golden-package host tests.
+- `tests/firmware/wfs1_package_reader_test.cpp` validates the manifest JSON span of all three golden WFS1 packages.
+- `docs/phase0/WFS_JSON_PARSER_DECISION.md`, `WFS_V1_AUDIT.md` and `PHASE0_STATUS.md` track Gate A.
+
+Verification:
+- Initial syntax suite passed: https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223301344.
+- Golden-package integration + syntax suite passed: https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223361245.
+- The first integration attempt failed because the host package-reader compile command did not yet link `wfs1_json_validator.cpp`; the workflow was corrected, and the subsequent run above passed.
+- ESP-IDF build including the new validator source was still in progress at the time of this report update: https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223298365. Do not mark it PASS until complete.
+
+Scope boundary:
+- Gate A validates JSON syntax only. It does not extract WFS manifest fields, reject duplicate contract keys, validate versions/types, verify layout or asset hashes, or validate asset offsets/ranges/counts.
+- Duplicate object keys are valid JSON syntax. The WFS-specific semantic parser in Gate B must reject duplicate recognized contract keys, including keys whose JSON escape spellings decode to the same name.
+- The current tracked-file count is 63, up from the original 60-file snapshot. The three new paths above account for the increase.
