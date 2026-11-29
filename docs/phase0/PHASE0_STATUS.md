@@ -67,6 +67,7 @@ Status: **C1 HOST BOUNDARY TESTS PASS / C2 HOST SANITIZERS PASS / C3 TARGET RESO
 - Earlier strict host boundary run [46235109017](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235109017) passed before the final truncation sweep; sanitizer run [46235143467](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235143467) passed before the final additional tests. The combined run above is the authoritative result.
 - **Still BLOCKED:** ESP32-C3 stack high-water, peak/free heap impact, CPU time at maximum manifest/asset load and actual firmware mbedTLS callback cost. Host sanitizer success is not target-runtime evidence.
 - Gate C is not fully closed until target resource measurements are available and the layout validator has its own bounded/adversarial suite. Do not integrate into BLE/storage solely on the basis of host tests.
+- Layout audit found that schema-valid root metadata could exceed the firmware parser's depth limit. `web/device-compatibility.js` now checks the exact serialized design nesting and rejects depth >8; depth-8/depth-9 regression test passed in frontend run [46235728467](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235728467). The firmware layout validator must still enforce the same limit.
 
 ## P0-B CI evidence
 
