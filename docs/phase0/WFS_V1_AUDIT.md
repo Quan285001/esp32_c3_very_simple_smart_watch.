@@ -336,3 +336,26 @@ All 15 fields are required. Unknown fields are rejected for schema version 1. Th
 ### Latest CI correction
 
 The first CI attempt after adding the validator failed at JavaScript syntax checking because the module already had an `ELEMENT_CODES` mapping and the new validator declared a second constant with the same name. The new set was renamed to `CAPABILITY_ELEMENT_CODES`. The corrected source passed syntax checks and all 12 frontend tests on run [46213146038](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46213146038). A later change switched the tests to load the canonical JSON fixture; that follow-up run is tracked separately in Phase 0 status.
+
+
+## 8. Manifest and asset-table contract — source-inspected 2026-11-29
+
+The actual exporter constructs the manifest in `web/app.js` inside `buildWfsPackage()`. Its current fields are:
+
+| Field | Meaning / validation still required |
+|---|---|
+| `packageFormatVersion` | Integer 1; must match WFS1 package version. |
+| `designId`, `name` | Copied from the serialized design; firmware must validate type, UTF-8 length and allowed characters before use. |
+| `schemaVersion` | Integer 1; must match the supported layout schema. |
+| `deviceProfileId` | Must match the active device profile. |
+| `requiredCapabilities` | Array of capability strings derived from object types; firmware must reject unknown or unavailable capabilities. |
+| `layoutSha256` | Hex SHA-256 of the exact layout JSON bytes; verify against the layout section independently of the outer payload digest. |
+| `assets` | Array of records described below; its count must equal header `asset_count`. |
+
+Each asset record currently contains `assetId`, `mediaType`, `encoding`, `width`, `height`, `byteLength`, `offset` and `sha256`. The exporter uses `mediaType=image/rgb565`, `encoding=rgb565le`; offset is relative to the start of the concatenated asset-data region, not the start of the whole package. The asset digest covers that asset's exact RGB565LE byte range. Repeated source images may be deduplicated, so distinct image objects can refer to one package asset ID.
+
+Source evidence: `web/app.js` blob `c3970733618dae31ca8337d55ad6f4e7e8a3172a`, `buildWfsPackage()` around the asset conversion/manifest assembly region (approximately lines 659–746 in that source snapshot). The three golden package fixtures cover zero, one and two asset records; the multi-image fixture places the second asset at offset 8.
+
+**Important:** the C++ reader currently validates only the 64-byte envelope, payload length, header CRC32 and payload SHA-256. It exposes the manifest/layout/asset byte spans but does not parse the manifest, verify `layoutSha256`, check asset offsets/ranges/overlap, validate per-asset SHA-256, or correlate header asset count with the manifest. Those are explicitly pending; a valid envelope is not yet a semantically valid watch-face package.
+
+Next implementation unit: a bounded, allocation-controlled manifest parser/validator. Before selecting a JSON library, compare its allocation behavior and memory cost against the ESP32-C3 budget; do not introduce an unbounded DOM parser by default. The validator must reject duplicate asset IDs, unknown encodings/media types, zero or excessive dimensions, multiplication overflow in width×height×2, out-of-range/overlapping asset spans, incorrect per-asset hashes, incorrect layout hash, and header/manifest asset-count mismatch. It must also accept legitimate deduplicated object references to the same asset record.
