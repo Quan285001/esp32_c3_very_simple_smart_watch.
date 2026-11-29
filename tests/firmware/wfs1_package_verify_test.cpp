@@ -125,6 +125,40 @@ void test_layout_failure_stops_after_manifest() {
     assert(output.layout.objects == nullptr);
 }
 
+void test_workspace_reuse_after_stage_failures() {
+    const auto bytes = read_file("tests/fixtures/wfs-v1-golden-multi-image.wfs");
+    FixtureWorkspace storage{};
+    PackageVerifyWorkspace workspace = storage.view();
+    PackageVerifyView output{};
+    PackageVerifyDiagnostics diagnostics{};
+
+    workspace.manifest.asset_capacity = 1;
+    assert(verify_package(bytes.data(), bytes.size(), ManifestLimits{}, LayoutLimits{},
+                          sha256, nullptr, &workspace, &output, &diagnostics) ==
+           PackageVerifyError::kManifestFailure);
+    assert(diagnostics.failed_stage == PackageVerifyStage::kManifest);
+    assert(output.package.manifest_json == nullptr);
+    assert(storage.assets[0].asset_id[0] == '\\0');
+
+    workspace.manifest.asset_capacity = kWfsV1MaximumAssets;
+    workspace.layout.object_capacity = 0;
+    assert(verify_package(bytes.data(), bytes.size(), ManifestLimits{}, LayoutLimits{},
+                          sha256, nullptr, &workspace, &output, &diagnostics) ==
+           PackageVerifyError::kLayoutFailure);
+    assert(diagnostics.failed_stage == PackageVerifyStage::kLayout);
+    assert(output.manifest.design_id_json == nullptr);
+
+    workspace.layout.object_capacity = kWfsV1MaximumLayoutObjects;
+    assert(verify_package(bytes.data(), bytes.size(), ManifestLimits{}, LayoutLimits{},
+                          sha256, nullptr, &workspace, &output, &diagnostics) ==
+           PackageVerifyError::kOk);
+    assert(diagnostics.failed_stage == PackageVerifyStage::kNone);
+    assert(diagnostics.manifest_error == ManifestError::kOk);
+    assert(diagnostics.layout_error == LayoutError::kOk);
+    assert(output.manifest.asset_count == 2);
+    assert(output.layout.object_count > 0);
+}
+
 void test_invalid_arguments() {
     FixtureWorkspace storage{};
     PackageVerifyView output{};
@@ -147,6 +181,7 @@ int main() {
     test_envelope_failure_is_reported_and_output_cleared();
     test_manifest_failure_stops_before_layout();
     test_layout_failure_stops_after_manifest();
+    test_workspace_reuse_after_stage_failures();
     test_invalid_arguments();
     std::cout << "WFS1 package verify tests: PASS (pipeline order, three golden packages, stage failures, output clearing)\n";
     return 0;
