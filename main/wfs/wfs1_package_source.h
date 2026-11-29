@@ -20,9 +20,18 @@ struct PackageSource {
     void* context = nullptr;
 };
 
+enum class PackageRangeHashError : uint8_t {
+    kOk = 0,
+    kInvalidRange,
+    kScratchTooSmall,
+    kReadFailure,
+    kHashFailure,
+};
+
 // Hashes a source range incrementally using caller-owned scratch memory.
 // The callback must not allocate or retain the scratch buffer.
-using PackageSha256RangeFunction = bool (*)(
+using PackageSha256RangeFunction = PackageRangeHashError (*)(
+
     const PackageSource& source,
     uint64_t offset,
     size_t length,
