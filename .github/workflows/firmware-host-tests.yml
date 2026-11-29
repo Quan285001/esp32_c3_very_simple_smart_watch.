@@ -105,6 +105,33 @@ jobs:
           UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             /tmp/nvs_active_face_metadata_backend_sanitized
 
+      - name: Compile and run NVS metadata session lifecycle tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Itests/firmware/stubs -Imain/storage \
+            main/storage/active_face_metadata.cpp \
+            main/storage/active_face_metadata_store.cpp \
+            main/storage/nvs_active_face_metadata_backend.cpp \
+            main/storage/nvs_metadata_session.cpp \
+            tests/firmware/nvs_metadata_session_test.cpp \
+            -o /tmp/nvs_metadata_session_test
+          /tmp/nvs_metadata_session_test
+
+      - name: Compile and run NVS metadata session with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Itests/firmware/stubs -Imain/storage \
+            main/storage/active_face_metadata.cpp \
+            main/storage/active_face_metadata_store.cpp \
+            main/storage/nvs_active_face_metadata_backend.cpp \
+            main/storage/nvs_metadata_session.cpp \
+            tests/firmware/nvs_metadata_session_test.cpp \
+            -o /tmp/nvs_metadata_session_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/nvs_metadata_session_sanitized
+
       - name: Compile bounded random-access package source tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
