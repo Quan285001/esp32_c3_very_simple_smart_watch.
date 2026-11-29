@@ -487,3 +487,10 @@ Host strict + ASan/UBSan run [46238463909](https://github.com/Quan285001/esp32_c
 A bounded firmware parser now validates `textStyle` rather than treating it as opaque JSON. It rejects unknown and duplicate nested keys, unsafe fonts, unsupported weights, invalid sizes/scales/colors, custom glyph metrics (`fontId`, `width`, `height`) and non-neutral advanced glyph options. The accepted subset follows `WfsDeviceCompatibility.errors()` and the schema: safe font family, alignment, size, weight 400/600, scaleX/scaleY, fill, plus neutral defaults for properties that the current renderer does not implement.
 
 Host strict + ASan/UBSan run [46239393613](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393613) passed. ESP-IDF build run [46239393690](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239393690) was in progress at this update. `style`, `handConfig`, and `renderHints` remain open.
+
+
+### 8.10. style semantic validation
+
+The firmware now parses the renderer `style` object with an explicit field allowlist. Fill/stroke colors must be #RRGGBB; backgroundColor is rejected when active because separate shape background fills are unsupported; stroke is shape-only; a non-shape style.fill is accepted only when textStyle.fill is also present; nonzero cornerRadius requires a rounded-rectangle shape. strokeWidth and cornerRadius are constrained to the frontend's integer ranges. Unknown/duplicate keys and unsupported combinations are rejected.
+
+Host strict + ASan/UBSan run [46239587425](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239587425) passed. ESP-IDF build run [46239570838](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239570838) was in progress at this update. `handConfig` and `renderHints` remain open.
