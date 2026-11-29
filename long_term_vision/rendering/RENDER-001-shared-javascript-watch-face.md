@@ -12,7 +12,7 @@
 
 ## 1. Summary
 
-> Decision update 2026-11-29: this idea is not the preferred solution for the clarified requirement that the Web preview and ESP32 framebuffer match. Keep it as historical exploration only. The active direction is documented in `docs/RENDERING_PARITY_PLAN.md`: declarative scene data plus a bounded C/C++ raster core evaluated for WebAssembly and native firmware builds. An embedded JavaScript runtime is not required for pixel parity and would add resource/runtime complexity.
+> Decision update 2026-11-29: this idea is not the preferred solution for the clarified requirement that the Web preview and ESP32 framebuffer match. Keep it as historical exploration only. The active direction is documented in `docs/handbook/RENDERING.md`: declarative scene data plus a bounded C/C++ raster core evaluated for WebAssembly and native firmware builds. An embedded JavaScript runtime is not required for pixel parity and would add resource/runtime complexity.
 
 Explore whether one JavaScript watch-face source file can run on both the Watch Face Studio web application and the ESP32-C3 firmware.
 
