@@ -7,7 +7,9 @@ namespace watch::wfs::v1 {
 
 // A source can be a staging file, a memory buffer (host tests), or another
 // random-access store. read_at must fill the entire requested range or fail;
-// partial reads must be handled inside the adapter.
+// partial reads must be handled inside the adapter. Backing bytes must remain
+// immutable for the entire verification and while any returned view is used;
+// the caller must exclude concurrent writers (this interface does not lock).
 using PackageReadAtFunction = bool (*)(
     void* context,
     uint64_t offset,
