@@ -22,6 +22,7 @@ public:
     Parser(const uint8_t* data, size_t length) : data_(data), length_(length) {}
 
     size_t position() const { return pos_; }
+    bool next_is(uint8_t c) const { return pos_ < length_ && data_[pos_] == c; }
     void skip_ws() {
         while (pos_ < length_ && (data_[pos_] == ' ' || data_[pos_] == '\t' ||
                data_[pos_] == '\r' || data_[pos_] == '\n')) ++pos_;
@@ -171,6 +172,10 @@ bool valid_id(const char* id) {
     }
     return true;
 }
+uint32_t key_mask(const char* key, const char* const* keys, size_t count) {
+    for (size_t i = 0; i < count; ++i) if (std::strcmp(key, keys[i]) == 0) return 1UL << i;
+    return 0;
+}
 bool allowed_root_key(const char* key) {
     static const char* const keys[] = {
         "schemaVersion", "designId", "name", "description", "deviceProfileId",
@@ -214,11 +219,17 @@ public:
         parser_.skip_ws();
         if (!parser_.consume('{')) return LayoutError::kExpectedObject;
         uint16_t seen = 0;
+        uint32_t all_seen = 0;
+        static const char* const root_keys[] = {"schemaVersion","designId","name","description","deviceProfileId","createdAt","updatedAt","canvas","metadata","objects"};
         parser_.skip_ws();
         if (!parser_.consume('}')) {
             while (true) {
                 char key[32]{};
                 if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                const uint32_t mask = key_mask(key, root_keys, 10);
+                if (mask == 0) return LayoutError::kUnknownField;
+                if ((all_seen & mask) != 0) return LayoutError::kDuplicateField;
+                all_seen |= mask;
                 parser_.skip_ws();
                 if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
                 parser_.skip_ws();
@@ -253,6 +264,10 @@ public:
                 } else {
                     // Description, timestamps and metadata are project data. They
                     // are syntax/depth checked, but do not affect firmware rendering.
+                    if ((std::strcmp(key,"metadata")==0 && !parser_.next_is('{')) ||
+                        ((std::strcmp(key,"description")==0 || std::strcmp(key,"createdAt")==0 || std::strcmp(key,"updatedAt")==0) && !parser_.next_is('"')))
+                        return LayoutError::kUnexpectedToken;
+                    if (std::strcmp(key,"text")==0 && !parser_.next_is('"')) return LayoutError::kExpectedString;
                     if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
                 }
                 if (bit != 0) {
@@ -270,7 +285,8 @@ public:
         if (parser_.position() != parser_.length()) return LayoutError::kUnexpectedToken;
         if (!parser_.raw_equals(design_id_, manifest_design_id_) ||
             !parser_.raw_equals(name_, manifest_name_)) return LayoutError::kManifestMismatch;
-        if (manifest_.asset_count != 0 && manifest_.assets == nullptr)
+        if (manifest_.asset_count > kWfsV1MaximumAssets ||
+            (manifest_.asset_count != 0 && manifest_.assets == nullptr))
             return LayoutError::kInvalidAssetReference;
         const uint16_t all_assets = manifest_.asset_count == 16
             ? 0xffffU : static_cast<uint16_t>((1U << manifest_.asset_count) - 1U);
@@ -301,11 +317,17 @@ private:
     LayoutError parse_canvas() {
         if (!parser_.consume('{')) return LayoutError::kExpectedObject;
         uint8_t seen = 0;
+        uint32_t all_seen = 0;
+        static const char* const canvas_keys[] = {"width","height","shape","backgroundColor","clipToShape","safeArea"};
         parser_.skip_ws();
         if (!parser_.consume('}')) {
             while (true) {
                 char key[24]{};
                 if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                const uint32_t mask = key_mask(key, canvas_keys, 6);
+                if (mask == 0) return LayoutError::kUnknownField;
+                if ((all_seen & mask) != 0) return LayoutError::kDuplicateField;
+                all_seen |= mask;
                 parser_.skip_ws();
                 if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
                 parser_.skip_ws();
@@ -331,7 +353,7 @@ private:
                     bool ignored = false;
                     if (!parser_.boolean(&ignored)) return LayoutError::kUnexpectedToken;
                 } else if (std::strcmp(key, "safeArea") == 0) {
-                    if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
+                    if (!parser_.next_is('{') || !parser_.skip_value()) return LayoutError::kUnexpectedToken;
                 } else return LayoutError::kUnknownField;
                 if (bit != 0) {
                     if ((seen & bit) != 0) return LayoutError::kDuplicateField;
@@ -349,12 +371,18 @@ private:
     LayoutError parse_transform() {
         if (!parser_.consume('{')) return LayoutError::kExpectedObject;
         uint8_t seen = 0;
+        uint32_t all_seen = 0;
+        static const char* const transform_keys[] = {"x","y","width","height","rotation","opacity","anchor","zIndex"};
         double x = 0, y = 0, width = 0, height = 0;
         parser_.skip_ws();
         if (!parser_.consume('}')) {
             while (true) {
                 char key[24]{};
                 if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                const uint32_t mask = key_mask(key, transform_keys, 8);
+                if (mask == 0) return LayoutError::kUnknownField;
+                if ((all_seen & mask) != 0) return LayoutError::kDuplicateField;
+                all_seen |= mask;
                 parser_.skip_ws();
                 if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
                 parser_.skip_ws();
@@ -445,6 +473,8 @@ private:
         if (!parser_.consume('{')) return LayoutError::kExpectedObject;
         const size_t object_start = parser_.position() - 1;
         uint16_t seen = 0;
+        uint32_t all_seen = 0;
+        static const char* const object_keys[] = {"id","type","name","visible","locked","transform","style","assetId","shape","waveConfig","dataBinding","clockMode","timeFormat","showSeconds","showAmPm","handConfig","text","textStyle","glyphOverrides","glyphAtlasAssetId","glyphFallback","weatherFields","children","renderHints"};
         Span id_span{}, asset_span{};
         char id[65]{}, type[24]{}, name[512]{}, asset_id[65]{};
         uint8_t type_code = 0;
@@ -459,7 +489,10 @@ private:
             while (true) {
                 char key[32]{};
                 if (!parser_.key(key,sizeof(key))) return LayoutError::kExpectedString;
-                if (!allowed_object_key(key)) return LayoutError::kUnknownField;
+                const uint32_t mask = key_mask(key, object_keys, 24);
+                if (mask == 0 || !allowed_object_key(key)) return LayoutError::kUnknownField;
+                if ((all_seen & mask) != 0) return LayoutError::kDuplicateField;
+                all_seen |= mask;
                 parser_.skip_ws();
                 if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
                 parser_.skip_ws();
@@ -508,18 +541,14 @@ private:
                         std::strcmp(shape_value,"rounded-rect")!=0 && std::strcmp(shape_value,"line")!=0)
                         return LayoutError::kUnsupportedProperty;
                 } else if (std::strcmp(key,"showSeconds") == 0 || std::strcmp(key,"showAmPm") == 0) {
-                    bit=1U<<10;
+                    bit=std::strcmp(key,"showSeconds")==0 ? 1U<<10 : 1U<<15;
                     bool ignored=false; if(!parser_.boolean(&ignored))return LayoutError::kUnexpectedToken;
                     if (std::strcmp(key,"showSeconds")==0) has_show_seconds=true;
                     else has_show_am_pm=true;
                 } else if (std::strcmp(key,"waveConfig") == 0) {
                     bit=1U<<11; has_wave_config=true;
-                    if (!parser_.consume('{')) return LayoutError::kExpectedObject;
+                    if (!parser_.next_is('{') || !parser_.skip_value()) return LayoutError::kExpectedObject;
                     // The detailed wave ranges are checked in the renderer-property gate.
-                    if (!parser_.consume('}')) {
-                        // Rewind one byte and use the bounded generic value skipper.
-                        return LayoutError::kUnsupportedProperty;
-                    }
                 } else if (std::strcmp(key,"visible")==0 || std::strcmp(key,"locked")==0) {
                     bit=std::strcmp(key,"visible")==0 ? 1U<<8 : 1U<<9;
                     bool ignored=false; if(!parser_.boolean(&ignored))return LayoutError::kUnexpectedToken;
