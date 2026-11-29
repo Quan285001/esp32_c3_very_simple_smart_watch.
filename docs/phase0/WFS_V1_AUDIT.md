@@ -439,3 +439,29 @@ The current upload compatibility validator accepts only 8:
 5. Keep layout parsing allocation-free and validate JSON syntax before semantic extraction. Include boundary/adversarial tests for nesting, strings, object count, unknown fields, numeric ranges and asset-reference resolution.
 
 No layout validator code has been added in this audit step. The next implementation unit should begin with the frozen accepted-field table and a small test fixture matrix, then add the bounded parser.
+
+### 8.5. Layout structural validator — first implementation (2026-11-29)
+
+The first firmware-side structural validator now exists:
+
+- `main/wfs/wfs1_layout_validator.h/.cpp` accepts the package byte spans plus a validated `ManifestView`, and checks JSON syntax/depth before semantic traversal.
+- Root allowlist: `schemaVersion`, `designId`, `name`, `description`, `deviceProfileId`, `createdAt`, `updatedAt`, `canvas`, `metadata`, `objects`. Required identity/profile/canvas/object fields are enforced; layout `designId` and `name` must match the manifest's exact JSON string spans.
+- Canvas must match the negotiated logical width/height and shape (defaults 240×240 circle); background color must be `#RRGGBB`.
+- Object allowlist follows the 24 top-level fields in the current schema. Supported object types are the current eight upload types only. Non-empty `children` is rejected; type-specific checks cover shape, weatherFields, showSeconds/showAmPm, waveConfig presence, and the required dataBinding source for digital clock/date/weather.
+- Transform requires x/y/width/height, checks finite supported ranges, and enforces rotation=0, opacity=1 and top-left anchor.
+- IDs are ASCII contract IDs and unique. Each image asset ID resolves against the manifest table; duplicate object references to one deduplicated asset are accepted; dangling references and unreferenced manifest assets are rejected.
+- The validator derives the capability bitset from actual objects (including weather.condition) and requires exact equality with manifest `requiredCapabilities`.
+- Workspace records hold byte offsets into the original layout, object type and asset index. The input package and caller workspace must remain alive while the returned view is used.
+
+Host verification: run [46237199584](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199584) passed the full current host workflow, including layout tests under AddressSanitizer and UndefinedBehaviorSanitizer.
+
+**Not yet a complete layout schema validator:** nested renderer property objects (`style`, `textStyle`, `handConfig`, `renderHints` and full `waveConfig` ranges), text/data-format details and all per-type numeric/style constraints still need a dedicated follow-up gate. The current implementation is deliberately structural and must not be treated as proof that every frontend-accepted property is safe to render.
+
+### 8.6. Next layout gate
+
+1. Freeze nested property allowlists and numeric/string constraints directly from `WfsDeviceCompatibility.errors()` and the exporter, including all default-value semantics.
+2. Validate data-format tokens, printable text, font/style limits, hand configuration and full wave ranges.
+3. Add boundary and adversarial tests for every nested object, wrong JSON types, duplicate nested keys, numeric overflow and string edge cases.
+4. Add a package verification orchestrator that runs envelope → manifest → layout in order and only publishes a complete verified view on success.
+5. Wire the ESP-IDF mbedTLS SHA callback, then measure target stack/heap/CPU with maximum negotiated limits. Keep BLE/storage/apply integration blocked until this verifier is complete.
+
