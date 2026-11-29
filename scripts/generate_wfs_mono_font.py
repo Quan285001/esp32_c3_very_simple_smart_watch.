@@ -5,14 +5,15 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "shared/rendering/wfs-mono-5x7-v1.bin"
+MATRIX = ROOT / "shared/rendering/r1-feature-matrix.json"
 CPP_OUTPUT = ROOT / "main/rendering/wfs_mono_5x7_v1.h"
 WEB_OUTPUT = ROOT / "web/rendering-assets.js"
-EXPECTED_LENGTH = 95 * 7
 
 
 def render_cpp(data: bytes, digest: str) -> str:
@@ -30,13 +31,13 @@ def render_cpp(data: bytes, digest: str) -> str:
         "namespace watch::rendering {\n\n"
         "inline constexpr char kWfsMono5x7V1Sha256[] =\n"
         f'    "{digest}";\n'
-        "inline constexpr uint8_t kWfsMono5x7V1GlyphRows[665] = {\n"
+        f"inline constexpr uint8_t kWfsMono5x7V1GlyphRows[{len(data)}] = {{\n"
         f"{rows}\n"
         "};\n\n}  // namespace watch::rendering\n"
     )
 
 
-def render_js(data: bytes, digest: str) -> str:
+def render_js(data: bytes, digest: str, text_metrics: dict) -> str:
     values = [str(value) for value in data]
     rows = "\n".join(
         "    " + ", ".join(values[start:start + 20]) +
@@ -51,9 +52,12 @@ def render_js(data: bytes, digest: str) -> str:
         "  window.WFS_RENDERING_ASSETS = Object.freeze({\n"
         "    wfsMono5x7V1: Object.freeze({\n"
         '      id: "WFS Mono 5x7 v1",\n'
-        "      firstCodepoint: 32,\n      glyphCount: 95,\n"
-        "      glyphWidth: 5,\n      glyphHeight: 7,\n"
-        "      advance: 6,\n      lineHeight: 8,\n"
+        f'      firstCodepoint: {text_metrics["firstCodepoint"]},\n'
+        f'      glyphCount: {text_metrics["glyphCount"]},\n'
+        f'      glyphWidth: {text_metrics["glyphWidth"]},\n'
+        f'      glyphHeight: {text_metrics["glyphHeight"]},\n'
+        f'      advance: {text_metrics["advance"]},\n'
+        f'      lineHeight: {text_metrics["lineHeight"]},\n'
         f'      sha256: "{digest}",\n'
         "      rows: Object.freeze(rows)\n"
         "    })\n  });\n})();\n"
@@ -65,14 +69,17 @@ def main() -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
 
+    matrix = json.loads(MATRIX.read_text(encoding="utf-8"))
+    metrics = matrix["text"]
+    expected_length = metrics["glyphCount"] * metrics["glyphHeight"]
     data = SOURCE.read_bytes()
-    if len(data) != EXPECTED_LENGTH:
-        print(f"font asset must be {EXPECTED_LENGTH} bytes, got {len(data)}", file=sys.stderr)
+    if len(data) != expected_length:
+        print(f"font asset must be {expected_length} bytes, got {len(data)}", file=sys.stderr)
         return 1
     digest = hashlib.sha256(data).hexdigest()
     outputs = {
         CPP_OUTPUT: render_cpp(data, digest),
-        WEB_OUTPUT: render_js(data, digest),
+        WEB_OUTPUT: render_js(data, digest, metrics),
     }
     failed = False
     for path, content in outputs.items():
