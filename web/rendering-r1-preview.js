@@ -31,7 +31,7 @@
         font.rows.length !== metrics.glyphCount * metrics.glyphHeight) {
       return false;
     }
-    if (arguments.length > 1) {
+    if (text !== undefined) {
       const source = String(text ?? '');
       if (source.length > 256) return false;
       for (let i = 0; i < source.length; i += 1) {
