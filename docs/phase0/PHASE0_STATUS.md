@@ -18,7 +18,7 @@ This note supersedes older status wording below wherever it conflicts with the c
 
 - WFS1 envelope/JSON/manifest/layout validation, package verification, streaming source, POSIX/VFS source/writer and the ESP-IDF SHA-256 adapter are present in source.
 - The maximum streaming scratch capacity is 28,480 bytes on the asserted 32-bit ESP32-C3 ABI. It is computed at compile-time from the manifest/layout buffers, I/O scratch and record-array sizeof values, then guarded by static_assert. It is **not** a runtime heap/stack measurement; target peak usage remains BLOCKED.
-- LittleFS volume ownership adapter exists and disables format-on-mount-failure and grow-on-mount. Its host stub test covers registration failure, no ownership claim, idempotency and config flags. No physical LittleFS mount or application-level fallback boot path exists.
+- LittleFS volume ownership adapter exists and disables format-on-mount-failure and grow-on-mount. Its host stub test covers registration failure, no ownership claim, idempotency and config flags. A portable read-only boot selection coordinator now maps mount/metadata/face-validation outcomes to either a validated custom slot or the built-in fallback; strict host + ASan/UBSan tests are added. The coordinator is not yet wired to real LittleFS/NVS adapters or `app_main()`, and no physical mount has been tested.
 - The portable two-copy metadata store, ESP-IDF NVS backend/session and read-only app_main load are source-implemented. Physical flash persistence and power-cut recovery remain unverified.
 - FacePackageStager exists as a staging/publication slice. It does not save active-face metadata or implement complete A/B activation/recovery. Its strict host + ASan/UBSan workflow passed on test-fix commit 019d8d2 (run [46283322346](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322346)).
 - PackageView and nested views are non-owning. Backing package/source, source context/file descriptor and caller-owned workspaces must remain alive and immutable until every view is no longer used. Workspace reuse invalidates prior views.
@@ -555,3 +555,15 @@ Added strict host + ASan/UBSan workflow `.github/workflows/face-staging-tests.ym
 **Updated order:** R0 audit (done) → R1 Rendering Specification + editor/schema/exporter/firmware feature matrix → R2 shared C/C++ raster-core feasibility (WASM for Web, native for firmware; adopt only if measured resource/integration costs fit) → R3 primitives/fonts/images/color/alpha → R4 migrate Web device preview → R5 firmware Design Runtime + tile/scanline renderer + GC9A01 → R6 dynamic data, performance and hardware parity tests.
 
 Do not introduce an embedded JavaScript engine solely for parity. If a shared C/C++ core is unsuitable, use separate renderers conforming to one normative spec and golden-image suite. R1–R6 are NOT STARTED; no parity or hardware rendering is claimed. Existing Phase 0 storage/WFS foundations remain valid and need not be discarded.
+
+
+## 2G. Read-only boot face selection policy — 2026-11-29
+
+Added `main/storage/boot_storage_coordinator.h/.cpp`.
+
+- The coordinator is deliberately read-only. Its backend interface exposes only filesystem mount, metadata load, and face-file validation; it has no format, erase, delete, or metadata-write operation.
+- A custom face is selected only after all three stages succeed: LittleFS mount, valid active-face metadata load, and validation of the referenced slot file.
+- Mount failure, empty/unavailable/invalid metadata, malformed adapter metadata, or missing/invalid/unreadable face files deterministically select the built-in fallback.
+- The output is initialized to fallback before backend calls, and metadata fields are bounds-checked before copying the design ID.
+- Host tests cover all decision branches and verify that a mount failure stops before metadata/file access. The workflow runs strict compiler checks plus ASan/UBSan.
+- This is a portable policy engine, not yet the application boot path: no concrete backend currently connects it to `mount_littlefs_volume()`, `NvsMetadataSession`, or a face-file verifier; `app_main()` remains the Phase 0 smoke test. Previous-metadata rollback, stale staging cleanup, renderer activation, and physical degraded-mode behavior remain future work.
