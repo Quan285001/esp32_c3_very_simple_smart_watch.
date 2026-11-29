@@ -1,5 +1,7 @@
 # Phase 0 status — firmware foundation
 
+> Project-wide navigation and architecture map: [Project Technical Handbook](../handbook/index.html). Detailed rendering requirements and R0–R6 gates: [Rendering Engineering Reference](../handbook/RENDERING.md). This status file remains the Phase 0 gate/evidence record.
+
 Baseline architecture: ESP32-C3 Smart Watch Firmware Architecture & Technical Specification v2.3.
 
 Repository: Quan285001/esp32_c3_very_simple_smart_watch.
@@ -526,7 +528,7 @@ Added strict host + ASan/UBSan workflow `.github/workflows/face-staging-tests.ym
 
 ## Rendering parity requirement and repository audit — 2026-11-29
 
-**Product requirement clarified:** The ESP32-C3 must reproduce the Watch Face Studio device preview according to the same rendering rules. The target is identical deterministic 240×240 RGB565 framebuffer output for the exact-match feature subset; approximate layout similarity is not sufficient. See `docs/RENDERING_PARITY_PLAN.md` for the normative contract and staged plan.
+**Product requirement clarified:** The ESP32-C3 must reproduce the Watch Face Studio device preview according to the same rendering rules. The target is identical deterministic 240×240 RGB565 framebuffer output for the exact-match feature subset; approximate layout similarity is not sufficient. See `docs/handbook/RENDERING.md` for the normative contract and staged plan.
 
 **R0 source audit — SOURCE-INSPECTED:**
 - Web preview is currently mixed DOM/CSS (`renderCanvas()`), SVG (analog/shape), Canvas 2D (wave) and browser font rendering. It is not a single deterministic shared raster pipeline.
