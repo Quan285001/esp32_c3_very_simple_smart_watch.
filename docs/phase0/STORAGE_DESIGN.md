@@ -1,6 +1,6 @@
 # Storage design — WFS package staging and face slots
 
-Status: **LITTLEFS MOUNT ADAPTER + METADATA CODEC + TWO-COPY STORE + NVS BACKEND/SESSION + READ-ONLY BOOT LOAD IMPLEMENTED / HOST STRICT + ASan/UBSan PASS / ESP-IDF 5.3.2 BUILD PASS / PARTITION + TARGET RUNTIME BLOCKED**
+Status: **LITTLEFS MOUNT ADAPTER + METADATA CODEC + TWO-COPY STORE + NVS BACKEND/SESSION + READ-ONLY BOOT LOAD + FACE PACKAGE STAGING SLICE IMPLEMENTED / HOST STRICT + ASan/UBSan PASS / ESP-IDF 5.3.2 BUILD PASS / METADATA-COUPLED APPLY + PARTITION + TARGET RUNTIME BLOCKED**
 
 Repository: `Quan285001/esp32_c3_very_simple_smart_watch.`  
 Branch: `firmware/phase0-foundation`  
@@ -281,3 +281,17 @@ Added `main/storage/face_package_stager.h/.cpp`.
 - The helper assumes calls are serialized and the LittleFS mount is already ready. It does not create the mount directory. The VFS implementation for the pinned LittleFS dependency registers `rename_p`; source audit confirms the operation is available. This is not runtime evidence for rename behavior on the target.
 - Host tests cover first-install slot selection, inactive-slot selection, contiguous chunk writes, successful read-only verification/publication, incomplete transfer, verification rejection, abort cleanup, and preservation of the active file.
 - Host tests do not prove LittleFS flash semantics, directory-entry durability, or power-loss behavior. No metadata update or boot recovery is integrated in this slice.
+
+
+## 2F. Latest staging and ownership verification — 2026-11-29
+
+The current source baseline is 019d8d2cadfa19c3839cb7b5352a64a098d4bdb9.
+
+- FacePackageStager remains a staging/publication primitive only. It resolves the inactive A/B slot, writes the temporary package, finalizes it, reopens it read-only, invokes a synchronous verification callback, and publishes only after verification succeeds. It does not update active-face NVS metadata or implement full boot recovery/apply/rollback.
+- The callback must consume PackageSource and all derived non-owning views before returning. It must not retain the source, descriptor-backed pointers or workspace views.
+- Strict host + ASan/UBSan staging tests passed on 019d8d2 (run [46283322346](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322346)).
+- The full firmware host suite, including metadata/NVS, LittleFS adapter, WFS package verification and the new asset_count=65,535/lifetime-scope cases, passed strict + ASan/UBSan on 019d8d2 (run [46283322347](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322347)).
+- ESP-IDF 5.3.2 compile/link for the updated public headers passed on 700e59c (run [46283005704](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283005704)); the subsequent source change was test-only.
+- Existing littlefs_volume_test.cpp simulates VFS registration failure and checks that the adapter does not claim ownership and does not enable format-on-failure. It does not test an application-level degraded boot path. No LittleFS mount is called from app_main yet.
+- The boot recovery policy in Section 5 is a required future behavior, not implemented runtime behavior. The internal fallback face, no-reboot degraded mode and disable-custom-face policy need a boot/storage coordinator and application-level tests.
+- Physical LittleFS read/write/fsync/rename, flash persistence, power-cut recovery, wear and target resource measurements remain BLOCKED.
