@@ -1852,3 +1852,6 @@ Host strict + ASan/UBSan run [46244718192](https://github.com/Quan285001/esp32_c
 Implementation: [POSIX source header](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_posix_package_source.h), [POSIX source implementation](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_posix_package_source.cpp), [unit tests](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_posix_package_source_test.cpp).
 
 Boundary: this is generic POSIX/VFS evidence, not a LittleFS-on-board test. A real LittleFS mount/read, target read latency, power-loss/recovery behavior and target SHA known-answer execution remain blocked until hardware is available. No BLE transfer, storage lifecycle or apply/rollback integration is claimed.
+
+
+**Source immutability contract:** the backing package must not change from verification start until all returned views are discarded. The POSIX fd must be exclusively owned by the verifier; no concurrent readers/writers or other writer descriptors may mutate the backing file. The adapter does not provide locking.
