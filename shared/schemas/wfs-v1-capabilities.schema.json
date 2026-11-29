@@ -71,8 +71,8 @@
     "assets": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 16,
-      "description": "Maximum number of distinct image assets accepted. Zero means no image assets are accepted."
+      "maximum": 65535,
+      "description": "Maximum number of distinct image assets accepted. Zero means no image assets are accepted; the WFS1 header stores the asset count as an unsigned 16-bit integer."
     },
     "json": {
       "type": "integer",
@@ -92,7 +92,7 @@
     },
     "el": {
       "type": "string",
-      "pattern": "^(|t|dc|ac|d|w|s|i|v)(,(t|dc|ac|d|w|s|i|v))*$",
+      "pattern": "^(t|dc|ac|d|w|s|i|v)(,(t|dc|ac|d|w|s|i|v))*$|^$",
       "description": "Comma-separated, unique element codes supported by the renderer: t=text, dc=digital clock, ac=analog clock, d=date, w=weather, s=shape, i=image, v=wave. Empty string means no element types are supported."
     },
     "wc": {
