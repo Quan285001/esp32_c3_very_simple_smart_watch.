@@ -1,5 +1,6 @@
 #include "rendering_core.h"
 #include "rendering_golden_scene.h"
+#include "wfs1_layout_scene_fixture.h"
 
 #include <openssl/evp.h>
 
@@ -27,6 +28,16 @@ int main() {
         framebuffer.data(), 0U, 0U,
         kCanvasWidth, kCanvasHeight, kCanvasWidth};
     assert(test::draw_r1_golden_scene(tile) == RenderError::kOk);
+
+    std::array<uint16_t, kPixelCount> wfs_framebuffer{};
+    const TileView wfs_tile{
+        wfs_framebuffer.data(), 0U, 0U,
+        kCanvasWidth, kCanvasHeight, kCanvasWidth};
+    RenderError wfs_render_error = RenderError::kInvalidObjectType;
+    assert(test::draw_wfs_r1_golden_scene(wfs_tile, &wfs_render_error) ==
+           wfs::v1::LayoutError::kOk);
+    assert(wfs_render_error == RenderError::kOk);
+    assert(wfs_framebuffer == framebuffer);
 
     // Re-render the same scene using 64x64 tiles and 240x1 scanlines. The
     // assembled results must be byte-identical to the full host framebuffer.

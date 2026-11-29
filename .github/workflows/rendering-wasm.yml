@@ -43,19 +43,23 @@ jobs:
       - name: Verify generated R1 feature matrix
         run: python3 scripts/generate_r1_feature_matrix.py --check
 
-      - name: Build R1 raster core as WebAssembly
+      - name: Build R1 raster core and WFS scene adapter as WebAssembly
         run: |
           emcc --version
           emcc -std=c++17 -O2 -Wall -Wextra -Werror -pedantic \
-            -Imain/rendering -Itests/firmware \
+            -Imain/rendering -Imain/wfs -Itests/firmware \
             main/rendering/rendering_core.cpp \
+            main/wfs/wfs1_json_validator.cpp \
+            main/wfs/wfs1_layout_validator.cpp \
+            main/rendering/wfs_layout_scene_adapter.cpp \
             tests/firmware/rendering_golden_scene.cpp \
+            tests/firmware/wfs1_layout_scene_fixture.cpp \
             tests/firmware/rendering_wasm_api.cpp \
             -Wl,--no-entry \
             -s MODULARIZE=1 \
             -s EXPORT_NAME=createRenderingModule \
             -s ENVIRONMENT=node \
-            -s EXPORTED_FUNCTIONS='["_render_r1_golden_scene","_render_r1_golden_framebuffer_bytes"]' \
+            -s EXPORTED_FUNCTIONS='["_render_r1_golden_scene","_render_wfs_r1_golden_scene","_render_r1_golden_framebuffer_bytes"]' \
             -s EXPORTED_RUNTIME_METHODS='["HEAPU8"]' \
             -o /tmp/rendering_r1.js
 

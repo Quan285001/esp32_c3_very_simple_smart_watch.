@@ -164,7 +164,7 @@ jobs:
       - name: Compile and run rendering core tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-            -Imain/rendering \
+            -Imain/rendering -Imain/wfs -Itests/firmware \
             main/rendering/rendering_core.cpp \
             tests/firmware/rendering_core_test.cpp \
             -o /tmp/rendering_core_test
@@ -174,7 +174,7 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
             -fsanitize=address,undefined -fno-omit-frame-pointer \
-            -Imain/rendering \
+            -Imain/rendering -Imain/wfs -Itests/firmware \
             main/rendering/rendering_core.cpp \
             tests/firmware/rendering_core_test.cpp \
             -o /tmp/rendering_core_sanitized
@@ -185,9 +185,13 @@ jobs:
       - name: Build and hash deterministic R1 framebuffer scene
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-            -Imain/rendering \
+            -Imain/rendering -Imain/wfs -Itests/firmware \
             main/rendering/rendering_core.cpp \
             tests/firmware/rendering_golden_scene.cpp \
+            tests/firmware/wfs1_layout_scene_fixture.cpp \
+            main/wfs/wfs1_json_validator.cpp \
+            main/wfs/wfs1_layout_validator.cpp \
+            main/rendering/wfs_layout_scene_adapter.cpp \
             tests/firmware/rendering_golden_test.cpp \
             -lcrypto -o /tmp/rendering_golden_test
           /tmp/rendering_golden_test
@@ -196,9 +200,13 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
             -fsanitize=address,undefined -fno-omit-frame-pointer \
-            -Imain/rendering \
+            -Imain/rendering -Imain/wfs -Itests/firmware \
             main/rendering/rendering_core.cpp \
             tests/firmware/rendering_golden_scene.cpp \
+            tests/firmware/wfs1_layout_scene_fixture.cpp \
+            main/wfs/wfs1_json_validator.cpp \
+            main/wfs/wfs1_layout_validator.cpp \
+            main/rendering/wfs_layout_scene_adapter.cpp \
             tests/firmware/rendering_golden_test.cpp \
             -lcrypto -o /tmp/rendering_golden_sanitized
           ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
