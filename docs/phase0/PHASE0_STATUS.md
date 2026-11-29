@@ -352,7 +352,7 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 
 ## Gate D.2 — dataBinding format validation (2026-11-29)
 
-- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING.**
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PASS.**
 - `parse_data_binding()` now retains the optional format string in bounded caller-local storage instead of discarding it.
 - Digital-clock formats are checked against `HH`, `mm`, `ss`; date formats against `YYYY`, `ddd`, `MMM`, `MM`, `DD`. Unknown alphabetic tokens and non-printable/non-ASCII bytes are rejected, matching `WfsDeviceCompatibility.errors()` for these types.
 - Other binding types retain the frontend's current permissive format behavior; weather still requires `source=temperature`. Existing type/source pairing checks remain enforced after the complete object is parsed, independent of JSON property order.
@@ -363,7 +363,7 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 
 ## Gate D.3 — textStyle semantic validation (2026-11-29)
 
-- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING.**
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PASS.**
 - Added a bounded field-by-field parser for `textStyle`; unknown/duplicate keys and unsupported properties are rejected rather than skipped.
 - Supports the current compatibility subset: safe font families (`system-ui`, `sans-serif`, `inherit`), schema text alignment, font size 0..256 exclusive at zero, weights 400/600, horizontal/vertical scale 0.1..8 and #RRGGBB fill. Unsupported custom font metrics (`fontId`, `width`, `height`) are rejected. Advanced glyph options are accepted only at the exact neutral defaults currently allowed by the frontend (e.g. strokeWidth/backgroundRadius/letterSpacing/rotation/zIndex 0, opacity 1, no stroke/background fill, visible not false).
 - Host tests cover supported values, unsafe font, out-of-range size, unsupported weight, unsupported metrics, nonzero letter spacing, malformed fill and duplicate nested keys.
@@ -373,7 +373,7 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 
 ## Gate D.4 — style semantic validation (2026-11-29)
 
-- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING.**
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PASS.**
 - Added bounded `style` parser for fill/stroke colors, strokeWidth, backgroundColor and cornerRadius. Unknown/duplicate fields and malformed colors are rejected. `backgroundColor` is rejected when active, matching the current device compatibility limitation; stroke is shape-only; non-shape fill is rejected unless textStyle.fill is also supplied; nonzero cornerRadius requires `shape=rounded-rect`.
 - `strokeWidth` and `cornerRadius` must be integers in the frontend ranges (0–32 and 0–255 respectively). Nonzero `cornerRadius` on other shapes/types is rejected.
 - Added valid rounded-rectangle case and negative cases for width/radius limits, background fill, invalid text fill usage, non-shape stroke and corner-radius/type mismatch.
@@ -383,15 +383,24 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 
 ## Gate D.5 — renderHints semantic validation (2026-11-29)
 
-- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING.**
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PASS.**
 - Added bounded `renderHints` parsing with allowlist: `preferredUpdateMs`, `staticLayer`, `requiresAntialias`, `requiresBitmap`.
 - `preferredUpdateMs` must be an integer 100–86,400,000; boolean fields must be booleans; `requiresAntialias=true` and `requiresBitmap=true` are rejected because the current device renderer does not support them. Unknown/duplicate keys are rejected.
-- Host run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed package-reader, manifest, layout, sanitizer and JSON syntax suites. ESP-IDF build run [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) was still running at this update.
+- Host run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed package-reader, manifest, layout, sanitizer and JSON syntax suites. ESP-IDF build run [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) completed successfully.
 
 ## Gate D.6 — handConfig semantic validation (2026-11-29)
 
-- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING.**
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PASS.**
 - Added nested parser for hour/minute/second hands, center radius/color and ring/tick visibility. Per-hand fields are allowlisted and duplicate/unknown keys rejected.
 - Length 0–100, width 0.25–16, tail 0–50, center radius 0.5–12; colors must be #RRGGBB; visibility flags must be booleans. Empty handConfig remains compatible on non-analog objects; non-empty handConfig is analog-clock-only.
-- Host run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed all current suites, including ASan/UBSan. ESP-IDF build run [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) was still running at this update.
+- Host run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed all current suites, including ASan/UBSan. ESP-IDF build run [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) completed successfully.
 - No target runtime measurements or physical-board tests are claimed. Package-level Verify and BLE/storage/apply integration remain future gates.
+
+## Gate D.7 — clock modes and text payload validation (2026-11-29)
+
+- **SOURCE + HOST TESTS COMMITTED / CI VERIFICATION PENDING.**
+- `clockMode` now accepts only the frontend's `analog`/`digital` pairing for the corresponding clock element; `hybrid` is rejected for the current firmware profile.
+- `timeFormat` is restricted to `12h` or `24h`. `showSeconds` and `showAmPm` require booleans and are digital-clock-only. AM/PM true requires 12-hour format; AM/PM false with 12-hour format is rejected, matching the browser compatibility gate.
+- `text` is limited to 256 decoded printable ASCII characters. JSON-escaped printable ASCII remains accepted; control escapes and non-ASCII text are rejected.
+- Source commit: [9bd4dad](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/9bd4dad0298add9272ad75314db073a478e90ca0). Test commit: [ec47eb1](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/ec47eb1728795ae54aa2e2eb3cb09ba19cee48ad).
+- CI host strict/sanitizer and ESP-IDF build have not yet been confirmed for these commits. Package Verify, mbedTLS callback, target resource measurements, BLE/storage/apply and physical-board tests remain pending.
