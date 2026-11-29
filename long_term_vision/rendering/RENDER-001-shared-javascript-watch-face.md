@@ -1,14 +1,16 @@
 # RENDER-001 — Shared JavaScript Watch-Face Source for Web and ESP32
 
-- **Status:** IDEA
+- **Status:** DEFERRED — replaced as primary parity direction by a bounded shared C/C++ raster-core feasibility study
 - **Importance:** HIGH
-- **Current priority:** LOW
+- **Current priority:** LOW (do not implement an embedded JS engine for visual parity)
 - **Owner:** Project
 - **Created:** 2026-11-28
 - **Last reviewed:** 2026-11-28
 - **Suggested timing:** Research after the Phase 0 firmware foundation and current WFS v1 contract are stable. Do not block Phase 0.
 
 ## 1. Summary
+
+> Decision update 2026-11-29: this idea is not the preferred solution for the clarified requirement that the Web preview and ESP32 framebuffer match. Keep it as historical exploration only. The active direction is documented in `docs/RENDERING_PARITY_PLAN.md`: declarative scene data plus a bounded C/C++ raster core evaluated for WebAssembly and native firmware builds. An embedded JavaScript runtime is not required for pixel parity and would add resource/runtime complexity.
 
 Explore whether one JavaScript watch-face source file can run on both the Watch Face Studio web application and the ESP32-C3 firmware.
 
