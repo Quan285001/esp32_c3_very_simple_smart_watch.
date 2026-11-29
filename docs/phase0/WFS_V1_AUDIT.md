@@ -6,6 +6,8 @@ Audited branch: firmware/phase0-foundation
 Audited source baseline: 75c9299f786e944680cce8eea165579c1bb472a8  
 Target profile in frontend: ESP32-C3 / GC9A01 / 240×240 / circular / RGB565.
 
+Storage lifecycle design is tracked separately in [`STORAGE_DESIGN.md`](STORAGE_DESIGN.md); it is a design baseline, not an implemented filesystem manager.
+
 The frontend sources below are present in this repository. A C++ WFS1 envelope reader, bounded JSON syntax validator, manifest/asset validator, layout semantic validator and Package Verify orchestrator exist. The target-facing path streams package and asset hashes through bounded buffers and uses the ESP-IDF mbedTLS adapter. Generic POSIX/VFS random-access source and staging writer are also present. These are source/host/build results, not proof of mounted LittleFS or target runtime behavior. BLE transfer, storage lifecycle, apply/rollback and rendering remain incomplete.
 
 ## 1. Source-of-truth map
@@ -570,7 +572,7 @@ The component uses ESP-IDF's POSIX/VFS interface, which matches `PosixFdPackageS
 
 ESP-IDF 5.3.2 build [46245033985](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46245033985) passed with the LittleFS component compiled and linked. This is dependency/build evidence only.
 
-No mount code, partition table, partition label or format operation is present yet. When mount code is added, `format_if_mount_failed` must remain false so a mount error cannot silently erase stored faces. The POSIX source descriptor must be opened/owned exclusively during verification and the backing file must remain immutable while the returned view is used.
+No mount code, partition table, partition label or format operation is present yet. When mount code is added, `format_if_mount_failed` must remain false so a mount error cannot silently erase stored faces. The storage lifecycle must prevent every writer, truncate, rename or delete operation against the backing file from verification start until all returned views are released. Positional readers may coexist because `pread()` does not share the file offset, but the adapter itself provides no locking or snapshot isolation.
 
 Partition sizing and actual LittleFS read/write behavior remain blocked until the physical flash capacity is confirmed with `esptool --chip esp32c3 -p PORT flash-id`. Do not infer actual flash capacity from the CI build's default partition table.
 
