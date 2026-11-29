@@ -134,8 +134,8 @@ What the sources establish:
 
 Additional source-level findings from the pinned ESP-IDF v5.3.2 implementation:
 
-- The `GC9A01_PANEL_IO_SPI_CONFIG(...)` convenience macro in the component header hard-codes `pclk_hz = 80 MHz` and `trans_queue_depth = 10`. Do not use it unchanged for this project: the old hardware configuration used 40 MHz, and queue depth 10 adds unnecessary in-flight capacity before memory/ownership behavior is measured.
-- Build the `esp_lcd_panel_io_spi_config_t` explicitly. Start with `pclk_hz = board::display::kSpiClockHz` (currently a provisional 40 MHz candidate) and `trans_queue_depth = 1`. This keeps the test configuration deliberate and reduces queued transfers.
+- The `GC9A01_PANEL_IO_SPI_CONFIG(...)` convenience macro in the component header hard-codes `pclk_hz = 80 MHz` and `trans_queue_depth = 10`. Do not use it unchanged for this project: the old hardware configuration used 20 MHz for initial bring-up; 40 MHz as a later benchmark candidate, and queue depth 10 adds unnecessary in-flight capacity before memory/ownership behavior is measured.
+- Build the `esp_lcd_panel_io_spi_config_t` explicitly. Start with `pclk_hz = board::display::kSpiClockHz` (currently a provisional 20 MHz bring-up baseline) and `trans_queue_depth = 1`. This keeps the test configuration deliberate and reduces queued transfers.
 - The GC9A01 component source has an IDF-version conditional. With ESP-IDF 5.3.2 it uses the `rgb_endian` member of `esp_lcd_panel_dev_config_t`; examples written for newer IDF releases may use `rgb_ele_order`. Match the field to the pinned IDF version.
 - In ESP-IDF v5.3.2, the SPI panel-IO post-transaction callback is reached from the SPI driver's ISR completion path. Treat `on_color_trans_done` as ISR-context code: no logging, allocation, blocking, rendering or filesystem work there. Use only ISR-safe notification primitives.
 - The callback type returns `bool`, but the inspected v5.3.2 `esp_lcd_panel_io_spi.c` implementation calls the user callback without using its return value. Do not assume returning `true` automatically yields to a woken task. If a task notification/semaphore is used, inspect and implement the ISR-yield behavior explicitly for this target.
@@ -175,3 +175,8 @@ Resolved component versions observed in isolated CI run [46162386073](https://gi
 - Direct pins: `espressif/arduino-esp32 3.1.2`, `espressif/esp_lcd_gc9a01 2.0.4`, ESP-IDF `5.3.2`.
 - GC9A01's `cmake_utilities` dependency resolved to `espressif/cmake_utilities 0.5.3`.
 - The Component Manager processed 28 total dependencies in this configuration, including Arduino's transitive dependency set. The root `dependencies.lock` was generated but is currently ignored by `.gitignore`; this list is evidence of the CI resolution, not a committed lock file.
+
+
+## SPI clock bring-up policy — updated 2026-11-29
+
+The centralized board configuration now starts the physical bring-up at 20 MHz. This is a conservative starting point to reduce signal-integrity variables while validating wiring, panel initialization and transfer behavior. The former 40 MHz setting remains a later benchmark candidate. No SPI frequency is considered validated until measured on the actual board/display wiring.
