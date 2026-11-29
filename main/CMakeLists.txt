@@ -3,7 +3,7 @@ idf_component_register(
         "app_main.cpp"
         "wfs/wfs1_package_reader.cpp"
         "wfs/wfs1_json_validator.cpp"
-        "wfs/wfs1_manifest_validator.cpp"
+        "wfs/wfs1_manifest_validator.cpp"\n        "wfs/wfs1_layout_validator.cpp"
     INCLUDE_DIRS "." "include" "wfs"
     REQUIRES arduino-esp32
 )
