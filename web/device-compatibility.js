@@ -34,6 +34,37 @@
     return typeof value === 'number' && Number.isFinite(value);
   }
 
+  const MAX_LAYOUT_NESTING_DEPTH = 8;
+
+  function jsonNestingDepth(json) {
+    let depth = 0;
+    let maximum = 0;
+    let inString = false;
+    let escaped = false;
+    for (let index = 0; index < json.length; index += 1) {
+      const character = json[index];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (character === '\\') {
+          escaped = true;
+        } else if (character === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (character === '"') {
+        inString = true;
+      } else if (character === '{' || character === '[') {
+        depth += 1;
+        maximum = Math.max(maximum, depth);
+      } else if (character === '}' || character === ']') {
+        depth -= 1;
+      }
+    }
+    return maximum;
+  }
+
   function unsupportedFormat(format, type) {
     if (typeof format !== 'string') return false;
     const tokens = SUPPORTED_FORMAT_TOKENS[type];
@@ -182,7 +213,12 @@
 
     let jsonBytes = 0;
     try {
-      jsonBytes = new TextEncoder().encode(JSON.stringify(design)).length;
+      const serializedDesign = JSON.stringify(design);
+      jsonBytes = new TextEncoder().encode(serializedDesign).length;
+      if (jsonNestingDepth(serializedDesign) > MAX_LAYOUT_NESTING_DEPTH) {
+        result.push('Design JSON exceeds the firmware nesting-depth limit of ' +
+          MAX_LAYOUT_NESTING_DEPTH);
+      }
     } catch (_) {
       result.push('Design cannot be serialized as UTF-8 JSON');
     }
