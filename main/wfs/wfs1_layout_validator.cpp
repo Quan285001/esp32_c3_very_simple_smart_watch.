@@ -401,6 +401,7 @@ public:
         output->referenced_asset_mask = referenced_assets_;
         output->background_rgb565 = background_rgb565_;
         output->objects = object_count_ == 0 ? nullptr : workspace_.objects;
+        output->r1_objects = workspace_.r1_objects;
         return LayoutError::kOk;
     }
 
