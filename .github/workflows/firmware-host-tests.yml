@@ -99,14 +99,14 @@ jobs:
 
       - name: Compile complete WFS1 package verification tests
         run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \\
-            -Imain/wfs \\
-            main/wfs/wfs1_package_reader.cpp \\
-            main/wfs/wfs1_json_validator.cpp \\
-            main/wfs/wfs1_manifest_validator.cpp \\
-            main/wfs/wfs1_layout_validator.cpp \\
-            main/wfs/wfs1_package_verify.cpp \\
-            tests/firmware/wfs1_package_verify_test.cpp \\
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain/wfs \
+            main/wfs/wfs1_package_reader.cpp \
+            main/wfs/wfs1_json_validator.cpp \
+            main/wfs/wfs1_manifest_validator.cpp \
+            main/wfs/wfs1_layout_validator.cpp \
+            main/wfs/wfs1_package_verify.cpp \
+            tests/firmware/wfs1_package_verify_test.cpp \
             -lcrypto -o /tmp/wfs1_package_verify_test
 
       - name: Run complete WFS1 package verification tests
@@ -114,18 +114,18 @@ jobs:
 
       - name: Compile and run package verification with address and undefined-behavior sanitizers
         run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \\
-            -fsanitize=address,undefined -fno-omit-frame-pointer \\
-            -Imain/wfs \\
-            main/wfs/wfs1_package_reader.cpp \\
-            main/wfs/wfs1_json_validator.cpp \\
-            main/wfs/wfs1_manifest_validator.cpp \\
-            main/wfs/wfs1_layout_validator.cpp \\
-            main/wfs/wfs1_package_verify.cpp \\
-            tests/firmware/wfs1_package_verify_test.cpp \\
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Imain/wfs \
+            main/wfs/wfs1_package_reader.cpp \
+            main/wfs/wfs1_json_validator.cpp \
+            main/wfs/wfs1_manifest_validator.cpp \
+            main/wfs/wfs1_layout_validator.cpp \
+            main/wfs/wfs1_package_verify.cpp \
+            tests/firmware/wfs1_package_verify_test.cpp \
             -lcrypto -o /tmp/wfs1_package_verify_sanitized
-          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \\
-          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \\
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             /tmp/wfs1_package_verify_sanitized
 
       - name: Compile bounded JSON syntax validator tests
