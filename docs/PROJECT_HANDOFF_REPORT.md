@@ -4,13 +4,13 @@
 >
 > **Ngôn ngữ:** Tiếng Việt. Giữ nguyên tên API, symbol, file, giao thức và thuật ngữ kỹ thuật bằng tiếng Anh khi cần.
 >
-> **Repository:** \`Quan285001/esp32_c3_very_simple_smart_watch.\`
+> **Repository:** `Quan285001/esp32_c3_very_simple_smart_watch.`
 >
-> **Branch đang phát triển:** \`firmware/phase0-foundation\`
+> **Branch đang phát triển:** `firmware/phase0-foundation`
 >
 > **Ngày rà soát nội dung:** 2026-11-29
 >
-> **Source snapshot được rà soát trước lần cập nhật hồ sơ này:** \`10ca06c28762bb5e8173e8c0bbdac7b25957b05c\`
+> **Source snapshot được rà soát trước lần cập nhật hồ sơ này:** `10ca06c28762bb5e8173e8c0bbdac7b25957b05c`
 >
 > **Trạng thái sản phẩm:** Đang ở Phase 0 — nền móng, kiểm tra giao thức và xác minh ràng buộc. Đây chưa phải firmware của một chiếc đồng hồ hoàn chỉnh.
 >
@@ -24,14 +24,14 @@
 
 ## 0.1. Đọc theo thứ tự
 
-1. \`README.md\` — mục tiêu, build system và cách chạy cơ bản.
+1. `README.md` — mục tiêu, build system và cách chạy cơ bản.
 2. File này — ngữ cảnh tổng thể, hiện trạng, mục tiêu, vấn đề và kế hoạch.
-3. \`docs/phase0/PHASE0_STATUS.md\` — trạng thái Phase 0 và bằng chứng CI.
-4. \`docs/phase0/WFS_V1_AUDIT.md\` — hợp đồng WFS v1 được soi từ frontend.
-5. \`docs/phase0/WFS_JSON_PARSER_DECISION.md\` — quyết định thử nghiệm parser manifest.
-6. \`docs/phase0/DISPLAY_BENCHMARK.md\` — kế hoạch chọn driver, buffer và benchmark màn hình.
-7. \`docs/phase0/BOARD_CONFIGURATION.md\`, \`HARDWARE_PREFLIGHT.md\`, \`HARDWARE_BOOT_CHECKLIST.md\` — cấu hình và kiểm tra phần cứng.
-8. Đọc source thực tế trước khi sửa: đặc biệt \`main/app_main.cpp\`, \`main/wfs/wfs1_package_reader.*\`, \`web/app.js\`, \`web/device-compatibility.js\`.
+3. `docs/phase0/PHASE0_STATUS.md` — trạng thái Phase 0 và bằng chứng CI.
+4. `docs/phase0/WFS_V1_AUDIT.md` — hợp đồng WFS v1 được soi từ frontend.
+5. `docs/phase0/WFS_JSON_PARSER_DECISION.md` — quyết định thử nghiệm parser manifest.
+6. `docs/phase0/DISPLAY_BENCHMARK.md` — kế hoạch chọn driver, buffer và benchmark màn hình.
+7. `docs/phase0/BOARD_CONFIGURATION.md`, `HARDWARE_PREFLIGHT.md`, `HARDWARE_BOOT_CHECKLIST.md` — cấu hình và kiểm tra phần cứng.
+8. Đọc source thực tế trước khi sửa: đặc biệt `main/app_main.cpp`, `main/wfs/wfs1_package_reader.*`, `web/app.js`, `web/device-compatibility.js`.
 
 Không chỉ đọc hồ sơ rồi tự triển khai. Hãy kiểm tra branch và commit hiện tại trước khi thay đổi code.
 
@@ -65,7 +65,7 @@ Không được đổi “CI build pass” thành “đã chạy trên ESP32”.
 - Không tạo ZIP nếu không được yêu cầu. Chủ dự án muốn tài liệu được viết trực tiếp trong repository.
 - Không hỏi người dùng cắm board hoặc chạy lệnh phần cứng quá sớm. Hiện tại có thể tiếp tục source audit, host tests và CI.
 - Trước khi flash firmware hoặc chốt flash/partition, nhắc chủ dự án chạy:
-  \`esptool --chip esp32c3 -p PORT flash-id\`
+  `esptool --chip esp32c3 -p PORT flash-id`
   để xác định dung lượng Flash thực tế. Người dùng hiện chưa có board sẵn để làm việc này.
 
 ## 0.4. Cách đọc các phần tương lai
@@ -121,21 +121,21 @@ Mục tiêu sản phẩm dài hạn có thể tiến tới editor tự do kiểu
 
 ## 2.1. Repository hiện tại
 
-- Repository mới: \`Quan285001/esp32_c3_very_simple_smart_watch.\`
-- Branch làm việc: \`firmware/phase0-foundation\`
+- Repository mới: `Quan285001/esp32_c3_very_simple_smart_watch.`
+- Branch làm việc: `firmware/phase0-foundation`
 - Firmware trong repository này được xây dựng từ đầu.
 
 ## 2.2. Repository cũ — chỉ là tài liệu tham khảo phần cứng
 
 Repository cũ:
-\`Quan285001/esp32_very_simple_smart_watch.\`
+`Quan285001/esp32_very_simple_smart_watch.`
 
 Quy tắc bắt buộc:
 
 - Không sao chép firmware cũ sang repo mới.
 - Không lấy kiến trúc firmware cũ làm nền tảng mặc định.
 - Không mang PlatformIO, TFT_eSPI, ArduinoJson, patch script, partition hay các cài đặt build cũ sang repo mới một cách máy móc.
-- Chỉ dùng \`platformio.ini\` cũ để tham khảo sơ đồ chân/phần cứng đã từng sử dụng.
+- Chỉ dùng `platformio.ini` cũ để tham khảo sơ đồ chân/phần cứng đã từng sử dụng.
 - Mọi thư viện hoặc thiết lập cũ muốn dùng lại đều phải được đánh giá độc lập với ESP-IDF hiện tại.
 
 Nguồn pin cũ: https://github.com/Quan285001/esp32_very_simple_smart_watch./blob/main/platformio.ini
@@ -161,7 +161,7 @@ Trong tương lai chủ dự án có thể làm thêm một chiếc đồng hồ
 | Pixel format | RGB565, 16 bit/pixel |
 | SPI SCLK | GPIO4 |
 | SPI MOSI | GPIO6 |
-| SPI MISO | Không dùng, \`-1\` |
+| SPI MISO | Không dùng, `-1` |
 | SPI CS | GPIO7 |
 | Display DC | GPIO2 |
 | Display RESET | GPIO3 |
@@ -170,7 +170,7 @@ Trong tương lai chủ dự án có thể làm thêm một chiếc đồng hồ
 | Flash | Chưa đo dung lượng thực tế |
 | PSRAM | Không có/không giả định |
 
-Các chân đang được gom trong \`main/include/board_config.h\`. Giá trị trong file vẫn mang tính tạm thời cho đến khi xác nhận bo mạch, dây nối và mức logic lúc reset.
+Các chân đang được gom trong `main/include/board_config.h`. Giá trị trong file vẫn mang tính tạm thời cho đến khi xác nhận bo mạch, dây nối và mức logic lúc reset.
 
 ## 3.2. Vấn đề GPIO strapping
 
@@ -201,11 +201,11 @@ Chưa chốt:
 - A/B face slots và staging.
 - Có cần OTA hay không.
 
-Không được tự chốt partition hoặc flash-size trước khi có \`flash-id\` và tính toán dung lượng thực tế. Trước lần flash đầu tiên, nhắc người dùng chạy:
+Không được tự chốt partition hoặc flash-size trước khi có `flash-id` và tính toán dung lượng thực tế. Trước lần flash đầu tiên, nhắc người dùng chạy:
 
-\`\`\`bash
+```bash
 esptool --chip esp32c3 -p PORT flash-id
-\`\`\`
+```
 
 Sau đó mới xác định flash-size, partition layout và dung lượng lưu trữ có thể sử dụng.
 
@@ -218,29 +218,29 @@ Sau đó mới xác định flash-size, partition layout và dung lượng lưu 
 **ESP-IDF CMake là build system duy nhất của repository mới.**
 
 Các file hiện tại:
-- Root \`CMakeLists.txt\`: nạp ESP-IDF project CMake.
-- \`main/CMakeLists.txt\`: đăng ký component và source firmware.
-- \`main/idf_component.yml\`: khai báo component dependency.
-- \`sdkconfig.defaults\`: cấu hình mặc định.
-- \`dependencies.lock\`: khóa dependency graph đã resolve.
+- Root `CMakeLists.txt`: nạp ESP-IDF project CMake.
+- `main/CMakeLists.txt`: đăng ký component và source firmware.
+- `main/idf_component.yml`: khai báo component dependency.
+- `sdkconfig.defaults`: cấu hình mặc định.
+- `dependencies.lock`: khóa dependency graph đã resolve.
 
 Lệnh build:
-\`\`\`bash
+```bash
 . "$IDF_PATH/export.sh"
 idf.py set-target esp32c3
 idf.py build
-\`\`\`
+```
 
-PlatformIO không phải build system của repo mới. Không thêm \`platformio.ini\` vào repo mới chỉ để định nghĩa chân GPIO; phần đó thuộc \`board_config.h\`.
+PlatformIO không phải build system của repo mới. Không thêm `platformio.ini` vào repo mới chỉ để định nghĩa chân GPIO; phần đó thuộc `board_config.h`.
 
 ## 4.2. Framework baseline
 
 - ESP-IDF 5.3.2.
 - Arduino-ESP32 3.1.2 dưới dạng managed ESP-IDF component.
-- ESP-IDF \`app_main()\` kiểm soát startup.
+- ESP-IDF `app_main()` kiểm soát startup.
 - Arduino autostart bị tắt.
-- \`initArduino()\` được gọi rõ ràng trong smoke test.
-- CI dùng container \`espressif/idf:v5.3.2\`.
+- `initArduino()` được gọi rõ ràng trong smoke test.
+- CI dùng container `espressif/idf:v5.3.2`.
 
 Đây là baseline có thể build lặp lại, không phải cam kết không bao giờ nâng version. Nâng framework phải làm theo nhánh/experiment riêng, khóa dependency, build và regression test.
 
@@ -248,15 +248,15 @@ PlatformIO không phải build system của repo mới. Không thêm \`platformi
 
 | Workflow | File | Nhiệm vụ |
 |---|---|---|
-| Firmware build | \`.github/workflows/firmware-build.yml\` | Build ESP32-C3 bằng ESP-IDF 5.3.2 và in dependency lock. |
-| Firmware host tests | \`.github/workflows/firmware-host-tests.yml\` | Compile C++17 host tests với strict warnings và OpenSSL. |
-| Frontend tests | \`.github/workflows/frontend-tests.yml\` | Chạy test JavaScript/frontend. |
+| Firmware build | `.github/workflows/firmware-build.yml` | Build ESP32-C3 bằng ESP-IDF 5.3.2 và in dependency lock. |
+| Firmware host tests | `.github/workflows/firmware-host-tests.yml` | Compile C++17 host tests với strict warnings và OpenSSL. |
+| Frontend tests | `.github/workflows/frontend-tests.yml` | Chạy test JavaScript/frontend. |
 
 Các workflow chỉ kiểm tra những gì được cấu hình trong job. CI xanh không thay thế hardware test.
 
 ## 4.4. Dependency lock
 
-Root \`dependencies.lock\` được commit, chứa dependency graph của main baseline. Tài liệu status từng ghi nhận 26 component entries. GC9A01 experiment có lock riêng vì dependency graph khác.
+Root `dependencies.lock` được commit, chứa dependency graph của main baseline. Tài liệu status từng ghi nhận 26 component entries. GC9A01 experiment có lock riêng vì dependency graph khác.
 
 Không xóa lockfile hoặc để CI tự resolve version mới mà không review. Khi thay đổi dependency:
 1. Ghi rõ lý do.
@@ -272,7 +272,7 @@ Không xóa lockfile hoặc để CI tự resolve version mới mà không revie
 
 Cây dưới đây được tổng hợp từ nội dung branch đã rà soát. Các file binary được liệt kê theo tên; không cố đọc binary như text.
 
-\`\`\`text
+```text
 repository-root/
 ├── .github/
 │   └── workflows/
@@ -352,9 +352,9 @@ repository-root/
 ├── dependencies.lock
 ├── .gitignore
 └── README.md
-\`\`\`
+```
 
-**Inventory note:** Danh sách trên phản ánh các file và thư mục đã xác nhận ở source snapshot. Khi thêm/xóa/đổi tên file, cập nhật phần inventory này. Không tự giả định một file từng được nhắc trong hội thoại vẫn còn tồn tại: ví dụ \`docs/phase0/MEMORY_BUDGET.md\` không xuất hiện trong directory listing được rà soát ở snapshot này; nếu tài liệu đó được tạo lại sau này thì thêm vào cây và cập nhật link.
+**Inventory note:** Danh sách trên phản ánh các file và thư mục đã xác nhận ở source snapshot. Khi thêm/xóa/đổi tên file, cập nhật phần inventory này. Không tự giả định một file từng được nhắc trong hội thoại vẫn còn tồn tại: ví dụ `docs/phase0/MEMORY_BUDGET.md` không xuất hiện trong directory listing được rà soát ở snapshot này; nếu tài liệu đó được tạo lại sau này thì thêm vào cây và cập nhật link.
 
 ## 5.1. Vai trò các file quan trọng
 
@@ -362,70 +362,70 @@ repository-root/
 
 | File | Vai trò |
 |---|---|
-| \`README.md\` | Giới thiệu repo, build firmware, chạy frontend, link handoff và long-term vision. |
-| \`CMakeLists.txt\` | Root ESP-IDF CMake project. |
-| \`sdkconfig.defaults\` | Cấu hình mặc định ESP-IDF/FreeRTOS; hiện có cấu hình Arduino component và tick rate. |
-| \`dependencies.lock\` | Khóa dependency graph của baseline. |
-| \`.gitignore\` | Bỏ qua build artifacts và file không cần commit; không được bỏ qua lockfile. |
-| \`.vscode/extensions.json\` | Gợi ý extension cho VS Code. |
+| `README.md` | Giới thiệu repo, build firmware, chạy frontend, link handoff và long-term vision. |
+| `CMakeLists.txt` | Root ESP-IDF CMake project. |
+| `sdkconfig.defaults` | Cấu hình mặc định ESP-IDF/FreeRTOS; hiện có cấu hình Arduino component và tick rate. |
+| `dependencies.lock` | Khóa dependency graph của baseline. |
+| `.gitignore` | Bỏ qua build artifacts và file không cần commit; không được bỏ qua lockfile. |
+| `.vscode/extensions.json` | Gợi ý extension cho VS Code. |
 
 ### Frontend
 
 | File | Vai trò |
 |---|---|
-| \`index.html\` | Entry point, layout và thứ tự nạp các script frontend. |
-| \`web/app.js\` | Điều phối ứng dụng, WFS protocol, exporter \`buildWfsPackage()\`, transfer flow và các chức năng giao diện chính. |
-| \`web/device-compatibility.js\` | Kiểm tra thiết kế có tương thích với capabilities/giới hạn thiết bị không; có validator CAPABILITIES runtime. |
-| \`web/device-profile.js\` | Định nghĩa và kiểm tra device profile. |
-| \`web/glyph-atlas.js\` | Các tiện ích liên quan glyph atlas/font ở phía web; chưa đồng nghĩa firmware đã hỗ trợ custom glyph asset. |
-| \`web/watch-face-catalog.js\` | Catalog/template mặt đồng hồ, tạo object và preview. |
-| \`web/template-studio.js\` | Logic Template Studio, chọn/xử lý ảnh nền và tạo thiết kế. |
-| \`web/styles.css\` | CSS giao diện chính. |
-| \`web/template-studio.css\` | CSS riêng Template Studio. |
+| `index.html` | Entry point, layout và thứ tự nạp các script frontend. |
+| `web/app.js` | Điều phối ứng dụng, WFS protocol, exporter `buildWfsPackage()`, transfer flow và các chức năng giao diện chính. |
+| `web/device-compatibility.js` | Kiểm tra thiết kế có tương thích với capabilities/giới hạn thiết bị không; có validator CAPABILITIES runtime. |
+| `web/device-profile.js` | Định nghĩa và kiểm tra device profile. |
+| `web/glyph-atlas.js` | Các tiện ích liên quan glyph atlas/font ở phía web; chưa đồng nghĩa firmware đã hỗ trợ custom glyph asset. |
+| `web/watch-face-catalog.js` | Catalog/template mặt đồng hồ, tạo object và preview. |
+| `web/template-studio.js` | Logic Template Studio, chọn/xử lý ảnh nền và tạo thiết kế. |
+| `web/styles.css` | CSS giao diện chính. |
+| `web/template-studio.css` | CSS riêng Template Studio. |
 
 ### Shared contracts
 
 | File | Vai trò |
 |---|---|
-| \`shared/schemas/watch-face.schema.json\` | Schema cho watch-face design version 1. |
-| \`shared/schemas/watch-face-project.schema.json\` | Schema cho project/document của Watch Face Studio. |
-| \`shared/schemas/device-profile.schema.json\` | Schema cho device profile. |
-| \`shared/schemas/wfs-v1-capabilities.schema.json\` | Hợp đồng JSON CAPABILITIES của WFS v1. |
-| \`shared/schemas/examples/\` | Ví dụ dữ liệu theo các schema; kiểm tra nội dung folder trước khi dùng. |
+| `shared/schemas/watch-face.schema.json` | Schema cho watch-face design version 1. |
+| `shared/schemas/watch-face-project.schema.json` | Schema cho project/document của Watch Face Studio. |
+| `shared/schemas/device-profile.schema.json` | Schema cho device profile. |
+| `shared/schemas/wfs-v1-capabilities.schema.json` | Hợp đồng JSON CAPABILITIES của WFS v1. |
+| `shared/schemas/examples/` | Ví dụ dữ liệu theo các schema; kiểm tra nội dung folder trước khi dùng. |
 
 ### Firmware hiện có
 
 | File | Vai trò hiện tại |
 |---|---|
-| \`main/app_main.cpp\` | Entry point smoke test; in thông tin chip/board, đo M0/M1 heap, gọi \`initArduino()\`, sau đó suspend task. |
-| \`main/include/board_config.h\` | Một nguồn cấu hình pin, kích thước màn hình, RGB565 và SPI clock ứng viên. |
-| \`main/wfs/wfs1_package_reader.h\` | Khai báo WFS1 header, error enum, \`PackageView\`, hash callback và API đọc envelope. |
-| \`main/wfs/wfs1_package_reader.cpp\` | Kiểm tra envelope 64 byte, header fields, CRC32, section length và payload SHA-256. |
-| \`main/CMakeLists.txt\` | Đăng ký source hiện có vào ESP-IDF component; hiện mới có \`app_main.cpp\` và package reader. |
-| \`main/idf_component.yml\` | Khai báo ESP-IDF target và Arduino-ESP32 component. |
+| `main/app_main.cpp` | Entry point smoke test; in thông tin chip/board, đo M0/M1 heap, gọi `initArduino()`, sau đó suspend task. |
+| `main/include/board_config.h` | Một nguồn cấu hình pin, kích thước màn hình, RGB565 và SPI clock ứng viên. |
+| `main/wfs/wfs1_package_reader.h` | Khai báo WFS1 header, error enum, `PackageView`, hash callback và API đọc envelope. |
+| `main/wfs/wfs1_package_reader.cpp` | Kiểm tra envelope 64 byte, header fields, CRC32, section length và payload SHA-256. |
+| `main/CMakeLists.txt` | Đăng ký source hiện có vào ESP-IDF component; hiện mới có `app_main.cpp` và package reader. |
+| `main/idf_component.yml` | Khai báo ESP-IDF target và Arduino-ESP32 component. |
 
 ### Tests và fixtures
 
 | File/nhóm | Vai trò |
 |---|---|
-| \`tests/firmware/wfs1_package_reader_test.cpp\` | Host test cho C++ WFS1 envelope reader. |
-| \`tests/frontend/wfs-capabilities.test.cjs\` | Test CAPABILITIES validator và schema field parity. |
-| \`tests/frontend/wfs-chunk-size.test.cjs\` | Test giới hạn chunk size phía web. |
-| \`tests/frontend/wfs-golden-package.test.cjs\` | Test package text-only từ exporter thật. |
-| \`tests/frontend/wfs-image-package.test.cjs\` | Test package có một image asset. |
-| \`tests/frontend/wfs-multi-image-package.test.cjs\` | Test package có hai image assets. |
-| \`tests/frontend/wave-background.test.cjs\` | Regression test quy tắc wave khi có custom background. |
-| \`tests/helpers/wfs-exporter-harness.cjs\` | Harness gọi exporter thật trong môi trường test. |
-| \`tests/tools/generate-wfs-v1-golden*.cjs\` | Script tạo lại các golden fixture qua exporter/harness. |
-| \`tests/fixtures/*.wfs\` | Binary golden packages dùng làm dữ liệu kiểm thử. |
-| \`tests/fixtures/*design.json\` | Thiết kế nguồn tạo golden package. |
-| \`tests/fixtures/wfs-v1-capabilities.json\` | CAPABILITIES JSON hợp lệ chuẩn. |
+| `tests/firmware/wfs1_package_reader_test.cpp` | Host test cho C++ WFS1 envelope reader. |
+| `tests/frontend/wfs-capabilities.test.cjs` | Test CAPABILITIES validator và schema field parity. |
+| `tests/frontend/wfs-chunk-size.test.cjs` | Test giới hạn chunk size phía web. |
+| `tests/frontend/wfs-golden-package.test.cjs` | Test package text-only từ exporter thật. |
+| `tests/frontend/wfs-image-package.test.cjs` | Test package có một image asset. |
+| `tests/frontend/wfs-multi-image-package.test.cjs` | Test package có hai image assets. |
+| `tests/frontend/wave-background.test.cjs` | Regression test quy tắc wave khi có custom background. |
+| `tests/helpers/wfs-exporter-harness.cjs` | Harness gọi exporter thật trong môi trường test. |
+| `tests/tools/generate-wfs-v1-golden*.cjs` | Script tạo lại các golden fixture qua exporter/harness. |
+| `tests/fixtures/*.wfs` | Binary golden packages dùng làm dữ liệu kiểm thử. |
+| `tests/fixtures/*design.json` | Thiết kế nguồn tạo golden package. |
+| `tests/fixtures/wfs-v1-capabilities.json` | CAPABILITIES JSON hợp lệ chuẩn. |
 
 ---
 
 # 6. Firmware hiện tại — sự thật về code
 
-## 6.1. \`main/app_main.cpp\`
+## 6.1. `main/app_main.cpp`
 
 Hiện tại đây là smoke test của framework, chưa phải ứng dụng đồng hồ.
 
@@ -433,7 +433,7 @@ Luồng hiện tại:
 1. Lấy thông tin chip bằng ESP-IDF.
 2. In board configuration.
 3. Ghi snapshot M0 trước khi khởi tạo Arduino.
-4. Gọi \`initArduino()\`.
+4. Gọi `initArduino()`.
 5. Ghi snapshot M1 sau khi khởi tạo Arduino.
 6. In thông báo smoke test đến M1.
 7. Suspend task hiện tại, không chạy vòng lặp bận.
@@ -447,7 +447,7 @@ Các chỉ số memory được log:
 
 **Chưa có:** màn hình, BLE, Wi-Fi, NVS, filesystem, parser manifest, renderer, scheduler, power manager, menu hay watch-face runtime.
 
-## 6.2. \`board_config.h\`
+## 6.2. `board_config.h`
 
 Đã có:
 - Model board.
@@ -463,7 +463,7 @@ Chưa chứng minh:
 - SPI 40 MHz ổn định.
 - Display reset/init thành công.
 
-## 6.3. \`wfs1_package_reader.*\`
+## 6.3. `wfs1_package_reader.*`
 
 Đã có:
 - API nhận con trỏ dữ liệu + chiều dài; không yêu cầu input NUL-terminated.
@@ -475,7 +475,7 @@ Chưa chứng minh:
 - Payload length.
 - Manifest/layout section length cơ bản.
 - Payload SHA-256 thông qua callback được inject.
-- Trả \`PackageView\` chứa con trỏ/chiều dài không sở hữu cho manifest, layout, asset data.
+- Trả `PackageView` chứa con trỏ/chiều dài không sở hữu cho manifest, layout, asset data.
 
 Không tự cấp phát full package copy. Caller phải giữ buffer package sống trong thời gian sử dụng các con trỏ trả về.
 
@@ -497,7 +497,7 @@ Một envelope hợp lệ chưa có nghĩa watch-face package hợp lệ.
 
 ## 7.1. Luồng dữ liệu dự kiến
 
-\`\`\`text
+```text
 Watch Face Studio UI
         |
         v
@@ -529,43 +529,43 @@ Renderer (planned)
         |
         v
 GC9A01 display
-\`\`\`
+```
 
 Chỉ các phần web exporter/validation, golden fixtures và C++ envelope reader đã có. Các bước firmware từ BLE trở đi chưa được tích hợp.
 
 ## 7.2. CAPABILITIES JSON
 
-Schema: \`shared/schemas/wfs-v1-capabilities.schema.json\`.
+Schema: `shared/schemas/wfs-v1-capabilities.schema.json`.
 
-Runtime validator: \`web/device-compatibility.js\`, hàm \`validateCapabilities()\`.
+Runtime validator: `web/device-compatibility.js`, hàm `validateCapabilities()`.
 
 15 field bắt buộc:
-\`v, upload, pid, cw, ch, cs, bw, bh, obj, assets, json, img, stage, el, wc\`.
+`v, upload, pid, cw, ch, cs, bw, bh, obj, assets, json, img, stage, el, wc`.
 
 Các điểm cần nhớ:
-- \`v=1\` là version của CAPABILITIES JSON, không phải WF frame major.
+- `v=1` là version của CAPABILITIES JSON, không phải WF frame major.
 - Profile hiện tại là 240×240 circle.
 - Unknown keys bị từ chối.
 - Zero là giá trị có ý nghĩa, không được thay bằng default rộng rãi.
-- \`img=true\` yêu cầu element \`i\`, bitmap width/height dương và ít nhất một asset.
-- \`img=false\` yêu cầu không có \`i\`, bitmap dimensions bằng 0, asset count bằng 0.
-- \`wc=1\` yêu cầu element \`w\`.
-- \`upload=true\` yêu cầu stage >=65 bytes và json >0.
-- \`upload=false\` yêu cầu stage=0.
+- `img=true` yêu cầu element `i`, bitmap width/height dương và ít nhất một asset.
+- `img=false` yêu cầu không có `i`, bitmap dimensions bằng 0, asset count bằng 0.
+- `wc=1` yêu cầu element `w`.
+- `upload=true` yêu cầu stage >=65 bytes và json >0.
+- `upload=false` yêu cầu stage=0.
 
 Frontend đã validate CAPABILITIES ngay khi nhận WF response 0x04 và fail-closed nếu response sai. Firmware hiện chưa có code tạo response này.
 
 ## 7.3. WF BLE frame — source audit
 
 Frontend UUIDs:
-- Service: \`f2c6b100-2f3a-4c1b-9d70-8e4a5c6b7100\`
-- Control RX: \`f2c6b101-2f3a-4c1b-9d70-8e4a5c6b7100\`
-- Control TX: \`f2c6b102-2f3a-4c1b-9d70-8e4a5c6b7100\`
-- Data RX: \`f2c6b103-2f3a-4c1b-9d70-8e4a5c6b7100\`
-- Data TX: \`f2c6b104-2f3a-4c1b-9d70-8e4a5c6b7100\`
+- Service: `f2c6b100-2f3a-4c1b-9d70-8e4a5c6b7100`
+- Control RX: `f2c6b101-2f3a-4c1b-9d70-8e4a5c6b7100`
+- Control TX: `f2c6b102-2f3a-4c1b-9d70-8e4a5c6b7100`
+- Data RX: `f2c6b103-2f3a-4c1b-9d70-8e4a5c6b7100`
+- Data TX: `f2c6b104-2f3a-4c1b-9d70-8e4a5c6b7100`
 
 WF frame:
-- Magic bytes: \`WF\`.
+- Magic bytes: `WF`.
 - Protocol major: 1.
 - Header: 16 bytes.
 - Sequence: uint16 little-endian.
@@ -607,7 +607,7 @@ Thiết kế mục tiêu:
 
 Frontend hiện có tối đa 3 attempts và 8 giây chờ ACK mỗi chunk. Đây là giá trị source hiện tại, chưa được đo với điện thoại và firmware thật.
 
-**Rủi ro frontend cần giữ trong đầu:** \`waitForWfsMessage()\` hiện lưu một waiter theo response message type. Upload đang tuần tự, nhưng hai request đồng thời chờ cùng response type có thể ghi đè waiter. Không tạo concurrent requests cùng response type nếu chưa thiết kế correlation ID/sequence matching rõ ràng.
+**Rủi ro frontend cần giữ trong đầu:** `waitForWfsMessage()` hiện lưu một waiter theo response message type. Upload đang tuần tự, nhưng hai request đồng thời chờ cùng response type có thể ghi đè waiter. Không tạo concurrent requests cùng response type nếu chưa thiết kế correlation ID/sequence matching rõ ràng.
 
 ## 7.6. WFS1 package format
 
@@ -628,24 +628,24 @@ Frontend hiện có tối đa 3 attempts và 8 giây chờ ACK mỗi chunk. Đâ
 
 ## 7.7. Manifest và asset table
 
-Manifest do \`web/app.js\` trong \`buildWfsPackage()\` tạo, có các field:
-- \`packageFormatVersion\`
-- \`designId\`
-- \`name\`
-- \`schemaVersion\`
-- \`deviceProfileId\`
-- \`requiredCapabilities\`
-- \`layoutSha256\`
-- \`assets\`
+Manifest do `web/app.js` trong `buildWfsPackage()` tạo, có các field:
+- `packageFormatVersion`
+- `designId`
+- `name`
+- `schemaVersion`
+- `deviceProfileId`
+- `requiredCapabilities`
+- `layoutSha256`
+- `assets`
 
 Mỗi asset record:
-- \`assetId\`
-- \`mediaType\` — hiện là \`image/rgb565\`
-- \`encoding\` — hiện là \`rgb565le\`
-- \`width\`, \`height\`
-- \`byteLength\`
-- \`offset\` — tính từ đầu asset-data region, không phải đầu package.
-- \`sha256\` — digest của đúng byte range asset.
+- `assetId`
+- `mediaType` — hiện là `image/rgb565`
+- `encoding` — hiện là `rgb565le`
+- `width`, `height`
+- `byteLength`
+- `offset` — tính từ đầu asset-data region, không phải đầu package.
+- `sha256` — digest của đúng byte range asset.
 
 Ảnh trùng có thể được deduplicate: nhiều object trong layout có thể tham chiếu cùng asset ID. Điều đó hợp lệ; asset record bị trùng ID trong manifest thì không hợp lệ.
 
@@ -657,9 +657,9 @@ Các file được tạo qua harness gọi exporter thật, không phải một 
 
 | Fixture | Tổng bytes | Manifest | Layout | Asset bytes | Asset count |
 |---|---:|---:|---:|---:|---:|
-| \`wfs-v1-golden.wfs\` | 943 | 277 | 602 | 0 | 0 |
-| \`wfs-v1-golden-image.wfs\` | 1,070 | 478 | 520 | 8 | 1 |
-| \`wfs-v1-golden-multi-image.wfs\` | 1,778 | 705 | 993 | 16 | 2 |
+| `wfs-v1-golden.wfs` | 943 | 277 | 602 | 0 | 0 |
+| `wfs-v1-golden-image.wfs` | 1,070 | 478 | 520 | 8 | 1 |
+| `wfs-v1-golden-multi-image.wfs` | 1,778 | 705 | 993 | 16 | 2 |
 
 Multi-image fixture có asset thứ hai offset 8, hữu ích cho kiểm tra offset không bằng 0.
 
@@ -672,12 +672,12 @@ Phần này giúp AI mới không lặp lại các cuộc điều tra hoặc t�
 | Vấn đề / rủi ro | Hiện trạng và mức độ | Hướng xử lý / quyết định |
 |---|---|---|
 | GPIO2/DC và GPIO9/BOOT liên quan strapping | Chưa đo trên board; rủi ro phần cứng thật. | Giữ pin map provisional; kiểm tra reset levels, boot mode, download mode và nhiều lần boot trước khi chốt. |
-| Flash size và partition chưa biết | Chưa có JEDEC ID/dung lượng Flash. | Trước lần flash đầu, chạy \`esptool --chip esp32c3 -p PORT flash-id\`; sau đó mới thiết kế partition. |
+| Flash size và partition chưa biết | Chưa có JEDEC ID/dung lượng Flash. | Trước lần flash đầu, chạy `esptool --chip esp32c3 -p PORT flash-id`; sau đó mới thiết kế partition. |
 | SPI 40 MHz có thể không ổn định | Chỉ là giá trị cũ trong PlatformIO; chưa benchmark với driver mới. | Đo 10/20/40 MHz trên cùng board/dây/màn hình; chọn theo độ ổn định và hiệu năng, không chọn theo cảm tính. |
 | Chưa chọn GC9A01 driver | esp_lcd GC9A01 2.0.4 compile/link ở nhánh riêng; chưa chạy hardware. | Giữ experiment riêng; benchmark API, callback, DMA buffer lifetime và màn hình thật trước khi merge. |
 | DMA buffer ownership | Chưa có display runtime. | Quy tắc FREE → COMPOSING → IN_FLIGHT → FREE; chỉ giải phóng/reuse sau completion đã xác nhận. Timeout không chứng minh DMA đã dừng. |
 | Manifest JSON chưa được parse | C++ hiện chỉ đọc envelope; chưa hiểu nội dung manifest. | Triển khai bounded parser, host tests, hash/asset validation trước khi làm BLE/storage integration. |
-| Custom parser có thể có bug | Đã chọn prototype no-allocation forward-only parser nhưng chưa code. | Test kỹ UTF-8, \`\\uXXXX\`, surrogate pairs, escapes, number grammar, duplicate keys, nesting, truncation, trailing bytes. Nếu complexity/risk vượt mức chấp nhận, benchmark ArduinoJson có cap làm fallback. |
+| Custom parser có thể có bug | Đã chọn prototype no-allocation forward-only parser nhưng chưa code. | Test kỹ UTF-8, `\\uXXXX`, surrogate pairs, escapes, number grammar, duplicate keys, nesting, truncation, trailing bytes. Nếu complexity/risk vượt mức chấp nhận, benchmark ArduinoJson có cap làm fallback. |
 | A/B slots và staging chưa có | Chỉ là thiết kế. | Sau parser, xác định filesystem/partition, write/flush/verify/copy/verify/metadata order và power-loss recovery. |
 | BLE chưa triển khai | Frontend có protocol; firmware chưa có stack/GATT. | Chọn một BLE host duy nhất; callback chỉ enqueue event/notify task, không ghi file/parse/render trong callback. |
 | BLE stack init trùng | Rủi ro tương lai khi Arduino component và ESP-IDF APIs cùng tồn tại. | Chỉ có một BLE host/stack được sở hữu và khởi tạo. Kiểm tra Arduino component không tự khởi tạo BLE ngoài ý muốn. |
@@ -708,8 +708,8 @@ Phần này giúp AI mới không lặp lại các cuộc điều tra hoặc t�
 | Thành phần | Vai trò | Trạng thái |
 |---|---|---|
 | ESP-IDF 5.3.2 | Framework và build system chính | Đã pin, CI build pass. |
-| Arduino-ESP32 3.1.2 | ESP-IDF managed component; hiện smoke test gọi \`initArduino()\` | Đã pin, CI build pass; chưa có nhiều Arduino API trong app. |
-| ESP-IDF heap APIs | Đo heap trong \`app_main.cpp\` | Đang dùng. |
+| Arduino-ESP32 3.1.2 | ESP-IDF managed component; hiện smoke test gọi `initArduino()` | Đã pin, CI build pass; chưa có nhiều Arduino API trong app. |
+| ESP-IDF heap APIs | Đo heap trong `app_main.cpp` | Đang dùng. |
 | FreeRTOS APIs đi cùng ESP-IDF | Suspend task và task/stack primitives | Đang dùng ở smoke test. |
 | C++17 host compiler | Build package reader test trên máy CI | Đang dùng cho host test. |
 | OpenSSL libcrypto (host CI) | SHA-256 callback cho host tests | Chỉ là dependency test host; không đồng nghĩa firmware link OpenSSL. |
@@ -721,10 +721,10 @@ Root lockfile khóa dependency graph ESP-IDF/Arduino. Không hiểu nhầm mọi
 
 | Công nghệ | Mục đích | Trạng thái |
 |---|---|---|
-| \`espressif/esp_lcd_gc9a01: 2.0.4\` | GC9A01 panel driver trên ESP-IDF esp_lcd | Experiment branch compile/link pass; hardware blocked; chưa merge. |
-| ESP-IDF \`esp_lcd\` / SPI panel IO | Quản lý SPI panel và color transfer | API/source đã kiểm tra trong experiment; runtime chưa kiểm chứng. |
+| `espressif/esp_lcd_gc9a01: 2.0.4` | GC9A01 panel driver trên ESP-IDF esp_lcd | Experiment branch compile/link pass; hardware blocked; chưa merge. |
+| ESP-IDF `esp_lcd` / SPI panel IO | Quản lý SPI panel và color transfer | API/source đã kiểm tra trong experiment; runtime chưa kiểm chứng. |
 
-Nhánh experiment: \`experiment/gc9a01-panel-init\`.
+Nhánh experiment: `experiment/gc9a01-panel-init`.
 
 ## 9.3. Candidate / chưa tích hợp
 
@@ -733,7 +733,7 @@ Nhánh experiment: \`experiment/gc9a01-panel-init\`.
 | NimBLE (ESP-IDF NimBLE host) | BLE GATT cho WFS transfer | Chưa pin/chọn trong main. Cần xác định một BLE host duy nhất, đo RAM và xác minh integration. |
 | NVS (ESP-IDF) | Settings nhỏ, active-slot metadata, boot state | Chưa tích hợp. |
 | LittleFS hoặc filesystem phù hợp ESP-IDF | Lưu face slots/staging | Chưa chọn/chốt partition; cần đánh giá wear, mount/recovery và dung lượng. |
-| ArduinoJson 7 | JSON parsing fallback | Không tự động dùng. \`JsonDocument\` cấp phát động; nếu cân nhắc phải có giới hạn và đo peak heap. |
+| ArduinoJson 7 | JSON parsing fallback | Không tự động dùng. `JsonDocument` cấp phát động; nếu cân nhắc phải có giới hạn và đo peak heap. |
 | TFT_eSPI | Driver/graphics candidate cũ | Không mang từ repo cũ. Chưa audit/đánh giá phù hợp ownership ESP-IDF SPI/DMA. |
 | LovyanGFX | Driver/graphics candidate | Chưa audit với workload và framework hiện tại. |
 | espp/display_drivers | GC9A01 alternative | Chưa audit đủ. |
@@ -750,7 +750,7 @@ Nhánh experiment: \`experiment/gc9a01-panel-init\`.
 
 ## 9.4. Công cụ tương lai — không phải runtime dependency
 
-- \`lv_font_conv\`: công cụ build-time có thể chuyển font thành bitmap asset kèm glyph metrics để Web và ESP32 dùng cùng dữ liệu. Nó không tự cung cấp text renderer.
+- `lv_font_conv`: công cụ build-time có thể chuyển font thành bitmap asset kèm glyph metrics để Web và ESP32 dùng cùng dữ liệu. Nó không tự cung cấp text renderer.
 - Elk / MicroQuickJS hoặc engine JS nhỏ tương tự: chỉ là candidate nghiên cứu cho ý tưởng shared JavaScript watch-face; chưa chọn engine.
 - Những công cụ trên không được thêm vào Phase 0 khi chưa có quyết định và prototype riêng.
 
@@ -762,7 +762,7 @@ Nhánh experiment: \`experiment/gc9a01-panel-init\`.
 
 ## 10.1. Sơ đồ subsystem
 
-\`\`\`text
+```text
                  +-----------------------------+
                  | Watch Face Studio (Web)     |
                  | UI / Model / Compatibility  |
@@ -787,25 +787,25 @@ Nhánh experiment: \`experiment/gc9a01-panel-init\`.
                   |                           |
              LittleFS/NVS                 GC9A01 SPI
              A/B + staging                RGB565 output
-\`\`\`
+```
 
 ## 10.2. Module responsibility — planned
 
 | Nhóm | Trách nhiệm | File có thể xuất hiện sau này |
 |---|---|---|
-| Board | Pin, panel geometry, button, bus config | Giữ \`main/include/board_config.h\`; có thể thêm board-specific source nếu cần. |
-| Boot | Khởi tạo hệ thống theo thứ tự, xử lý fallback và startup state | \`main/boot/boot_coordinator.*\` |
-| Display driver | Khởi tạo GC9A01, gửi vùng pixel, quản lý SPI/DMA ownership | \`main/display/gc9a01_display.*\`, \`display_transport.*\` |
-| Canvas/renderer | Clip, tile, scanline, compositing và scene order | \`main/render/display_canvas.*\`, \`tft_display_canvas.*\`, \`watch_face_renderer.*\` |
-| WFS parser | Parse envelope, manifest, layout contract, asset metadata | Giữ \`main/wfs/wfs1_package_reader.*\`; có thể thêm \`wfs1_manifest_parser.*\`, \`wfs1_validator.*\` |
-| BLE | GATT service, WF framing, session, sequence, ACK/retry | \`main/ble/wfs_ble_service.*\`, \`wfs_transfer_protocol.*\` |
-| Transfer | State machine nhận chunk, ghi staging, retry/error handling | \`main/transfer/transfer_manager.*\` |
-| Storage | Filesystem, staging, A/B slot, integrity và rollback | \`main/storage/face_storage.*\`, \`face_slot_manager.*\` |
-| Face management | Active face, fallback face, apply/rollback | \`main/face/face_manager.*\` |
-| Time | Clock source, timezone, NTP và checkpoint | \`main/services/time_service.*\` |
-| Weather | Lấy và cache dữ liệu thời tiết | \`main/services/weather_service.*\` |
-| Power | Sleep, idle policy, radio shutdown, wake sources | \`main/power/power_manager.*\` |
-| Shared contracts | Protocol constants/schema mapping nếu thực sự dùng chung | Giữ schema trong \`shared/\`; tránh copy logic không cần thiết. |
+| Board | Pin, panel geometry, button, bus config | Giữ `main/include/board_config.h`; có thể thêm board-specific source nếu cần. |
+| Boot | Khởi tạo hệ thống theo thứ tự, xử lý fallback và startup state | `main/boot/boot_coordinator.*` |
+| Display driver | Khởi tạo GC9A01, gửi vùng pixel, quản lý SPI/DMA ownership | `main/display/gc9a01_display.*`, `display_transport.*` |
+| Canvas/renderer | Clip, tile, scanline, compositing và scene order | `main/render/display_canvas.*`, `tft_display_canvas.*`, `watch_face_renderer.*` |
+| WFS parser | Parse envelope, manifest, layout contract, asset metadata | Giữ `main/wfs/wfs1_package_reader.*`; có thể thêm `wfs1_manifest_parser.*`, `wfs1_validator.*` |
+| BLE | GATT service, WF framing, session, sequence, ACK/retry | `main/ble/wfs_ble_service.*`, `wfs_transfer_protocol.*` |
+| Transfer | State machine nhận chunk, ghi staging, retry/error handling | `main/transfer/transfer_manager.*` |
+| Storage | Filesystem, staging, A/B slot, integrity và rollback | `main/storage/face_storage.*`, `face_slot_manager.*` |
+| Face management | Active face, fallback face, apply/rollback | `main/face/face_manager.*` |
+| Time | Clock source, timezone, NTP và checkpoint | `main/services/time_service.*` |
+| Weather | Lấy và cache dữ liệu thời tiết | `main/services/weather_service.*` |
+| Power | Sleep, idle policy, radio shutdown, wake sources | `main/power/power_manager.*` |
+| Shared contracts | Protocol constants/schema mapping nếu thực sự dùng chung | Giữ schema trong `shared/`; tránh copy logic không cần thiết. |
 
 Không cần giữ đúng mọi tên file trên. Khi triển khai, chọn tên phản ánh chức năng thật và không tách module quá nhỏ.
 
@@ -864,7 +864,7 @@ Kế hoạch có thể thay đổi theo bằng chứng; không ép lịch ngày 
 
 Đây là việc firmware tiếp theo nên làm. Hiện mới có decision document, **chưa có parser implementation**.
 
-Tài liệu: \`docs/phase0/WFS_JSON_PARSER_DECISION.md\`.
+Tài liệu: `docs/phase0/WFS_JSON_PARSER_DECISION.md`.
 
 Đề xuất prototype:
 - Parser JSON forward-only, bounded, không cấp phát heap.
@@ -881,7 +881,7 @@ Tài liệu: \`docs/phase0/WFS_JSON_PARSER_DECISION.md\`.
 - JSON grammar hợp lệ.
 - Whitespace hợp lệ.
 - Escaped strings.
-- \`\\uXXXX\` và surrogate pair.
+- `\\uXXXX` và surrogate pair.
 - UTF-8 hợp lệ; từ chối malformed/overlong sequences và invalid continuation.
 - Duplicate required keys bị từ chối.
 - Sai type, invalid number, overflow, malformed escape, truncation, trailing garbage bị từ chối.
@@ -895,7 +895,7 @@ Tài liệu: \`docs/phase0/WFS_JSON_PARSER_DECISION.md\`.
 - Asset IDs duy nhất.
 - Media type/encoding đúng contract.
 - Dimensions dương và trong giới hạn.
-- \`byteLength == width * height * 2\` với overflow-safe arithmetic.
+- `byteLength == width * height * 2` với overflow-safe arithmetic.
 - Asset offset/range nằm trong asset data region.
 - Asset ranges không overlap.
 - Per-asset SHA-256 đúng.
@@ -946,13 +946,13 @@ Thứ tự 5–10 có thể điều chỉnh theo dependency thực tế, nhưng 
 
 # 12. Long-term vision — ý tưởng tương lai
 
-Thư mục: \`long_term_vision/\`.
+Thư mục: `long_term_vision/`.
 
 Đây là nơi lưu ý tưởng có giá trị lâu dài, không phải backlog đang triển khai.
 
 ## 12.1. RENDER-001 — Shared JavaScript watch-face source
 
-File: \`long_term_vision/rendering/RENDER-001-shared-javascript-watch-face.md\`
+File: `long_term_vision/rendering/RENDER-001-shared-javascript-watch-face.md`
 
 Ý tưởng:
 - Một nguồn logic JavaScript cho watch face có thể chạy trong browser và ESP32 thông qua runtime/adapter khác nhau.
@@ -966,12 +966,12 @@ Không được thêm engine vào firmware hoặc thay đổi WFS v1 chỉ vì t
 
 ## 12.2. FONT-001 — Shared bitmap font assets
 
-File: \`long_term_vision/rendering/FONT-001-shared-bitmap-font-assets.md\`
+File: `long_term_vision/rendering/FONT-001-shared-bitmap-font-assets.md`
 
 Ý tưởng:
-- Nghiên cứu \`lv_font_conv\` để tạo bitmap font asset có glyph metrics dùng chung giữa Web và ESP32.
+- Nghiên cứu `lv_font_conv` để tạo bitmap font asset có glyph metrics dùng chung giữa Web và ESP32.
 - Có thể giảm sai khác font giữa browser preview và màn hình thật.
-- \`lv_font_conv\` là converter/build-time tool, không phải renderer.
+- `lv_font_conv` là converter/build-time tool, không phải renderer.
 - Không cần tích hợp LVGL chỉ để dùng output của converter.
 
 Trạng thái: IDEA; HIGH importance, LOW current priority.
@@ -1007,7 +1007,7 @@ Thời tiết, đồng bộ GPS/NTP/timezone, custom background, sleep policy, l
 2. ESP-IDF CMake là build system chính thức; không dùng PlatformIO trong repo mới.
 3. ESP-IDF sở hữu startup; Arduino là managed component và không tự autostart.
 4. ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 là baseline hiện tại; nâng version phải có experiment.
-5. Pin map nằm tập trung ở \`board_config.h\`; chưa được coi là đã xác nhận điện học.
+5. Pin map nằm tập trung ở `board_config.h`; chưa được coi là đã xác nhận điện học.
 6. SPI 40 MHz là candidate, không phải giá trị đã benchmark.
 7. GC9A01 driver chưa được chọn; experiment branch không tự động được merge.
 8. Không dùng full-screen framebuffer làm mặc định nếu chưa có lý do và số đo.
@@ -1058,17 +1058,17 @@ Trạng thái tổng quát theo bằng chứng được ghi nhận:
 
 Có thể copy nguyên phần dưới đây khi gửi hồ sơ cho AI khác:
 
-> Bạn đang tham gia dự án ESP32-C3 Smart Watch + Watch Face Studio. Hãy đọc toàn bộ \`docs/PROJECT_HANDOFF_REPORT.md\`, sau đó kiểm tra source code và các tài liệu kỹ thuật được liên kết trong branch hiện tại.
+> Bạn đang tham gia dự án ESP32-C3 Smart Watch + Watch Face Studio. Hãy đọc toàn bộ `docs/PROJECT_HANDOFF_REPORT.md`, sau đó kiểm tra source code và các tài liệu kỹ thuật được liên kết trong branch hiện tại.
 >
-> Đây là repository firmware mới được xây dựng từ đầu. Repository cũ \`esp32_very_simple_smart_watch\` chỉ là tài liệu tham khảo pin map; không sao chép firmware, PlatformIO setup hoặc thư viện cũ sang đây.
+> Đây là repository firmware mới được xây dựng từ đầu. Repository cũ `esp32_very_simple_smart_watch` chỉ là tài liệu tham khảo pin map; không sao chép firmware, PlatformIO setup hoặc thư viện cũ sang đây.
 >
 > Build system chính thức là ESP-IDF CMake. Baseline hiện tại là ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 managed component. Đừng tự ý chuyển sang PlatformIO hoặc nâng framework nếu chưa có lý do và experiment.
 >
 > Dự án đang ở Phase 0, chưa phải đồng hồ hoàn chỉnh. Firmware hiện mới có app_main smoke test, board_config và WFS1 envelope reader. BLE, storage, manifest semantic parser, renderer, display runtime, time/weather và power management chưa được tích hợp.
 >
-> Nhiệm vụ kế tiếp được ưu tiên là triển khai WFS1 Manifest Validator bounded/no-allocation theo \`docs/phase0/WFS_JSON_PARSER_DECISION.md\`, kiểm tra đầy đủ JSON syntax/Unicode/UTF-8/duplicate keys/depth/capacity, manifest fields, layout hash, asset bounds và asset hashes. Chia test thành syntax correctness, semantic correctness và adversarial/capacity gates. Nếu custom parser trở nên quá phức tạp hoặc khó kiểm chứng, hãy benchmark ArduinoJson 7 với memory cap làm fallback; không cố chấp với một lựa chọn.
+> Nhiệm vụ kế tiếp được ưu tiên là triển khai WFS1 Manifest Validator bounded/no-allocation theo `docs/phase0/WFS_JSON_PARSER_DECISION.md`, kiểm tra đầy đủ JSON syntax/Unicode/UTF-8/duplicate keys/depth/capacity, manifest fields, layout hash, asset bounds và asset hashes. Chia test thành syntax correctness, semantic correctness và adversarial/capacity gates. Nếu custom parser trở nên quá phức tạp hoặc khó kiểm chứng, hãy benchmark ArduinoJson 7 với memory cap làm fallback; không cố chấp với một lựa chọn.
 >
-> Không nhầm compile/link pass với hardware pass. Không khẳng định GPIO2/GPIO9 an toàn, SPI 40 MHz ổn định, driver đã chạy, Flash size đã biết hoặc partition đã chốt. Chủ dự án hiện chưa có board để test; tiếp tục host-side tests và CI cho các việc không phụ thuộc hardware. Trước lần flash đầu tiên, nhắc chủ dự án chạy \`esptool --chip esp32c3 -p PORT flash-id\`.
+> Không nhầm compile/link pass với hardware pass. Không khẳng định GPIO2/GPIO9 an toàn, SPI 40 MHz ổn định, driver đã chạy, Flash size đã biết hoặc partition đã chốt. Chủ dự án hiện chưa có board để test; tiếp tục host-side tests và CI cho các việc không phụ thuộc hardware. Trước lần flash đầu tiên, nhắc chủ dự án chạy `esptool --chip esp32c3 -p PORT flash-id`.
 >
 > Không tự ý cấm Wi-Fi và BLE hoạt động cùng lúc khi chưa có heap measurements. Không init hai BLE host. BLE callback phải ngắn, chỉ enqueue/notify; xử lý file/parse/render ở task phù hợp. Không dùng full-screen framebuffer 240×240 làm mặc định. Không reuse DMA buffer trước completion.
 >
