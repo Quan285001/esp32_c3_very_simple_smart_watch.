@@ -52,7 +52,21 @@ Source references:
 - Initial host run [46223301344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223301344) passed under C++17 strict warnings.
 - Follow-up host run [46223361245](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223361245) passed with the validator linked into the package-reader tests; manifest spans in all three golden WFS1 packages are syntax-checked.
 - Duplicate required-key detection belongs to Gate B: duplicate JSON object names are syntactically legal, but duplicate WFS contract fields must be rejected by the semantic parser.
-- Gate B field extraction, version/type checks, layout/asset hashes and Gate C adversarial range/count tests are not implemented yet.
+- Gate B is implemented (see below). Gate C host boundary/adversarial tests are being expanded; target resource measurements remain blocked.
+
+
+## P0-D Gate C — validator boundary and adversarial hardening (2026-11-29)
+
+Status: **C1 HOST BOUNDARY TESTS PASS / C2 HOST SANITIZERS PASS / C3 TARGET RESOURCE MEASUREMENTS BLOCKED**.
+
+- Expanded `tests/firmware/wfs1_manifest_validator_test.cpp` with exact 8,192-byte manifest acceptance and 8,193-byte rejection; 16 assets with exact scratch capacity and one-record-short scratch; 17-asset rejection; design ID and asset ID lengths 64/65; name lengths 80/81 Unicode code points including a surrogate-pair emoji at the boundary.
+- Added 100 repeated failure→success cycles using the same caller-owned workspace. Each failed asset-hash validation must clear `ManifestView` and scratch records; the next valid package must pass using the same workspace.
+- Added truncation tests at every non-empty byte prefix of a valid manifest. Each incomplete prefix must fail as JSON syntax.
+- Added a CI compile/run step for the manifest suite with AddressSanitizer and UndefinedBehaviorSanitizer (`-fsanitize=address,undefined`); sanitizer execution passed.
+- Strict host tests and the sanitizer suite passed on commit `3e68eb285129509dcf361d289c0cfae53be22beb`, run [46235252396](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235252396). This run includes the boundary cases, repeated workspace reuse and truncation sweep.
+- Earlier strict host boundary run [46235109017](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235109017) passed before the final truncation sweep; sanitizer run [46235143467](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235143467) passed before the final additional tests. The combined run above is the authoritative result.
+- **Still BLOCKED:** ESP32-C3 stack high-water, peak/free heap impact, CPU time at maximum manifest/asset load and actual firmware mbedTLS callback cost. Host sanitizer success is not target-runtime evidence.
+- Gate C is not fully closed until target resource measurements are available and the layout validator has its own bounded/adversarial suite. Do not integrate into BLE/storage solely on the basis of host tests.
 
 ## P0-B CI evidence
 
