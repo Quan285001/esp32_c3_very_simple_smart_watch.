@@ -151,7 +151,8 @@ extern "C" void app_main(void) {
         arduino_millis);
 
     // Read-only boot integration for active-face metadata. No metadata is
-    // created or modified here; empty storage falls back to the built-in face.
+    // created or modified here. Empty storage is reported; actual built-in face
+    // selection/rendering is a later runtime integration step.
     initialize_active_face_metadata();
     log_memory_snapshot("M2_AFTER_NVS_METADATA_LOAD");
 
@@ -170,7 +171,7 @@ extern "C" void app_main(void) {
         static_cast<unsigned>(
             watch::wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes));
 
-    ESP_LOGI(kTag, "Phase 0 framework smoke test reached M1.");
+    ESP_LOGI(kTag, "Phase 0 framework + storage smoke test reached M2.");
 
     // TEMPORARY Phase 0 smoke-test behavior only. app_main() must later become
     // the real application coordinator/startup path; this permanent suspend is
