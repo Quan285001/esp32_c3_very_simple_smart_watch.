@@ -229,7 +229,7 @@ The test harness invokes the real `convertImageToRgb565()` and `buildWfsPackage(
 
 Run `node tests/tools/generate-wfs-v1-golden-image.cjs --write` to regenerate this binary. The regression test compares the complete output byte-for-byte and independently verifies the package header CRC32, payload SHA-256, layout digest, asset digest, dimensions, offset, byte length and RGB565LE byte order.
 
-CI: run [46214385590](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46214385590) passed all 16 frontend tests, including the image-bearing fixture. The binary was generated in that run; it is now checked in and must be re-tested as a committed fixture.
+CI: initial generation run [46214385590](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46214385590) passed all 16 frontend tests. After committing the image binary, run [46214483267](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46214483267) passed all 16 tests against both checked-in golden packages.
 
 **Scope limitation:** the current image fixture contains one asset at offset 0. Multiple assets, non-zero asset offsets, overlapping/out-of-range asset metadata, real browser Canvas rendering and the C++ firmware parser remain unverified.
 
