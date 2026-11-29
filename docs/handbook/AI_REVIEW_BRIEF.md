@@ -3,7 +3,7 @@
 > **Repository:** `Quan285001/esp32_c3_very_simple_smart_watch.`  
 > **Branch:** `firmware/phase0-foundation`  
 > **Review snapshot:** 2026-11-29  
-> **Primary guide:** [Project Technical Handbook](index.html)  
+> **Primary guide:** [Project Technical Handbook](../README.md)  
 > **Detailed rendering reference:** [Rendering Specification & Engineering Plan](RENDERING.md)  
 > **Handoff snapshot:** [PROJECT_HANDOFF_REPORT.md](../PROJECT_HANDOFF_REPORT.md)
 
