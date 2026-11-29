@@ -7,6 +7,7 @@ on:
     paths:
       - "main/wfs/**"
       - "main/storage/**"
+      - "main/rendering/**"
       - "tests/firmware/**"
       - "tests/fixtures/*.wfs"
       - ".github/workflows/firmware-host-tests.yml"
@@ -173,6 +174,15 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
           UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             /tmp/rendering_core_sanitized
+
+      - name: Build and hash deterministic R1 framebuffer scene
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain/rendering \
+            main/rendering/rendering_core.cpp \
+            tests/firmware/rendering_golden_test.cpp \
+            -lcrypto -o /tmp/rendering_golden_test
+          /tmp/rendering_golden_test
 
       - name: Compile and run LittleFS volume ownership tests
         run: |
