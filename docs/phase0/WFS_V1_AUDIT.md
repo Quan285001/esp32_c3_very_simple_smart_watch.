@@ -573,3 +573,16 @@ ESP-IDF 5.3.2 build [46245033985](https://github.com/Quan285001/esp32_c3_very_si
 No mount code, partition table, partition label or format operation is present yet. When mount code is added, `format_if_mount_failed` must remain false so a mount error cannot silently erase stored faces. The POSIX source descriptor must be opened/owned exclusively during verification and the backing file must remain immutable while the returned view is used.
 
 Partition sizing and actual LittleFS read/write behavior remain blocked until the physical flash capacity is confirmed with `esptool --chip esp32c3 -p PORT flash-id`. Do not infer actual flash capacity from the CI build's default partition table.
+
+
+### 8.18. POSIX staging writer and transfer ACK semantics
+
+Added `wfs1_posix_package_writer.h/.cpp`. The caller opens an empty writable regular VFS file and passes its descriptor to `init_posix_fd_package_writer()`. Chunks must be contiguous and are written with `pwrite`; partial writes are completed in a loop and `EINTR` is retried. Gaps, overlaps, zero-length chunks and data beyond the expected package size are rejected. A real write failure poisons the writer; the transfer must abort and discard staging rather than continue from an uncertain offset.
+
+`finalize_posix_package_writer()` requires the expected byte count, calls `fsync`, and verifies the final file size with `fstat`. It deliberately does not close the descriptor; the caller must check `close()` and then reopen the file read-only before calling `verify_package_source()`.
+
+**Current ACK contract:** a chunk ACK may be sent only after the writer reports `kOk`, i.e. the entire chunk was accepted by the VFS write path. We do not `fsync` each small chunk. Therefore the ACK is not a power-loss durability promise. The initial protocol does not resume transfers after reboot: an interrupted staging file is discarded and the active face remains untouched. The completed package must pass `fsync` before Verify. Durable resume would require persistent sequence checkpoints and a separate sync policy.
+
+Host strict + ASan/UBSan run [46246004946](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46246004946) passed writer state/bounds/error cases and an end-to-end staged-file test: write a golden multi-image WFS package in simulated 216-byte chunks → fsync → close → reopen read-only → streaming Verify. ESP-IDF build [46245814209](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46245814209) passed with the writer and LittleFS dependency compiled/linked.
+
+Still open: physical LittleFS write/fsync/close/read behavior, timing and flash wear, interrupted-transfer cleanup, inactive-slot commit/rename behavior, and BLE Stop-and-Wait integration. The runtime does not yet send ACKs or write staging files.
