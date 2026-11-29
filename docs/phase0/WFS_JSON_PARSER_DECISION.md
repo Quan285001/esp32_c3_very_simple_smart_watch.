@@ -127,3 +127,15 @@ Remaining Gate C work:
 - Measure stack high-water, free/largest heap before and after validation, and worst-case CPU time on the actual ESP32-C3.
 - Repeat measurements with the maximum supported manifest and 16 assets, using the intended caller-owned workspace placement.
 - Layout validation needs its own bounded/adversarial test suite before the full package verification path can be integrated.
+
+## Gate D — bounded layout structural validator — 2026-11-29
+
+The first layout structural pass is implemented in `main/wfs/wfs1_layout_validator.h/.cpp`.
+
+- It reuses Gate A's fixed-depth JSON syntax validator and performs forward-only semantic extraction; it does not build a DOM, token array or full object copies.
+- `LayoutWorkspace` is caller-owned. Each `LayoutObjectView` stores offsets into the package layout bytes, type code and resolved manifest asset index. Both workspace and package bytes must outlive `LayoutView`.
+- It enforces root/canvas contract, manifest identity match, supported top-level types, object count, unique IDs, required transforms, selected type-specific requirements, image-reference resolution, deduplicated references, no unused asset records and exact capability parity.
+- The current host suite covers normal cases, malformed structures, object limits, reference errors and sanitizer execution. Run [46237199584](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199584) passed strict C++17 tests and AddressSanitizer/UndefinedBehaviorSanitizer.
+
+This is not yet the final firmware layout contract. Nested style/text/hand/render-hint/wave fields and the complete frontend compatibility numeric/string rules remain unvalidated. Do not connect this validator to BLE apply or storage until that nested-property gate and the package-level orchestration function are complete. ESP-IDF build for the latest combined source was still running at the time of this update; target stack/heap/CPU measurements remain blocked without the board.
+
