@@ -33,7 +33,8 @@ def render_cpp(matrix: dict) -> str:
         f'inline constexpr uint8_t kR1FontAdvance = {text["advance"]}U;\n'
         f'inline constexpr uint8_t kR1FontLineHeight = {text["lineHeight"]}U;\n'
         f'inline constexpr uint8_t kR1FontMinScale = {text["minScale"]}U;\n'
-        f'inline constexpr uint8_t kR1FontMaxScale = {text["maxScale"]}U;\n\n'
+        f'inline constexpr uint8_t kR1FontMaxScale = {text["maxScale"]}U;\n'
+        f'inline constexpr size_t kR1FontMaxCharacters = {text["maxCharacters"]}U;\n\n'
         "}  // namespace watch::rendering\n"
     )
 
