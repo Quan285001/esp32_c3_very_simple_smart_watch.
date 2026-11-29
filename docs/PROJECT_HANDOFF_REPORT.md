@@ -1960,3 +1960,17 @@ This policy is a design decision only. BLE session authorization, storage recove
 The portable two-copy metadata state machine now exists in `main/storage/active_face_metadata_store.h/.cpp`. It uses two backend copy indexes, independently validates records, rejects backend read errors as distinct from missing keys, selects records with wrap-safe generations, writes only the non-selected copy, commits, and verifies by reading back. The initial generation is 0; subsequent saves must be exactly current generation + 1 (uint32 wrap supported).
 
 Host fake-backend tests cover initialization, alternating copies, one-invalid-copy recovery, both-invalid rejection, read/write/commit failures, readback corruption and generation wrap. The fake backend models pending writes until commit. The ESP-IDF NVS adapter now exists in `main/storage/nvs_active_face_metadata_backend.*` and passes host strict/ASan/UBSan tests plus ESP-IDF 5.3.2 compile/link. Do not claim physical NVS persistence or power-fail safety yet. NVS initialization/erase remains owned by application bootstrap, not this adapter or the portable store. Follow `docs/phase0/STORAGE_DESIGN.md` for the contract and evidence boundary.
+
+
+## 0.7. Inactive-slot staging implementation slice — 2026-11-29
+
+New files:
+- `main/storage/face_package_stager.h/.cpp`
+- `tests/firmware/face_package_stager_test.cpp`
+- `.github/workflows/face-staging-tests.yml`
+
+The helper chooses A for first install, otherwise the slot opposite the active metadata slot. It writes only to that slot's `.part` file using the existing `PosixFdPackageWriter`, finalizes and reopens read-only, passes a `PackageSource` to a verification callback, and publishes to the inactive `.wfs` path only after callback success. Failed verification and explicit abort remove only the temporary file. Existing active face is not modified.
+
+This is intentionally only the file-staging/publication slice. It does not yet extract verified design metadata, call `NvsMetadataSession::save()`, or change the active-face selection. The next integration step must derive design ID and package digest from the verified package view, create generation + 1 metadata, and save NVS only after publication. A save failure must leave the old metadata selection unchanged; the newly published file then remains an unselected inactive/orphan candidate until recovery logic handles it.
+
+Host tests and CI must be checked for the final commit before reporting PASS. No LittleFS target runtime, power-loss durability, or hardware behavior is claimed.
