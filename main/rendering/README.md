@@ -27,10 +27,10 @@ The API writes only to the caller's tile. A host test may use a full 240×240 ar
 
 ## Not implemented yet
 
-- WebAssembly build/parity and Web Device Preview integration;
+- Web Device Preview integration and measured ESP32-C3 Flash/RAM/stack/CPU feasibility;
 - WFS layout-to-scene adapter and exporter/firmware feature-matrix validation;
 - WFS layout-to-scene adapter and exporter/firmware feature-matrix validation;
 - firmware Design Runtime, GC9A01 adapter and DMA lifecycle;
 - golden 240×240 framebuffer fixtures and measured ESP32-C3 performance.
 
-The current code is an R1 primitive/text-layout slice, not a complete renderer and not evidence of Web/firmware visual parity.
+The current code is an R1 primitive/text/scene slice. A narrow native/WASM golden scene passes byte-identical RGB565 SHA-256 comparison; this is not a complete renderer, Web Device Preview integration or evidence of ESP32 firmware visual parity.

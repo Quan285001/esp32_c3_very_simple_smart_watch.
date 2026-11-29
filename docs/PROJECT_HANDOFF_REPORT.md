@@ -21,7 +21,7 @@ Older chronological implementation notes were preserved in [Archived Handoff His
 | Streaming source / hash | IMPLEMENTED IN SOURCE | POSIX/VFS descriptor source and incremental mbedTLS SHA-256 adapter exist. |
 | Storage primitives | PARTIAL SOURCE IMPLEMENTATION | LittleFS mount adapter, two-copy metadata store/NVS session, ordered metadata candidates, previous-generation face fallback policy and face-package staging exist; concrete boot wiring, stale-part recovery and apply/rollback integration are pending. |
 | BLE transfer / apply | NOT IMPLEMENTED END-TO-END | No active transfer manager, runtime ACK path or metadata-coupled apply/rollback. |
-| Renderer / GC9A01 runtime | PARTIAL R1 CORE | Tile raster primitives, RGB565, rectangle/circle, multiline text layout, bundled WFS Mono font, bounded z-ordered scene composer and native golden framebuffer are implemented and host-tested. WFS layout adapter, feature-matrix enforcement, Web preview integration and GC9A01 adapter remain incomplete. |
+| Renderer / GC9A01 runtime | PARTIAL R1 CORE | Tile raster primitives, RGB565, rectangle/circle, multiline text layout, bundled WFS Mono font, bounded z-ordered scene composer and native golden framebuffer are implemented and host-tested. Native/Emscripten builds produce byte-identical production-font RGB565 golden output. WFS layout adapter, feature-matrix enforcement, Web preview integration, ESP32-C3 resource measurements and GC9A01 adapter remain incomplete. |
 | Physical board | BLOCKED | Boot, flash capacity, strapping, panel, BLE, NVS/LittleFS persistence and performance remain unverified. |
 
 ## Current source inventory
@@ -40,7 +40,7 @@ Source presence is not proof of target runtime. app_main.cpp currently initializ
 - R1 native golden scene uses the bundled production WFS Mono 5×7 font. SHA-256 of the little-endian 240×240 RGB565 output: `5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777`.
 - Font asset SHA-256: `e5d8046aa2059f42632c20175d1adae984a83ff8c48494c0108114025ec3441e`. C++ and browser tables are generated from the same 665-byte canonical binary; CI runs the generator in `--check` mode.
 - Native host + ASan/UBSan R1 scene/renderer tests passed in [run 46290570869](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46290570869).
-- The Emscripten workflow is currently running on the latest snapshot; no native/WASM parity claim is made until its output hash is checked against the native golden.
+- Native and Emscripten/WASM golden output SHA-256 both equal `5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777`. The narrow prototype produced 5.4 KiB `.wasm` + 8.2 KiB JS glue with Emscripten 3.1.69; this is not the full Web preview bundle and says nothing about ESP32 runtime cost.
 
 ## Important implementation boundaries
 
