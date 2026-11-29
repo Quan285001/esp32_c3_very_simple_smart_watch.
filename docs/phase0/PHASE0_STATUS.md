@@ -8,7 +8,7 @@ Firmware is being developed from scratch in this repository. The old firmware re
 
 ## Phase 0 storage progress
 
-`STORAGE_DESIGN.md` defines the staging, inactive-slot publication, metadata commit and boot-recovery contract. The first mount adapter now exists in `main/storage/littlefs_volume.h/.cpp` and is registered in the ESP-IDF component. It explicitly disables auto-format and does not choose a partition label or size. Its CI build is pending; no physical partition, LittleFS runtime, staging lifecycle, A/B manager or power-loss behavior is implemented or verified.
+`STORAGE_DESIGN.md` defines the staging, inactive-slot publication, metadata commit and boot-recovery contract. The LittleFS mount adapter exists in `main/storage/littlefs_volume.h/.cpp` and explicitly disables auto-format. The portable active-face metadata codec exists in `main/storage/active_face_metadata.h/.cpp`; it encodes a versioned 308-byte record and compares generation counters without guessing at the half-range ambiguity. Host and ESP-IDF CI are being checked for the current changes. No physical partition, NVS persistence adapter, LittleFS runtime, staging lifecycle, A/B manager or power-loss behavior is implemented or verified.
 
 ## Phase gates
 
