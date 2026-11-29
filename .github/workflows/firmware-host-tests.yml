@@ -177,6 +177,7 @@ jobs:
             -Imain/wfs \
             main/wfs/wfs1_package_source.cpp \
             main/wfs/wfs1_posix_package_source.cpp \
+            main/wfs/wfs1_posix_package_writer.cpp \
             main/wfs/wfs1_package_reader.cpp \
             main/wfs/wfs1_json_validator.cpp \
             main/wfs/wfs1_manifest_validator.cpp \
@@ -195,6 +196,7 @@ jobs:
             -Imain/wfs \
             main/wfs/wfs1_package_source.cpp \
             main/wfs/wfs1_posix_package_source.cpp \
+            main/wfs/wfs1_posix_package_writer.cpp \
             main/wfs/wfs1_package_reader.cpp \
             main/wfs/wfs1_json_validator.cpp \
             main/wfs/wfs1_manifest_validator.cpp \
