@@ -1752,3 +1752,17 @@ Gate C đã được mở rộng và có bằng chứng host CI. Snapshot mã ng
 - Gate C chưa đóng hoàn toàn; layout validator cũng cần có bộ boundary/adversarial riêng trước khi tích hợp đường verify package đầy đủ.
 
 Các cập nhật trạng thái tiếng Việt mới nhất nằm trong `docs/phase0/PHASE0_STATUS.md`, `docs/phase0/WFS_JSON_PARSER_DECISION.md` và `docs/phase0/WFS_V1_AUDIT.md`. Các addendum tiếng Anh cũ trong hồ sơ vẫn cần được hợp nhất trong một đợt biên tập riêng; không nên coi chúng là nguồn trạng thái mới hơn phần cập nhật này.
+
+
+## Layout contract audit update — 2026-11-29
+
+Đã đối chiếu `watch-face.schema.json`, `WfsDeviceCompatibility.errors()` và đường xuất `serializeDesign() → buildWfsPackage()`. Kết luận quan trọng:
+
+- Schema cho phép 14 loại object, nhưng upload compatibility hiện chỉ chấp nhận 8 loại: text, digital-clock, analog-clock, date, weather, shape, image và wave.
+- Object lồng nhau qua `children` không được hỗ trợ; `children` không rỗng bị frontend chặn.
+- Firmware layout validator phải theo upload-compatible subset, không theo toàn bộ schema.
+- Image object được rasterize RGB565LE; exporter thay `assetId` gốc bằng package asset ID và có thể deduplicate để nhiều object cùng tham chiếu một manifest asset.
+- **Contract gap đã xác nhận:** schema cho phép root `metadata` chứa JSON tùy ý, nhưng Gate A chỉ chấp nhận nesting tối đa 8. Exporter hiện clone và serialize toàn bộ design, còn compatibility validator chưa kiểm tra nesting. Một thiết kế schema-valid có metadata quá sâu có thể bị firmware từ chối. Chưa phải lỗi runtime đã quan sát vì layout validator chưa được tích hợp.
+- Trước khi viết layout parser, cần thống nhất cách xử lý: giới hạn nesting ở frontend và firmware, hoặc tạo WFS-specific layout projection loại metadata không phục vụ render. Không tự ý bỏ metadata khỏi project lưu trên trình duyệt.
+
+Chi tiết và nguồn đã kiểm tra nằm trong `docs/phase0/WFS_V1_AUDIT.md`, mục 8. Chưa có layout validator code trong bước audit này.
