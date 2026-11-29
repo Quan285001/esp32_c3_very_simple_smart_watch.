@@ -50,8 +50,8 @@ test('single-glyph SVG path uses the same R1 centering and bitmap rows', () => {
 });
 
 test('R1 WFS layout preview rejects escaped line breaks', () => {
-  assert.equal(preview.isCompatible(baseStyle, 'A\\n1'), false);
-  assert.equal(preview.buildPath('A\\n1', baseStyle,
+  assert.equal(preview.isCompatible(baseStyle, 'A\n1'), false);
+  assert.equal(preview.buildPath('A\n1', baseStyle,
     { width: 24, height: 20 }), null);
   assert.ok(preview.buildPath('A1', baseStyle,
     { width: 24, height: 20 }));
