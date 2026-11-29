@@ -13,6 +13,10 @@ public:
     watch::storage::BootFaceFileStatus file_status =
         watch::storage::BootFaceFileStatus::kValid;
     watch::storage::ActiveFaceMetadata metadata{};
+    watch::storage::ActiveFaceMetadata older_metadata{};
+    unsigned candidate_count = 1U;
+    watch::storage::BootFaceFileStatus older_file_status =
+        watch::storage::BootFaceFileStatus::kValid;
     unsigned mount_calls = 0;
     unsigned metadata_calls = 0;
     unsigned file_calls = 0;
@@ -22,18 +26,24 @@ public:
         return mount_ok;
     }
 
-    watch::storage::BootMetadataStatus load_active_metadata(
-        watch::storage::ActiveFaceMetadata* output) override {
+    watch::storage::BootMetadataStatus load_active_metadata_candidates(
+        watch::storage::BootMetadataCandidates* output) override {
         ++metadata_calls;
         if (metadata_status == watch::storage::BootMetadataStatus::kFound) {
-            *output = metadata;
+            output->count = static_cast<uint8_t>(candidate_count);
+            if (candidate_count > 0U) output->records[0] = metadata;
+            if (candidate_count > 1U) output->records[1] = older_metadata;
         }
         return metadata_status;
     }
 
     watch::storage::BootFaceFileStatus validate_face_file(
-        const watch::storage::ActiveFaceMetadata&) override {
+        const watch::storage::ActiveFaceMetadata& candidate) override {
         ++file_calls;
+        if (candidate_count > 1U &&
+            candidate.generation == older_metadata.generation) {
+            return older_file_status;
+        }
         return file_status;
     }
 };
@@ -136,6 +146,27 @@ int main() {
     assert(select_boot_face(&backend, &selection) ==
            BootSelectionReason::kFaceFileIoError);
     assert_fallback(selection);
+
+    // When the newest metadata points to a missing/corrupt face, the
+    // previous valid generation is tried before selecting built-in fallback.
+    backend = FakeBackend{};
+    backend.candidate_count = 2U;
+    backend.metadata.active_slot = 1U;
+    backend.metadata.generation = 12U;
+    std::memcpy(backend.metadata.design_id, "new-face", 8U);
+    backend.metadata.design_id_length = 8U;
+    backend.older_metadata.active_slot = 0U;
+    backend.older_metadata.generation = 11U;
+    std::memcpy(backend.older_metadata.design_id, "old-face", 8U);
+    backend.older_metadata.design_id_length = 8U;
+    backend.file_status = BootFaceFileStatus::kInvalid;
+    backend.older_file_status = BootFaceFileStatus::kValid;
+    assert(select_boot_face(&backend, &selection) ==
+           BootSelectionReason::kPreviousGenerationReady);
+    assert(selection.source == BootFaceSource::kCustomSlotA);
+    assert(selection.generation == 11U);
+    assert(std::strcmp(selection.design_id, "old-face") == 0);
+    assert(backend.file_calls == 2U);
 
     // Only a fully validated record + file selects a custom slot.
     backend.file_status = BootFaceFileStatus::kValid;
