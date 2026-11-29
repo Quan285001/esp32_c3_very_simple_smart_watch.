@@ -1,6 +1,7 @@
 #include "wfs1_layout_validator.h"
 
 #include <cassert>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
@@ -600,6 +601,11 @@ void test_r1_normalized_scene_fields() {
     assert(view.background_rgb565 == 0x0842U);
     assert(view.object_count == 2U && view.objects != nullptr);
 
+    std::fprintf(stderr, "R1 DEBUG ptr=%p count=%u type=%u shape=%u render=%d\\n",
+        static_cast<const void*>(view.r1_objects), view.object_count,
+        view.r1_objects == nullptr ? 0U : view.r1_objects[0].type_code,
+        view.r1_objects == nullptr ? 0U : view.r1_objects[0].shape_code,
+        view.r1_objects == nullptr ? 0 : view.r1_objects[0].r1_renderable ? 1 : 0);
     const R1LayoutObjectView& shape_view = view.r1_objects[0];
     assert(shape_view.type_code == 6U && shape_view.shape_code == 1U);
     assert(shape_view.x == 111 && shape_view.y == 110);
