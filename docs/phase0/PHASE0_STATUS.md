@@ -423,7 +423,7 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 ## Gate E.1 — streaming package source and verifier (2026-11-29)
 
 - **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PASS / FILESYSTEM + TARGET RUNTIME BLOCKED.**
-- Added `PackageSource` with a bounded random-access `read_at` callback. `read_package_source()` checks offset/length without overflow and requires the callback to satisfy each read completely. A future LittleFS adapter can seek/read in bounded pieces; that adapter is not implemented yet.
+- Added `PackageSource` with a bounded random-access `read_at` callback. `read_package_source()` checks offset/length without overflow and requires the callback to satisfy each read completely. The later POSIX/VFS adapter is documented under Gate E.2; actual LittleFS mount and flash-backed reads remain unverified.
 - Added `parse_package_source()`. It reads the 64-byte header, streams the payload SHA-256 through a caller-owned I/O buffer, then reads only the bounded manifest/layout JSON into caller buffers. Image/asset bytes remain in the source and are never copied wholesale into RAM.
 - Added `validate_manifest_stream()`. It verifies the layout hash and each asset hash directly from source ranges. The existing layout validator consumes the bounded layout buffer and resolved manifest asset table.
 - Added `verify_package_source()` as the target-facing complete pipeline: streamed envelope/integrity → streamed manifest/asset hashes → layout semantics. The old `verify_package()` contiguous-buffer entry point remains for host/reference tests; it must not be used for full-size target packages.
@@ -431,7 +431,7 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 - Compile-time ESP32-C3 ABI assertion sets the maximum caller-owned buffers at **28,480 bytes**: 8,192 manifest + 16,384 layout + 512 I/O scratch + 3,392 asset/object records. This excludes package-source storage, descriptors and task stack. The firmware build passed with this assertion.
 - Host strict + ASan/UBSan workflow [46244319225](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244319225) passed source-read boundary tests, streaming reader tests for all three golden packages, existing manifest/layout suites, complete streaming verification, asset/layout hash mismatch cases, workspace reuse, and 768 deterministic package mutations.
 - ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build [46244241620](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244241620) passed for source snapshot `59dcc1a56f797c300db6f78826980541f519d4e3` (compile/link only).
-- **Still open:** implement and test the LittleFS-backed `read_at` adapter; execute the SHA known-answer test on hardware; measure actual peak stack/heap/CPU and read latency; integrate Verify as a hard gate after BLE staging. BLE transfer, storage lifecycle, apply/rollback and physical-board behavior remain unimplemented or unverified.
+- **Still open at this gate's original completion point:** execute the SHA known-answer test on hardware; measure actual peak stack/heap/CPU and read latency; integrate Verify as a hard gate after BLE staging. The generic POSIX/VFS adapter was added later under Gate E.2; actual LittleFS mount and flash-backed behavior remain unverified. BLE transfer, storage lifecycle, apply/rollback and physical-board behavior remain unimplemented or unverified.
 
 
 ## Gate E.2 — POSIX VFS file-backed package source (2026-11-29)
@@ -441,7 +441,7 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 - The adapter does not own or close the descriptor. The descriptor and context must remain alive for the entire verification. Concurrent readers are supported because `pread` does not change the shared file position. The backing file must remain immutable; no writer may modify it during verification or while the returned view is used.
 - Host tests cover regular-file offset reads, exact tail reads, invalid descriptor/arguments, short reads after truncation, and offsets that cannot be represented by `off_t`. The full streaming verifier was also exercised against a real host temporary file descriptor.
 - Host strict + ASan/UBSan run [46244718192](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244718192) passed the complete suite, including POSIX file-backed streaming verification. Firmware build [46244619863](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244619863) passed with the adapter registered in the ESP-IDF component (compile/link only).
-- **Boundary:** this is a generic POSIX/VFS adapter compatible in principle with an ESP-IDF LittleFS VFS descriptor. No LittleFS partition has been mounted and no physical flash file has been read on the board. Target-specific seek/read behavior and latency remain unverified.
+- **Boundary:** this is a generic POSIX/VFS adapter compatible in principle with an ESP-IDF LittleFS VFS descriptor. No LittleFS partition has been mounted and no physical flash file has been read on the board. Target-specific `pread` behavior and latency remain unverified.
 
 - **Source immutability:** the backing file must not be modified from the start of verification until every returned view is no longer used. The POSIX descriptor must be exclusively owned; the adapter does not provide a lock.
 
@@ -479,7 +479,7 @@ This section is the current status snapshot for the storage/WFS work and superse
 - A/B face-slot manager, persistent active-slot metadata, staging cleanup/recovery and BLE transfer integration are not implemented yet.
 - Hardware tests and actual flash-capacity discovery remain blocked.
 
-### Latest writer hardening — CI pending
+### Latest writer hardening — CI must be rechecked against current HEAD
 
 The POSIX writer now rejects descriptors opened with `O_APPEND`. Positional writes must honor the caller's exact chunk offset; append-mode descriptors are therefore rejected with `kAppendModeUnsupported`. A dedicated host regression test covers this case. Commits: `b1ad207`, `0a6ba37`, `0be729e`.
 
