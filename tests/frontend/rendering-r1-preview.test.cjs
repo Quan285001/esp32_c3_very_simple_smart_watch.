@@ -69,6 +69,39 @@ test('multiline layout uses R1 line advance and vertical block centering', () =>
   assert.ok(geometry.path.includes('M' + firstSetColumn('1') + ' 10'));
 });
 
+test('drawText creates a bounded SVG path without HTML string injection', () => {
+  class FakeNode {
+    constructor(name) {
+      this.name = name;
+      this.attributes = {};
+      this.children = [];
+      this.style = {};
+    }
+    setAttribute(key, value) { this.attributes[key] = String(value); }
+    append(child) { this.children.push(child); }
+  }
+  const previousDocument = global.document;
+  global.document = {
+    createElementNS(namespace, name) {
+      assert.equal(namespace, 'http://www.w3.org/2000/svg');
+      return new FakeNode(name);
+    }
+  };
+  try {
+    const host = { replaceChildren(child) { this.child = child; } };
+    assert.equal(preview.drawText(host, 'A', baseStyle,
+      { width: 16, height: 16 }), true);
+    assert.equal(host.child.name, 'svg');
+    assert.equal(host.child.attributes.viewBox, '0 0 16 16');
+    assert.equal(host.child.children[0].name, 'path');
+    assert.ok(host.child.children[0].attributes.d.length > 0);
+    assert.equal(host.child.children[0].attributes.fill, '#ffffff');
+  } finally {
+    if (previousDocument === undefined) delete global.document;
+    else global.document = previousDocument;
+  }
+});
+
 test('unsupported characters, invalid boxes and oversized text are rejected', () => {
   assert.equal(preview.buildPath('é', baseStyle, { width: 40, height: 20 }), null);
   assert.equal(preview.buildPath('A', baseStyle, { width: 0, height: 20 }), null);
