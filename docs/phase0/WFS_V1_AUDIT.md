@@ -551,9 +551,9 @@ Host strict + ASan/UBSan run [46244319225](https://github.com/Quan285001/esp32_c
 
 ### 8.16. POSIX/VFS file-descriptor source adapter
 
-Added `wfs1_posix_package_source.h/.cpp`. `init_posix_fd_package_source()` wraps an already-open regular file descriptor (including a future ESP-IDF LittleFS VFS descriptor) into `PackageSource`, with source length obtained by `fstat`. Reads use `lseek` followed by a loop around `read`; partial reads are completed, `EINTR` is retried, and unexpected EOF is reported as failure.
+Added `wfs1_posix_package_source.h/.cpp`. `init_posix_fd_package_source()` wraps an already-open regular file descriptor (including a future ESP-IDF LittleFS VFS descriptor) into `PackageSource`, with source length obtained by `fstat`. Reads use a loop around `pread`; partial reads are completed, `EINTR` is retried, and unexpected EOF is reported as failure. `pread` preserves the descriptor's shared file position.
 
-The adapter does not own the descriptor. The context and fd must remain alive for the source lifetime. Because the implementation changes the descriptor's shared file position, the verifier must have exclusive access to that descriptor; do not run concurrent reads through the same fd.
+The adapter does not own the descriptor. The context and fd must remain alive for the source lifetime. Concurrent readers may use the same descriptor because `pread` does not change its shared file position. The backing file must remain immutable; no writer may modify it while verification or returned views are active.
 
 Host strict + ASan/UBSan run [46244718192](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244718192) passed regular-file reads, exact tail reads, invalid arguments, truncated-file short reads, offset representability, and end-to-end streaming verification from a temporary file descriptor. ESP-IDF build [46244619863](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46244619863) passed with the adapter registered (compile/link only).
 
