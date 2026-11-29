@@ -365,6 +365,33 @@ jobs:
             /tmp/wfs1_layout_validator_sanitized
 
 
+      - name: Compile and run WFS-to-R1 scene adapter tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain/wfs -Imain/rendering \
+            main/wfs/wfs1_json_validator.cpp \
+            main/wfs/wfs1_layout_validator.cpp \
+            main/rendering/rendering_core.cpp \
+            main/rendering/wfs_layout_scene_adapter.cpp \
+            tests/firmware/wfs1_layout_scene_adapter_test.cpp \
+            -o /tmp/wfs1_layout_scene_adapter_test
+          /tmp/wfs1_layout_scene_adapter_test
+
+      - name: Run WFS-to-R1 scene adapter tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Imain/wfs -Imain/rendering \
+            main/wfs/wfs1_json_validator.cpp \
+            main/wfs/wfs1_layout_validator.cpp \
+            main/rendering/rendering_core.cpp \
+            main/rendering/wfs_layout_scene_adapter.cpp \
+            tests/firmware/wfs1_layout_scene_adapter_test.cpp \
+            -o /tmp/wfs1_layout_scene_adapter_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/wfs1_layout_scene_adapter_sanitized
+
       - name: Compile complete WFS1 package verification tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
