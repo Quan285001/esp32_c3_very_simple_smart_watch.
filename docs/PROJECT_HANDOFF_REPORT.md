@@ -1,9 +1,9 @@
 # Project Handoff Snapshot — ESP32-C3 Smart Watch
 
 > **Branch:** firmware/phase0-foundation  
-> **Latest implementation commit:** `16db506e59c72f4338946df8438fdcb989bf0d5f`  
-> **Latest firmware build:** PENDING — [run 46290719262](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46290719262)  
-> **Latest completed host + ASan/UBSan suite:** PASS — [run 46290570869](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46290570869); a newer run is pending for the current snapshot.  
+> **Latest implementation commit:** `6e45eb5e5b45c0c5e97a7e03c9fd3c80d774d0a4`  
+> **Latest ESP-IDF build:** PASS — [run 46292361535](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46292361535)  
+> **Latest host + ASan/UBSan suite:** PASS — [run 46292563701](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46292563701).  
 > **Snapshot date:** 2026-11-30  
 > **Purpose:** concise transfer status and verification index; not a second architecture handbook.
 
@@ -40,7 +40,8 @@ Source presence is not proof of target runtime. app_main.cpp currently initializ
 - R1 native golden scene uses the bundled production WFS Mono 5×7 font. SHA-256 of the little-endian 240×240 RGB565 output: `5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777`.
 - Font asset SHA-256: `e5d8046aa2059f42632c20175d1adae984a83ff8c48494c0108114025ec3441e`. C++ and browser tables are generated from the same 665-byte canonical binary; CI runs the generator in `--check` mode.
 - Native host + ASan/UBSan R1 scene/renderer tests passed in [run 46290570869](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46290570869).
-- Native and Emscripten/WASM golden output SHA-256 both equal `5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777`. The narrow prototype produced 5.4 KiB `.wasm` + 8.2 KiB JS glue with Emscripten 3.1.69; this is not the full Web preview bundle and says nothing about ESP32 runtime cost.
+- Native direct-scene and WFS JSON→validator→adapter→renderer paths, plus Emscripten equivalents, all produce SHA-256 `5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777`. The narrow prototype including WFS validator + adapter produced 62 KiB `.wasm` + 8.4 KiB JS glue with Emscripten 3.1.69; this is not the full Web preview bundle and says nothing about ESP32 runtime cost.
+- R1 normalized object records are allocated only when a caller supplies the optional R1 workspace; generic WFS package verification retains its original compact object-record footprint.
 
 ## Important implementation boundaries
 

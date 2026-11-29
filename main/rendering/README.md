@@ -27,10 +27,11 @@ The API writes only to the caller's tile. A host test may use a full 240×240 ar
 
 ## Not implemented yet
 
-- Web Device Preview integration and measured ESP32-C3 Flash/RAM/stack/CPU feasibility;
+- Web exporter/validator feature-matrix enforcement and exact Web Device Preview integration;
+- measured ESP32-C3 Flash/RAM/stack/CPU feasibility;
 - WFS layout-to-scene adapter and exporter/firmware feature-matrix validation;
 - WFS layout-to-scene adapter and exporter/firmware feature-matrix validation;
 - firmware Design Runtime, GC9A01 adapter and DMA lifecycle;
 - golden 240×240 framebuffer fixtures and measured ESP32-C3 performance.
 
-The current code is an R1 primitive/text/scene slice. A narrow native/WASM golden scene passes byte-identical RGB565 SHA-256 comparison; this is not a complete renderer, Web Device Preview integration or evidence of ESP32 firmware visual parity.
+The current code includes an R1 primitive/text/scene core and a firmware-side WFS layout adapter. The adapter uses an optional normalized projection workspace, so generic package verification does not allocate those per-object records. Host and Emscripten tests route a WFS JSON layout through validation and adaptation, then confirm the framebuffer matches the direct R1 scene byte-for-byte. This is not a complete watch runtime or Web Device Preview integration.
