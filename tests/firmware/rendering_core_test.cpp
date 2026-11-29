@@ -67,6 +67,33 @@ void test_circle_and_aperture_clipping() {
            RenderError::kInvalidCircle);
 }
 
+void test_bitmap_glyph_rasterization() {
+    uint16_t pixels[12U * 14U] = {};
+    const TileView tile{pixels, 100U, 100U, 12U, 14U, 12U};
+    assert(initialize_tile(tile, 0U) == RenderError::kOk);
+    const uint8_t glyph[7] = {0x11U, 0U, 0U, 0U, 0U, 0U, 0U};
+    assert(draw_bitmap_glyph_5x7(tile, glyph, 100, 100, 2U, 0xffffU) ==
+           RenderError::kOk);
+    assert(pixels[0] == 0xffffU);
+    assert(pixels[1] == 0xffffU);
+    assert(pixels[12] == 0xffffU);
+    assert(pixels[13] == 0xffffU);
+    assert(pixels[8] == 0xffffU);
+    assert(pixels[9] == 0xffffU);
+    assert(pixels[20] == 0xffffU);
+    assert(pixels[21] == 0xffffU);
+    assert(pixels[2] == 0U);
+
+    assert(draw_bitmap_glyph_5x7(tile, nullptr, 100, 100, 1U, 1U) ==
+           RenderError::kNullGlyph);
+    assert(draw_bitmap_glyph_5x7(tile, glyph, 100, 100, 0U, 1U) ==
+           RenderError::kInvalidScale);
+    const uint8_t invalid_glyph[7] = {0x20U, 0U, 0U, 0U, 0U, 0U, 0U};
+    assert(draw_bitmap_glyph_5x7(
+               tile, invalid_glyph, 100, 100, 1U, 1U) ==
+           RenderError::kInvalidGlyph);
+}
+
 void test_invalid_tiles_and_rectangles() {
     uint16_t pixels[4] = {};
     TileView null_tile{};
@@ -93,6 +120,7 @@ int main() {
     test_aperture_pixel_centers();
     test_tile_initialization_and_rectangle();
     test_circle_and_aperture_clipping();
+    test_bitmap_glyph_rasterization();
     test_invalid_tiles_and_rectangles();
     return 0;
 }
