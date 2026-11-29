@@ -80,12 +80,13 @@ extern "C" void app_main(void) {
         "Arduino API smoke test passed: millis=%lu",
         arduino_millis);
 
-    // IMPORTANT for future direct ESP-IDF BLE/NimBLE use:
-    // Arduino-ESP32 may release Bluetooth controller/host memory during
-    // initArduino() unless BLE usage is marked before initialization (for
-    // example by including esp32-hal-alloc-ble-mem.h in a linked source file).
-    // Verify this integration before enabling NimBLE; do not add the include
-    // until BLE is actually selected and configured.
+    // Future BLE integration note for the pinned Arduino-ESP32 3.1.2:
+    // when CONFIG_BT_ENABLED is set, its weak btInUse() implementation returns
+    // true by default on ESP32-C3, so initArduino() retains BT memory unless
+    // another component overrides that policy. Re-check this behavior whenever
+    // Arduino-ESP32 is upgraded; newer releases use explicit BLE-memory marker
+    // headers. Verify the resolved config and linked implementation before
+    // enabling direct ESP-IDF NimBLE.
 
     ESP_LOGI(kTag, "Phase 0 framework smoke test reached M1.");
 
