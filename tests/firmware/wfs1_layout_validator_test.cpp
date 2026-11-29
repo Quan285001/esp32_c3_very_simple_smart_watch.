@@ -617,7 +617,7 @@ void test_r1_normalized_scene_fields() {
 
 void test_r1_subset_marks_non_matching_objects() {
     std::string system_font = text_object();
-    system_font.insert(system_font.find("\"text\""),
+    system_font.insert(system_font.find("\"text\":\"Hello\""),
         "\"textStyle\":{\"fontFamily\":\"system-ui\",\"fontSize\":16,"
         "\"fontWeight\":400,\"textAlign\":\"left\",\"fill\":\"#FFFFFF\"},");
     LayoutView view{};
