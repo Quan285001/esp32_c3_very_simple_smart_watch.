@@ -14,7 +14,7 @@
 >
 > **Trạng thái sản phẩm:** Đang ở Phase 0 — nền móng, kiểm tra giao thức và xác minh ràng buộc. Đây chưa phải firmware của một chiếc đồng hồ hoàn chỉnh.
 >
-> **Cảnh báo:** Hồ sơ này là snapshot bàn giao và không thay thế source code, tài liệu chuyên sâu, test logs hoặc kết quả đo phần cứng. [Project Technical Handbook](handbook/index.html) là điểm vào kiến trúc và điều hướng tổng thể; [Rendering Engineering Reference](handbook/RENDERING.md) giữ yêu cầu parity chi tiết. Nếu có mâu thuẫn, ưu tiên source hiện tại, test mới nhất và quyết định kỹ thuật mới hơn; sau đó cập nhật tài liệu liên quan.
+> **Cảnh báo:** Hồ sơ này là snapshot bàn giao và không thay thế source code, tài liệu chuyên sâu, test logs hoặc kết quả đo phần cứng. [Project Technical Handbook](README.md) là điểm vào kiến trúc và điều hướng tổng thể; [Rendering Engineering Reference](handbook/RENDERING.md) giữ yêu cầu parity chi tiết. Nếu có mâu thuẫn, ưu tiên source hiện tại, test mới nhất và quyết định kỹ thuật mới hơn; sau đó cập nhật tài liệu liên quan.
 
 ---
 
@@ -25,7 +25,7 @@
 ## 0.1. Đọc theo thứ tự
 
 1. `README.md` — mục tiêu, build system và điểm truy cập tài liệu.
-2. `docs/handbook/index.html` — Project Technical Handbook: bản đồ kiến trúc, cấu trúc repository, luồng dữ liệu, trạng thái và hướng dẫn reviewer.
+2. `docs/README.md` — Project Technical Handbook: bản đồ kiến trúc, cấu trúc repository, luồng dữ liệu, trạng thái và hướng dẫn reviewer.
 3. `docs/handbook/RENDERING.md` — Rendering Specification & Engineering Plan chi tiết, gồm parity contract và roadmap R0–R6.
 4. File này — snapshot bàn giao về hiện trạng, mục tiêu, vấn đề, bằng chứng và kế hoạch.
 5. `docs/phase0/PHASE0_STATUS.md` — trạng thái Phase 0 và bằng chứng CI.
