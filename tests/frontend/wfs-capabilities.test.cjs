@@ -115,3 +115,31 @@ test('checked-in JSON Schema matches the strict runtime capability field set', (
   assert.equal(schema.properties.cs.const, 'circle');
   assert.equal(schema.properties.assets.maximum, 65535);
 });
+
+function nestedObject(levels) {
+  let value = 'leaf';
+  for (let index = 0; index < levels; index += 1) {
+    value = { child: value };
+  }
+  return value;
+}
+
+test('matches the firmware JSON nesting limit for upload-compatible designs', () => {
+  const design = {
+    schemaVersion: 1,
+    designId: 'depth-test',
+    name: 'Depth test',
+    deviceProfileId: 'esp32-c3-gc9a01-240',
+    canvas: { width: 240, height: 240, shape: 'circle', backgroundColor: '#000000' },
+    objects: [],
+    metadata: nestedObject(7)
+  };
+
+  assert.deepEqual(compatibility.errors(design, validCapabilities(), new Set()), []);
+
+  design.metadata = nestedObject(8);
+  assert.match(
+    compatibility.errors(design, validCapabilities(), new Set()).join(' '),
+    /nesting-depth limit of 8/
+  );
+});
