@@ -216,6 +216,37 @@ void test_required_type_properties() {
            LayoutError::kUnsupportedProperty);
 }
 
+void test_data_binding_format_tokens() {
+    const std::string digital =
+        "{\"id\":\"clock\",\"type\":\"digital-clock\",\"name\":\"Clock\","
+        "\"dataBinding\":{\"source\":\"time\",\"format\":\"HH:mm:ss\"},"
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":100,\"height\":30}}";
+    assert(validate(base("[" + digital + "]"), kManifestCapabilityClockDigital) ==
+           LayoutError::kOk);
+
+    std::string bad = digital;
+    bad.replace(bad.find("HH:mm:ss"), 8, "HH:QQ:ss");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockDigital) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = digital;
+    bad.replace(bad.find("HH:mm:ss"), 8, "HH:mm:ss\\n");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityClockDigital) ==
+           LayoutError::kUnsupportedProperty);
+
+    const std::string date =
+        "{\"id\":\"date\",\"type\":\"date\",\"name\":\"Date\","
+        "\"dataBinding\":{\"source\":\"date\",\"format\":\"ddd, DD MMM YYYY\"},"
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":100,\"height\":30}}";
+    assert(validate(base("[" + date + "]"), kManifestCapabilityDateBasic) ==
+           LayoutError::kOk);
+
+    bad = date;
+    bad.replace(bad.find("ddd, DD MMM YYYY"), 16, "ddd, DD MMM YY");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityDateBasic) ==
+           LayoutError::kUnsupportedProperty);
+}
+
 void test_duplicate_keys_and_type_order() {
     std::string duplicate = text_object();
     duplicate.insert(duplicate.find("\"transform\""), "\"name\":\"Second\",");
