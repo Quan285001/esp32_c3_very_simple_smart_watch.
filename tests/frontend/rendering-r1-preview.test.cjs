@@ -56,10 +56,17 @@ test('multiline layout uses R1 line advance and vertical block centering', () =>
     { width: 24, height: 20 }
   );
   assert.ok(geometry);
-  assert.ok(geometry.path.includes('M0 2'));
-  assert.ok(geometry.path.includes('M0 10') ||
-            geometry.path.includes('M1 10') ||
-            geometry.path.includes('M2 10'));
+  const font = global.WFS_RENDERING_ASSETS.wfsMono5x7V1;
+  const firstSetColumn = (character) => {
+    const offset = (character.charCodeAt(0) - font.firstCodepoint) * font.glyphHeight;
+    const bits = font.rows[offset];
+    for (let column = 0; column < font.glyphWidth; column += 1) {
+      if ((bits & (1 << (font.glyphWidth - 1 - column))) !== 0) return column;
+    }
+    return -1;
+  };
+  assert.ok(geometry.path.includes('M' + firstSetColumn('A') + ' 2'));
+  assert.ok(geometry.path.includes('M' + firstSetColumn('1') + ' 10'));
 });
 
 test('unsupported characters, invalid boxes and oversized text are rejected', () => {
