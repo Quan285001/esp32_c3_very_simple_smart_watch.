@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "app_main.cpp"
         "storage/littlefs_volume.cpp"
+        "storage/active_face_metadata.cpp"
         "wfs/wfs1_package_source.cpp"
         "wfs/wfs1_posix_package_source.cpp"
         "wfs/wfs1_posix_package_writer.cpp"
