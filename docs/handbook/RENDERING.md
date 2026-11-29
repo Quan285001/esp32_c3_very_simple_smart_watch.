@@ -203,4 +203,4 @@ Later suites may add rotation, alpha, image crop/scale, arcs, wave state, dirty-
 
 ## 9. Current evidence boundary
 
-R0 is SOURCE-INSPECTED. R1–R6 are NOT STARTED. There is no firmware watch-face rendering, Web/native framebuffer parity, GC9A01 visual output or hardware performance result. Hardware checks remain BLOCKED until the board is available.
+R0 is SOURCE-INSPECTED. R1 is IN PROGRESS: bounded tile raster primitives and a 5×7 glyph drawing primitive are implemented in C++, registered in the ESP-IDF component, and covered by strict host + ASan/UBSan tests. The full font table, text layout, scene ordering, exporter/validator feature-matrix enforcement and golden framebuffer fixtures are still pending. R2–R6 have not started. There is no complete firmware watch-face renderer, Web/native framebuffer parity, GC9A01 visual output or hardware performance result. Hardware checks remain BLOCKED until the board is available.
