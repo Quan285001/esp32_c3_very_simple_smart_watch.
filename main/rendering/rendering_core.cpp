@@ -189,7 +189,7 @@ RenderError draw_bitmap_glyph_5x7(
     if (scale < kR1FontMinScale || scale > kR1FontMaxScale) return RenderError::kInvalidScale;
     if (!glyph_rows_valid(glyph_rows)) return RenderError::kInvalidGlyph;
 
-    for (uint8_t row = 0; row < 7U; ++row) {
+    for (uint8_t row = 0; row < kR1FontGlyphHeight; ++row) {
         for (uint8_t column = 0; column < kR1FontGlyphWidth; ++column) {
             if ((glyph_rows[row] & (1U << (kR1FontGlyphWidth - 1U - column))) == 0U) continue;
             const int64_t left = static_cast<int64_t>(x) +
@@ -252,7 +252,7 @@ RenderError draw_text_5x7(
     if (scale < kR1FontMinScale || scale > kR1FontMaxScale ||
         text_length > static_cast<size_t>(
             std::numeric_limits<int32_t>::max())) {
-        return scale < 1U || scale > 4U
+        return scale < kR1FontMinScale || scale > kR1FontMaxScale
             ? RenderError::kInvalidScale
             : RenderError::kTextTooLarge;
     }
@@ -274,7 +274,7 @@ RenderError draw_text_5x7(
             return RenderError::kInvalidText;
         }
         const size_t glyph_offset =
-            static_cast<size_t>(character - 0x20U) *
+            static_cast<size_t>(character - kR1FontFirstCodepoint) *
             kBitmapFontRowsPerGlyph;
         if (!glyph_rows_valid(glyph_table_rows + glyph_offset)) {
             return RenderError::kInvalidGlyph;
@@ -360,7 +360,7 @@ RenderError draw_text_5x7(
              character_index < line_end; ++character_index) {
             const uint8_t character = static_cast<uint8_t>(text[character_index]);
             const size_t glyph_offset =
-                static_cast<size_t>(character - 0x20U) *
+                static_cast<size_t>(character - kR1FontFirstCodepoint) *
                 kBitmapFontRowsPerGlyph;
             const int64_t glyph_x = line_left +
                 static_cast<int64_t>(character_index - line_start) * advance;
