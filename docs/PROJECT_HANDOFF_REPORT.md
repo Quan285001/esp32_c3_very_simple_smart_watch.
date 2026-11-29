@@ -1450,3 +1450,137 @@ Không kết luận kiểu “A nhẹ hơn B” nếu không chỉ rõ version, 
 - Đây là bản đồ phụ thuộc tại snapshot nêu trên; không tự động phản ánh commit sau đó.
 - Sau mỗi lần thêm thư viện, sửa idf_component.yml, dependencies.lock, main/CMakeLists.txt, script tags trong index.html hoặc thêm module firmware, phải cập nhật bảng quyết định và file dependency map.
 - AI tiếp nhận phải kiểm tra HEAD hiện tại trước khi sửa code. Nếu source khác snapshot, source mới hơn là sự thật; cập nhật report sau khi kiểm tra.
+
+
+## 15.8. Dependency lock hiện tại — component nào có mặt và component nào thực sự được dùng?
+
+Tại snapshot d54aa62941d91b34ad36e1c01ae5f6d6e6246e7c, dependencies.lock có 26 component entries. Danh sách được resolve:
+
+- chmorgan/esp-libhelix-mp3
+- espressif/arduino-esp32
+- espressif/cbor
+- espressif/esp-dsp
+- espressif/esp-modbus
+- espressif/esp-serial-flasher
+- espressif/esp-zboss-lib
+- espressif/esp-zigbee-lib
+- espressif/esp_diag_data_store
+- espressif/esp_diagnostics
+- espressif/esp_insights
+- espressif/esp_modem
+- espressif/esp_rainmaker
+- espressif/esp_rcp_update
+- espressif/esp_schedule
+- espressif/esp_secure_cert_mgr
+- espressif/jsmn
+- espressif/json_generator
+- espressif/json_parser
+- espressif/libsodium
+- espressif/mdns
+- espressif/network_provisioning
+- espressif/qrcode
+- espressif/rmaker_common
+- idf
+- joltwallet/littlefs
+
+**Cách hiểu chính xác:**
+- Direct dependency được khai báo trong main/idf_component.yml là espressif/arduino-esp32 3.1.2; ESP-IDF version constraint là >=5.3, CI đang build với IDF 5.3.2.
+- Root main/CMakeLists.txt hiện chỉ khai báo REQUIRES arduino-esp32.
+- Các entry còn lại là dependency được Component Manager resolve trong dependency graph; không được kết luận tất cả đều được link vào firmware binary hoặc API của chúng đã được gọi.
+- joltwallet/littlefs có mặt trong lock graph nhưng source hiện chưa có module mount/read/write LittleFS. Đây không phải bằng chứng A/B storage đã được triển khai.
+- espressif/jsmn có mặt trong lock graph nhưng source hiện chưa có manifest parser sử dụng jsmn.
+- NimBLE không được khai báo như một direct dependency của main component hiện tại. Không ghi NimBLE là BLE stack đang chạy.
+- esp_lcd_gc9a01 2.0.4 thuộc probe ở nhánh experiment riêng, không có trong main dependencies.lock tại snapshot này.
+
+Khi đánh giá dependency thực tế, phải kiểm tra đồng thời idf_component.yml, dependencies.lock, main/CMakeLists.txt, compile/link output và source call sites.
+
+## 15.9. Chi tiết từng frontend test
+
+| Test file | Source/module được test | Fixture/helper liên quan | Thư viện |
+|---|---|---|---|
+| tests/frontend/wave-background.test.cjs | web/watch-face-catalog.js, hành vi wave của Elements Water khi có/không có custom background image | Không dùng binary fixture | Node built-in node:test, assert |
+| tests/frontend/wfs-capabilities.test.cjs | web/device-compatibility.js validateCapabilities | tests/fixtures/wfs-v1-capabilities.json | Node built-in node:test, assert, fs, path |
+| tests/frontend/wfs-chunk-size.test.cjs | web/device-compatibility.js validateChunkSize | Không cần fixture | Node built-in node:test, assert |
+| tests/frontend/wfs-golden-package.test.cjs | Exporter trong web/app.js qua harness; envelope/header/CRC/SHA và layout package no-image | golden design JSON + golden .wfs | Node built-in node:test, assert, fs, path, crypto |
+| tests/frontend/wfs-image-package.test.cjs | Exporter và asset serialization cho package có một ảnh | image design JSON, capabilities JSON, image golden .wfs | Node built-in node:test, assert, fs, path, crypto |
+| tests/frontend/wfs-multi-image-package.test.cjs | Exporter và asset offsets/dedup/serialization nhiều ảnh | multi-image design JSON, capabilities JSON, multi-image golden .wfs | Node built-in node:test, assert, fs, path, crypto |
+
+## 15.10. Danh sách đầy đủ file đang được Git track tại snapshot
+
+Danh sách dưới đây là inventory chính xác của branch tại snapshot nêu trên. Nếu HEAD thay đổi, phải lấy lại Git tree trước khi khẳng định danh sách vẫn còn đầy đủ.
+
+**CI và cấu hình gốc**
+- .github/workflows/firmware-build.yml
+- .github/workflows/firmware-host-tests.yml
+- .github/workflows/frontend-tests.yml
+- .gitignore
+- .vscode/extensions.json
+- CMakeLists.txt
+- README.md
+- dependencies.lock
+- sdkconfig.defaults
+
+**Firmware**
+- main/CMakeLists.txt
+- main/app_main.cpp
+- main/idf_component.yml
+- main/include/board_config.h
+- main/wfs/wfs1_package_reader.cpp
+- main/wfs/wfs1_package_reader.h
+
+**Frontend**
+- index.html
+- web/app.js
+- web/device-compatibility.js
+- web/device-profile.js
+- web/glyph-atlas.js
+- web/styles.css
+- web/template-studio.css
+- web/template-studio.js
+- web/watch-face-catalog.js
+
+**Shared schemas và ví dụ**
+- shared/schemas/device-profile.schema.json
+- shared/schemas/watch-face-project.schema.json
+- shared/schemas/watch-face.schema.json
+- shared/schemas/wfs-v1-capabilities.schema.json
+- shared/schemas/examples/minimal-watch-face-project-v1.json
+- shared/schemas/examples/minimal-watch-face-v1.json
+
+**Tests**
+- tests/firmware/wfs1_package_reader_test.cpp
+- tests/fixtures/wfs-v1-capabilities.json
+- tests/fixtures/wfs-v1-golden-design.json
+- tests/fixtures/wfs-v1-golden-image-design.json
+- tests/fixtures/wfs-v1-golden-image.wfs
+- tests/fixtures/wfs-v1-golden-multi-image-design.json
+- tests/fixtures/wfs-v1-golden-multi-image.wfs
+- tests/fixtures/wfs-v1-golden.wfs
+- tests/frontend/wave-background.test.cjs
+- tests/frontend/wfs-capabilities.test.cjs
+- tests/frontend/wfs-chunk-size.test.cjs
+- tests/frontend/wfs-golden-package.test.cjs
+- tests/frontend/wfs-image-package.test.cjs
+- tests/frontend/wfs-multi-image-package.test.cjs
+- tests/helpers/wfs-exporter-harness.cjs
+- tests/tools/generate-wfs-v1-golden-image.cjs
+- tests/tools/generate-wfs-v1-golden-multi-image.cjs
+- tests/tools/generate-wfs-v1-golden.cjs
+
+**Tài liệu**
+- docs/PROJECT_HANDOFF_REPORT.md
+- docs/phase0/BOARD_CONFIGURATION.md
+- docs/phase0/DISPLAY_BENCHMARK.md
+- docs/phase0/HARDWARE_BOOT_CHECKLIST.md
+- docs/phase0/HARDWARE_PREFLIGHT.md
+- docs/phase0/PHASE0_STATUS.md
+- docs/phase0/WFS_JSON_PARSER_DECISION.md
+- docs/phase0/WFS_V1_AUDIT.md
+
+**Long-term vision**
+- long_term_vision/IDEA_TEMPLATE.md
+- long_term_vision/README.md
+- long_term_vision/rendering/FONT-001-shared-bitmap-font-assets.md
+- long_term_vision/rendering/RENDER-001-shared-javascript-watch-face.md
+
+Tổng cộng tại snapshot: **60 file được Git track**. Đây là inventory source control, không phải danh sách mọi file sinh ra ở máy local hoặc mọi file trong các nhánh experiment.
