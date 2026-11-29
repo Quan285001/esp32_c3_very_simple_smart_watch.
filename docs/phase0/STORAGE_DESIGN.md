@@ -30,20 +30,6 @@ The host fake backend models writes as pending until commit and tests empty init
 
 The NVS adapter must use a dedicated namespace and two short keys, must not initialize or erase the global NVS partition itself, and must preserve the distinction between `ESP_ERR_NVS_NOT_FOUND` and actual read errors. Use `nvs_set_blob()`, `nvs_commit()`, and read-back verification. Espressif documents that set operations are not guaranteed persistent until commit; a successful commit is the required success boundary. No two-key atomicity guarantee is assumed. See the ESP-IDF 5.3.2 NVS API reference: https://docs.espressif.com/projects/esp-idf/en/v5.3.2/esp32/api-reference/storage/nvs_flash.html.
 
-## 2C. NVS metadata session and handle lifecycle
-
-Added `main/storage/nvs_metadata_session.h/.cpp` as the application-facing owner for the NVS namespace handle.
-
-- `begin()` calls `nvs_flash_init()` once per session object, then opens the dedicated `watch_face` namespace in read/write mode.
-- `ESP_ERR_NVS_NO_FREE_PAGES` and `ESP_ERR_NVS_NEW_VERSION_FOUND` are surfaced as `kRecoveryRequired`. The module never calls `nvs_flash_erase()` or formats NVS automatically.
-- If global initialization fails, the same session object does not silently retry it. If namespace opening fails after successful global initialization, a later `begin()` can retry only the namespace open.
-- `load()` and `save()` construct the portable two-copy store over the owned NVS handle. Calls must be serialized.
-- If a write/commit error poisons the backend, the session closes and reopens the namespace before returning. The original store error is still returned; the caller must not treat the requested update as successful. A later load can inspect whichever record actually survived.
-- `end()` closes only the namespace handle; it does not deinitialize or erase global NVS. The destructor closes an open handle.
-- The session is now called from `app_main()` after Arduino initialization for a read-only boot load. It logs an empty store, the selected metadata record, or a clear recovery/error status; it does not create or save metadata. The generated CI partition table currently shows the ESP-IDF default NVS partition (24 KiB) and factory app partition (1 MiB); these are build defaults, not a final flash/partition decision. The user must run `esptool --chip esp32c3 -p PORT flash-id` before finalizing flash/partition sizing. Actual flash persistence and hardware boot behavior remain unverified.
-
-Strict host and ASan/UBSan tests cover no-auto-erase recovery statuses, one-time global initialization, retrying a failed namespace open, empty load, alternating saves, readback selection, commit failure followed by handle reopen, and reading the persisted winner. Host strict + ASan/UBSan passed in [run 46271967156](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271967156); ESP-IDF 5.3.2 compile/link passed in [run 46271821872](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271821872).
-
 ## 2B. ESP-IDF NVS metadata backend
 
 Added `main/storage/nvs_active_face_metadata_backend.h/.cpp` and registered it with the firmware component.
@@ -57,6 +43,20 @@ Added `main/storage/nvs_active_face_metadata_backend.h/.cpp` and registered it w
 - Host tests use a small NVS API stub to exercise key separation, missing-key mapping, exact read-back, oversized values, error propagation and uncertain commit recovery. The integration test also runs the real two-copy store state machine through the NVS adapter: first save, alternating copy, corrupt-newest fallback, and reopen/recovery after a commit error. Strict host + ASan/UBSan passed in [run 46269967377](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269967377). These tests do not emulate flash wear, NVS page reclaim or power-cut behavior.
 
 The API contract is pinned to ESP-IDF 5.3.2: `nvs_get_blob()` supports a null output for size discovery; `nvs_set_blob()` changes are not guaranteed persistent until `nvs_commit()`. See the [ESP-IDF 5.3.2 ESP32-C3 NVS API reference](https://docs.espressif.com/projects/esp-idf/en/v5.3.2/esp32c3/api-reference/storage/nvs_flash.html).
+
+## 2C. NVS metadata session and handle lifecycle
+
+Added `main/storage/nvs_metadata_session.h/.cpp` as the application-facing owner for the NVS namespace handle.
+
+- `begin()` calls `nvs_flash_init()` once per session object, then opens the dedicated `watch_face` namespace in read/write mode.
+- `ESP_ERR_NVS_NO_FREE_PAGES` and `ESP_ERR_NVS_NEW_VERSION_FOUND` are surfaced as `kRecoveryRequired`. The module never calls `nvs_flash_erase()` or formats NVS automatically.
+- If global initialization fails, the same session object does not silently retry it. If namespace opening fails after successful global initialization, a later `begin()` can retry only the namespace open.
+- `load()` and `save()` construct the portable two-copy store over the owned NVS handle. Calls must be serialized.
+- If a write/commit error poisons the backend, the session closes and reopens the namespace before returning. The original store error is still returned; the caller must not treat the requested update as successful. A later load can inspect whichever record actually survived.
+- `end()` closes only the namespace handle; it does not deinitialize or erase global NVS. The destructor closes an open handle.
+- The session is now called from `app_main()` after Arduino initialization for a read-only boot load. It logs an empty store, the selected metadata record, or a clear recovery/error status; it does not create or save metadata. The generated CI partition table currently shows the ESP-IDF default NVS partition (24 KiB) and factory app partition (1 MiB); these are build defaults, not a final flash/partition decision. The user must run `esptool --chip esp32c3 -p PORT flash-id` before finalizing flash/partition sizing. Actual flash persistence and hardware boot behavior remain unverified.
+
+Strict host and ASan/UBSan tests cover no-auto-erase recovery statuses, one-time global initialization, retrying a failed namespace open, empty load, alternating saves, readback selection, commit failure followed by handle reopen, and reading the persisted winner. Host strict + ASan/UBSan passed in [run 46271967156](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271967156); ESP-IDF 5.3.2 compile/link passed in [run 46271821872](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271821872).
 
 ## 1. Decisions already supported by the repository
 
