@@ -1,10 +1,10 @@
 # Project Handoff Snapshot — ESP32-C3 Smart Watch
 
 > **Branch:** firmware/phase0-foundation  
-> **Latest implementation commit:** `82062f62405c7ac0eba161a5200a5b5dc3e8789b`  
-> **Latest firmware build:** PENDING — [run 46287519906](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287519906)  
-> **Latest host + ASan/UBSan suite:** PASS — [run 46287528361](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287528361)  
-> **Snapshot date:** 2026-11-29  
+> **Latest implementation commit:** `16db506e59c72f4338946df8438fdcb989bf0d5f`  
+> **Latest firmware build:** PENDING — [run 46290719262](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46290719262)  
+> **Latest completed host + ASan/UBSan suite:** PASS — [run 46290570869](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46290570869); a newer run is pending for the current snapshot.  
+> **Snapshot date:** 2026-11-30  
 > **Purpose:** concise transfer status and verification index; not a second architecture handbook.
 
 Read the [Project Technical Handbook](README.md) first. It is the canonical source for architecture, hardware assumptions, technical decisions and system behavior. Detailed rendering requirements live in [Rendering Specification](handbook/RENDERING.md). Review rules live in [AI Review Brief](handbook/AI_REVIEW_BRIEF.md).
@@ -21,7 +21,7 @@ Older chronological implementation notes were preserved in [Archived Handoff His
 | Streaming source / hash | IMPLEMENTED IN SOURCE | POSIX/VFS descriptor source and incremental mbedTLS SHA-256 adapter exist. |
 | Storage primitives | PARTIAL SOURCE IMPLEMENTATION | LittleFS mount adapter, two-copy metadata store/NVS session, ordered metadata candidates, previous-generation face fallback policy and face-package staging exist; concrete boot wiring, stale-part recovery and apply/rollback integration are pending. |
 | BLE transfer / apply | NOT IMPLEMENTED END-TO-END | No active transfer manager, runtime ACK path or metadata-coupled apply/rollback. |
-| Renderer / GC9A01 runtime | PARTIAL R1 CORE | Tile raster primitives, RGB565 conversion, filled rectangle/circle and 5×7 glyph drawing are source-implemented and host-tested; no font table, scene runtime, GC9A01 adapter or golden framebuffer parity suite. |
+| Renderer / GC9A01 runtime | PARTIAL R1 CORE | Tile raster primitives, RGB565, rectangle/circle, multiline text layout, bundled WFS Mono font, bounded z-ordered scene composer and native golden framebuffer are implemented and host-tested. WFS layout adapter, feature-matrix enforcement, Web preview integration and GC9A01 adapter remain incomplete. |
 | Physical board | BLOCKED | Boot, flash capacity, strapping, panel, BLE, NVS/LittleFS persistence and performance remain unverified. |
 
 ## Current source inventory
@@ -30,10 +30,17 @@ main/CMakeLists.txt registers the application entry point plus the wfs/ and stor
 
 - main/wfs/: WFS1 package reader, JSON syntax validator, manifest validator, layout validator, package verification orchestrator, generic and POSIX/VFS package sources, POSIX package writer, ESP-IDF mbedTLS SHA-256 adapter.
 - main/storage/: LittleFS volume ownership adapter, read-only boot face-selection coordinator, active-face metadata codec, portable two-copy metadata store, ESP-IDF NVS backend/session and FacePackageStager.
-- main/rendering/: bounded caller-owned tile raster core and fixed 5×7 glyph primitive; no full scene renderer or font table yet.
-- tests/firmware/: host suites for validators, package verification/source/writer, metadata/NVS, LittleFS mount ownership, boot selection policy and staging. Exact workflow coverage is defined in .github/workflows/firmware-host-tests.yml and .github/workflows/face-staging-tests.yml.
+- main/rendering/: bounded caller-owned tile raster core, text layout, scene composer and generated WFS Mono 5×7 font table. The canonical font bytes are `shared/rendering/wfs-mono-5x7-v1.bin`; the browser representation is `web/rendering-assets.js`.
+- tests/firmware/: host suites for validators, package verification/source/writer, metadata/NVS, LittleFS mount ownership, boot selection policy and staging. Exact workflow coverage is defined in `.github/workflows/firmware-host-tests.yml`, `.github/workflows/face-staging-tests.yml` and `.github/workflows/rendering-wasm.yml`.
 
 Source presence is not proof of target runtime. app_main.cpp currently initializes Arduino, runs SHA/memory smoke checks, opens NVS metadata read-only and suspends the temporary smoke-test task. It does not mount LittleFS, render a face, initialize the panel or run BLE.
+
+## Rendering progress and evidence
+
+- R1 native golden scene uses the bundled production WFS Mono 5×7 font. SHA-256 of the little-endian 240×240 RGB565 output: `5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777`.
+- Font asset SHA-256: `e5d8046aa2059f42632c20175d1adae984a83ff8c48494c0108114025ec3441e`. C++ and browser tables are generated from the same 665-byte canonical binary; CI runs the generator in `--check` mode.
+- Native host + ASan/UBSan R1 scene/renderer tests passed in [run 46290570869](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46290570869).
+- The Emscripten workflow is currently running on the latest snapshot; no native/WASM parity claim is made until its output hash is checked against the native golden.
 
 ## Important implementation boundaries
 

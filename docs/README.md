@@ -1,7 +1,7 @@
 # Project Technical Handbook — ESP32-C3 Smart Watch
 
 > **Branch:** `firmware/phase0-foundation`  
-> **Snapshot:** 2026-11-29  
+> **Snapshot:** 2026-11-30  
 > **Purpose:** Project-wide technical guide and navigation index.  
 > **Evidence rule:** Source implementation, host tests, CI build/link, design proposals and hardware verification are separate evidence levels.
 
@@ -291,7 +291,7 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 - Web preview dùng DOM/CSS, SVG cho analog/shape, Canvas 2D cho wave và browser font/layout cho text.
 
-- Firmware có WFS parsing/validation, storage primitives và R1 raster core mức primitive (tile fill, RGB565, rectangle/circle, 5×7 glyph); chưa có scene renderer, Design Runtime, GC9A01 rendering path hoặc Web-vs-native golden framebuffer suite.
+- Firmware có WFS parsing/validation, storage primitives và R1 raster core gồm tile fill, RGB565, rectangle/circle, text layout, bundled WFS Mono font và z-ordered scene composer. Chưa có WFS layout-to-scene adapter, Design Runtime, GC9A01 path hoặc Web Device Preview integration.
 
 - Do đó rendering parity hiện là NOT IMPLEMENTED.
 
@@ -302,8 +302,8 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 ### Roadmap
 
 1. R0 — source audit: SOURCE-INSPECTED.
-2. R1 — semantics baseline đã được ghi; bounded C++ tile primitives và glyph rasterizer đã có source, đăng ký ESP-IDF và strict host + ASan/UBSan tests PASS. Font table, text layout, scene ordering, exporter/validator feature matrix và golden framebuffer fixtures còn pending: IN PROGRESS.
-3. R2 — prototype native + WASM chỉ với subset R1, kiểm tra framebuffer byte-for-byte và đo chi phí: NOT STARTED.
+2. R1 — semantics, bounded C++ tile primitives, multiline text layout, stable scene composition và bundled/hash-pinned WFS Mono font đã có. Strict host + ASan/UBSan PASS; native production-font framebuffer golden SHA-256 đã pin. WFS layout-to-scene adapter và exporter/validator feature matrix còn pending: IN PROGRESS.
+3. R2 — native + WASM prototype đã có Emscripten build/test workflow; đang kiểm tra byte-identical RGB565 golden output và đo bundle/build trade-offs: IN PROGRESS.
 4. R3 — quyết định shared core/fallback dựa trên số đo; mở rộng ảnh, alpha, rotation, arcs và effects theo từng feature gate: NOT STARTED.
 5. R4 — Web preview migration sau khi R2/R3 chứng minh hướng đi phù hợp: NOT STARTED.
 6. R5 — firmware Design Runtime, renderer, GC9A01: NOT STARTED.

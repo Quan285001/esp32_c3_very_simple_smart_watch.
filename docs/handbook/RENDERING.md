@@ -1,7 +1,7 @@
 # Rendering Specification & Engineering Plan
 
 > **Handbook chapter:** [Project Technical Handbook](../README.md#rendering-parity-web-and-esp32)  
-> **Status:** ACTIVE DESIGN WORKSTREAM — R0 source audit completed; R1 semantics in progress; R2–R6 not started  
+> **Status:** ACTIVE DESIGN WORKSTREAM — R0 source audit completed; R1 implementation in progress; R2 native/WASM prototype in progress; R3–R6 not started  
 > **Last reviewed:** 2026-11-29  
 > **Target:** ESP32-C3 + GC9A01, 240×240, RGB565
 
@@ -43,7 +43,7 @@ Branch: firmware/phase0-foundation.
 - main/CMakeLists.txt registers WFS and storage code, but no scene renderer or GC9A01 watch-face rendering pipeline.
 - No shared font reader or Web/native golden-framebuffer comparison suite was found in the inspected source inventory.
 
-**Conclusion:** WFS1 validation is not rendering. Rendering validated layouts and reproducing Web preview pixels are NOT IMPLEMENTED in this snapshot.
+**Conclusion at the audit snapshot:** WFS1 validation was not rendering. Rendering validated layouts and reproducing Web preview pixels were NOT IMPLEMENTED at that point. The later R1 core progress is recorded in section 9 below.
 
 ## 3. Architecture direction — candidate, not frozen
 
@@ -161,8 +161,8 @@ Before a design is accepted for device rendering, the exporter/validator must re
 | Gate | Work | Exit condition | Current status |
 |---|---|---|---|
 | R0 | Audit Web preview, schema/exporter, firmware renderer/display inventory | Source map and NOT IMPLEMENTED list | SOURCE-INSPECTED |
-| R1 | Freeze versioned semantics for solid background, bitmap text, filled rectangle/circle and RGB565; publish feature matrix | No ambiguous coordinate, glyph, edge, color or ordering rule for the initial subset | IN PROGRESS — primitives and deterministic text layout implemented; font table and scene/export validation pending |
-| R2 | Build a tiny native + WASM feasibility prototype for only the R1 subset | Same deterministic scenes produce byte-identical RGB565 output; record WASM/build/resource trade-offs | NOT STARTED |
+| R1 | Freeze versioned semantics for solid background, bitmap text, filled rectangle/circle and RGB565; publish feature matrix | No ambiguous coordinate, glyph, edge, color or ordering rule for the initial subset | IN PROGRESS — tile primitives, text layout, scene composer, bundled font and native golden implemented; WFS adapter/feature matrix pending |
+| R2 | Build a tiny native + WASM feasibility prototype for only the R1 subset | Same deterministic scenes produce byte-identical RGB565 output; record WASM/build/resource trade-offs | IN PROGRESS — Emscripten CI workflow added; parity result pending |
 | R3 | Decide adopt/fallback from measurements; extend primitives/assets only when justified | Written decision with measured constraints and next supported subset | NOT STARTED |
 | R4 | Migrate Web Device Preview to the chosen shared/conformant renderer; keep editor overlays separate | Preview output matches the approved golden scenes | NOT STARTED |
 | R5 | Implement firmware Design Runtime, bounded tile/scanline rasterizer and GC9A01 adapter | Host parity plus ESP-IDF build; display path integrated | NOT STARTED |
@@ -203,4 +203,4 @@ Later suites may add rotation, alpha, image crop/scale, arcs, wave state, dirty-
 
 ## 9. Current evidence boundary
 
-R0 is SOURCE-INSPECTED. R1 is IN PROGRESS: bounded tile raster primitives and a 5×7 glyph drawing primitive are implemented in C++, registered in the ESP-IDF component, and covered by strict host + ASan/UBSan tests. The text-layout primitive, bounded scene composer and bundled WFS Mono font table are implemented. Scene composition sorts by ascending z-index with source-order tie-breaking and validates the full scene before modifying the destination tile. A deterministic synthetic-font R1 scene has a native RGB565 little-endian SHA-256 golden (`b34a90770d3271c250111b61884eb622f0d0cfb42b15d2f5d6b528641a509020`). The WFS layout-to-scene adapter and exporter/validator feature-matrix enforcement remain pending. A first Emscripten parity workflow is being brought up; it is not yet evidence of Web Device Preview integration or ESP32 runtime parity. R2–R6 have not started. There is no complete firmware watch-face renderer, Web/native framebuffer parity, GC9A01 visual output or hardware performance result. Hardware checks remain BLOCKED until the board is available.
+R0 is SOURCE-INSPECTED. R1 is IN PROGRESS: bounded tile raster primitives and a 5×7 glyph drawing primitive are implemented in C++, registered in the ESP-IDF component, and covered by strict host + ASan/UBSan tests. The text-layout primitive, bounded scene composer and bundled WFS Mono font table are implemented. Scene composition sorts by ascending z-index with source-order tie-breaking and validates the full scene before modifying the destination tile. A deterministic synthetic-font R1 scene has a native RGB565 little-endian SHA-256 golden (`b34a90770d3271c250111b61884eb622f0d0cfb42b15d2f5d6b528641a509020`). The WFS layout-to-scene adapter and exporter/validator feature-matrix enforcement remain pending. A first Emscripten parity workflow is being brought up; it is not yet evidence of Web Device Preview integration or ESP32 runtime parity. R2 is in progress; R3–R6 have not started. There is no complete firmware watch-face renderer, Web/native framebuffer parity, GC9A01 visual output or hardware performance result. Hardware checks remain BLOCKED until the board is available.
