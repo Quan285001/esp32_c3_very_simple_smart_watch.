@@ -51,6 +51,84 @@
     return false;
   }
 
+  const CAPABILITY_KEYS = Object.freeze([
+    'v','upload','pid','cw','ch','cs','bw','bh','obj','assets','json',
+    'img','stage','el','wc'
+  ]);
+  const ELEMENT_CODES = new Set(['t','dc','ac','d','w','s','i','v']);
+
+  function validateCapabilities(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new TypeError('WFS CAPABILITIES must be a JSON object.');
+    }
+    const keys = Object.keys(value);
+    const missing = CAPABILITY_KEYS.filter(key => !hasOwn(value, key));
+    const unknown = keys.filter(key => !CAPABILITY_KEYS.includes(key));
+    if (missing.length || unknown.length) {
+      const details = [];
+      if (missing.length) details.push('missing: ' + missing.join(', '));
+      if (unknown.length) details.push('unknown: ' + unknown.join(', '));
+      throw new TypeError('Invalid WFS CAPABILITIES fields (' + details.join('; ') + ').');
+    }
+    if (value.v !== 1) throw new RangeError('Unsupported WFS CAPABILITIES schema version.');
+    if (typeof value.upload !== 'boolean' || typeof value.img !== 'boolean') {
+      throw new TypeError('WFS upload and image capability flags must be booleans.');
+    }
+    if (typeof value.pid !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(value.pid)) {
+      throw new TypeError('WFS device profile ID is invalid.');
+    }
+    if (value.cw !== 240 || value.ch !== 240 || value.cs !== 'circle') {
+      throw new RangeError('WFS v1 currently requires the 240 × 240 circular display profile.');
+    }
+    for (const key of ['bw','bh']) {
+      if (!Number.isInteger(value[key]) || value[key] < 0 || value[key] > 240) {
+        throw new RangeError('WFS ' + key + ' must be an integer from 0 to 240.');
+      }
+    }
+    if (!Number.isInteger(value.obj) || value.obj < 0 || value.obj > 128) {
+      throw new RangeError('WFS obj must be an integer from 0 to 128.');
+    }
+    if (!Number.isInteger(value.assets) || value.assets < 0 || value.assets > 16) {
+      throw new RangeError('WFS assets must be an integer from 0 to 16.');
+    }
+    for (const key of ['json','stage']) {
+      if (!Number.isInteger(value[key]) || value[key] < 0 || value[key] > 0xffffffff) {
+        throw new RangeError('WFS ' + key + ' must be an unsigned 32-bit byte count.');
+      }
+    }
+    if (typeof value.el !== 'string') {
+      throw new TypeError('WFS el must be a comma-separated element-code string.');
+    }
+    const elementCodes = value.el === '' ? [] : value.el.split(',');
+    if (elementCodes.some(code => !ELEMENT_CODES.has(code)) ||
+        new Set(elementCodes).size !== elementCodes.length ||
+        elementCodes.some(code => code.trim() !== code)) {
+      throw new RangeError('WFS el contains an unknown, repeated or non-canonical element code.');
+    }
+    if (value.wc !== 0 && value.wc !== 1) {
+      throw new RangeError('WFS wc must be 0 (condition unsupported) or 1 (condition supported).');
+    }
+    const hasImageElement = elementCodes.includes('i');
+    if (value.img) {
+      if (!hasImageElement || value.bw < 1 || value.bh < 1 || value.assets < 1) {
+        throw new RangeError('WFS image support requires element i, positive bitmap dimensions and at least one asset slot.');
+      }
+    } else if (hasImageElement || value.bw !== 0 || value.bh !== 0 || value.assets !== 0) {
+      throw new RangeError('When WFS image support is disabled, i, bitmap dimensions and asset slots must all be absent/zero.');
+    }
+    if (value.wc === 1 && !elementCodes.includes('w')) {
+      throw new RangeError('WFS weather-condition support requires the weather element code w.');
+    }
+    if (value.upload) {
+      if (value.stage < 65 || value.json < 1) {
+        throw new RangeError('WFS upload requires at least 65 staging bytes and a positive JSON limit.');
+      }
+    } else if (value.stage !== 0) {
+      throw new RangeError('WFS stage must be zero when package upload is disabled.');
+    }
+    return value;
+  }
+
   function validateChunkSize(value) {
     if (!Number.isInteger(value) || value < 1 || value > 216) {
       throw new RangeError('Device returned an invalid WFS chunk size; expected an integer from 1 to 216 bytes.');
@@ -404,5 +482,5 @@
     return [...new Set(result)];
   }
 
-  return Object.freeze({ errors, validateChunkSize });
+  return Object.freeze({ errors, validateChunkSize, validateCapabilities });
 });
