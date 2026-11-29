@@ -40,6 +40,10 @@ public:
                                  MetadataLoadResult* result,
                                  MetadataStoreError* store_error);
 
+    NvsMetadataSessionError load_candidates(
+        MetadataCandidateSet* output,
+        MetadataStoreError* store_error);
+
     NvsMetadataSessionError save(const ActiveFaceMetadata* metadata,
                                  MetadataStoreError* store_error);
 
