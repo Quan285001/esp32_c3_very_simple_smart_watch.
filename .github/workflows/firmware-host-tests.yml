@@ -83,6 +83,19 @@ jobs:
       - name: Run bounded layout validator tests
         run: /tmp/wfs1_layout_validator_test
 
+      - name: Compile and run layout tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Imain/wfs \
+            main/wfs/wfs1_json_validator.cpp \
+            main/wfs/wfs1_layout_validator.cpp \
+            tests/firmware/wfs1_layout_validator_test.cpp \
+            -o /tmp/wfs1_layout_validator_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/wfs1_layout_validator_sanitized
+
       - name: Compile bounded JSON syntax validator tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
