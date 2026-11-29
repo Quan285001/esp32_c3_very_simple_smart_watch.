@@ -10,7 +10,7 @@
 >
 > **Ngày rà soát nội dung:** 2026-11-29
 >
-> **Source snapshot code mới nhất được rà soát:** `e2b3228b0aca2359d044da9decc778c7ec918982` (các commit sau đó chỉ cập nhật tài liệu).
+> **Source snapshot code mới nhất được rà soát:** có bao gồm các commit hardening POSIX writer `b1ad207`, `0a6ba37`, `0be729e`; các cập nhật tài liệu tiếp theo được ghi riêng ở các mục audit.
 >
 > **Trạng thái sản phẩm:** Đang ở Phase 0 — nền móng, kiểm tra giao thức và xác minh ràng buộc. Đây chưa phải firmware của một chiếc đồng hồ hoàn chỉnh.
 >
@@ -29,9 +29,10 @@
 3. `docs/phase0/PHASE0_STATUS.md` — trạng thái Phase 0 và bằng chứng CI.
 4. `docs/phase0/WFS_V1_AUDIT.md` — hợp đồng WFS v1 được soi từ frontend.
 5. `docs/phase0/WFS_JSON_PARSER_DECISION.md` — quyết định thử nghiệm parser manifest.
-6. `docs/phase0/DISPLAY_BENCHMARK.md` — kế hoạch chọn driver, buffer và benchmark màn hình.
-7. `docs/phase0/BOARD_CONFIGURATION.md`, `HARDWARE_PREFLIGHT.md`, `HARDWARE_BOOT_CHECKLIST.md` — cấu hình và kiểm tra phần cứng.
-8. Đọc source thực tế trước khi sửa: đặc biệt `main/app_main.cpp`, `main/wfs/wfs1_package_reader.*`, `web/app.js`, `web/device-compatibility.js`.
+6. `docs/phase0/STORAGE_DESIGN.md` — hợp đồng thiết kế staging, A/B slot, metadata và phục hồi (chưa phải code triển khai).
+7. `docs/phase0/DISPLAY_BENCHMARK.md` — kế hoạch chọn driver, buffer và benchmark màn hình.
+8. `docs/phase0/BOARD_CONFIGURATION.md`, `HARDWARE_PREFLIGHT.md`, `HARDWARE_BOOT_CHECKLIST.md` — cấu hình và kiểm tra phần cứng.
+9. Đọc source thực tế trước khi sửa: đặc biệt `main/app_main.cpp`, `main/wfs/wfs1_package_reader.*`, `web/app.js`, `web/device-compatibility.js`.
 
 Không chỉ đọc hồ sơ rồi tự triển khai. Hãy kiểm tra branch và commit hiện tại trước khi thay đổi code.
 
