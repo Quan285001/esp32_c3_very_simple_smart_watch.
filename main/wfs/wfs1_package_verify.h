@@ -38,8 +38,13 @@ struct PackageVerifyWorkspace {
     PackageStreamWorkspace stream{};
 };
 
-// All nested views are non-owning. The package source context and every
-// caller-owned workspace buffer must remain alive while this result is used.
+// All nested views are non-owning. For verify_package(), the original input
+// bytes and caller-owned asset/object arrays must remain alive and immutable
+// while this result is used. For verify_package_source(), the PackageSource
+// context/backing store, copied manifest/layout buffers and asset/object arrays
+// must remain alive and immutable while this result is used. Reusing a workspace,
+// closing its source descriptor, or destroying its backing storage invalidates
+// the corresponding view. Never retain a view beyond those owner lifetimes.
 struct PackageVerifyView {
     PackageView package{};
     ManifestView manifest{};
