@@ -10,5 +10,5 @@ idf_component_register(
         "wfs/wfs1_package_verify.cpp"
         "wfs/wfs1_espidf_sha256.cpp"
     INCLUDE_DIRS "." "include" "wfs"
-    REQUIRES arduino-esp32 mbedtls
+    REQUIRES arduino-esp32 mbedtls littlefs
 )
