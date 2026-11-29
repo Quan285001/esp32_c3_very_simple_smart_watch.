@@ -360,7 +360,7 @@ void test_asset_count_scratch_and_range_rejections() {
 }
 
 void test_manifest_size_exact_boundary() {
-    const std::string layout = "{\\\"objects\\\":[]}";
+    const std::string layout = "{\"objects\":[]}";
     const std::string base = make_empty_manifest(layout);
     assert(base.size() < 8192);
     std::string exact = base;
@@ -373,7 +373,7 @@ void test_manifest_size_exact_boundary() {
 }
 
 void test_asset_capacity_boundaries() {
-    const std::string layout = "{\\\"objects\\\":[]}";
+    const std::string layout = "{\"objects\":[]}";
     std::vector<uint8_t> assets;
     const std::string sixteen = make_many_asset_manifest(layout, 16, &assets);
     expect("16 assets with exact scratch", sixteen, layout, assets, 16,
@@ -387,7 +387,7 @@ void test_asset_capacity_boundaries() {
 }
 
 void test_string_length_boundaries() {
-    const std::string layout = "{\\\"objects\\\":[]}";
+    const std::string layout = "{\"objects\":[]}";
     const std::string id64(64, 'd');
     const std::string id65(65, 'd');
     expect("design id 64 characters", make_empty_manifest_named(layout, id64, "Face"),
@@ -414,7 +414,7 @@ void test_string_length_boundaries() {
 }
 
 void test_repeated_validation_after_failures() {
-    const std::string layout = "{\\\"objects\\\":[]}";
+    const std::string layout = "{\"objects\":[]}";
     const std::string valid = make_empty_manifest(layout);
     std::string invalid = valid;
     invalid.replace(invalid.find("\\\"text.basic\\\""), 12, "\\\"unknown.cap\\\"");
