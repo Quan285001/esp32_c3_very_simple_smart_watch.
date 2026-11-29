@@ -377,5 +377,21 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 - Added bounded `style` parser for fill/stroke colors, strokeWidth, backgroundColor and cornerRadius. Unknown/duplicate fields and malformed colors are rejected. `backgroundColor` is rejected when active, matching the current device compatibility limitation; stroke is shape-only; non-shape fill is rejected unless textStyle.fill is also supplied; nonzero cornerRadius requires `shape=rounded-rect`.
 - `strokeWidth` and `cornerRadius` must be integers in the frontend ranges (0–32 and 0–255 respectively). Nonzero `cornerRadius` on other shapes/types is rejected.
 - Added valid rounded-rectangle case and negative cases for width/radius limits, background fill, invalid text fill usage, non-shape stroke and corner-radius/type mismatch.
-- Host strict + ASan/UBSan run [46239587425](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239587425) passed all current suites. ESP-IDF build run [46239570838](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239570838) was still running at this update.
+- Host strict + ASan/UBSan run [46239587425](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239587425) passed all current suites. ESP-IDF build run [46239570838](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239570838) passed for source snapshot `9afa92d90db39269903ed85f5e83897b1b4d7161` (compile/link only).
 - `handConfig` and `renderHints` remain open. No package-level Verify/BLE/storage/apply integration, target resource measurement or physical-board test is claimed.
+
+
+## Gate D.5 — renderHints semantic validation (2026-11-29)
+
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING.**
+- Added bounded `renderHints` parsing with allowlist: `preferredUpdateMs`, `staticLayer`, `requiresAntialias`, `requiresBitmap`.
+- `preferredUpdateMs` must be an integer 100–86,400,000; boolean fields must be booleans; `requiresAntialias=true` and `requiresBitmap=true` are rejected because the current device renderer does not support them. Unknown/duplicate keys are rejected.
+- Host run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed package-reader, manifest, layout, sanitizer and JSON syntax suites. ESP-IDF build run [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) was still running at this update.
+
+## Gate D.6 — handConfig semantic validation (2026-11-29)
+
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING.**
+- Added nested parser for hour/minute/second hands, center radius/color and ring/tick visibility. Per-hand fields are allowlisted and duplicate/unknown keys rejected.
+- Length 0–100, width 0.25–16, tail 0–50, center radius 0.5–12; colors must be #RRGGBB; visibility flags must be booleans. Empty handConfig remains compatible on non-analog objects; non-empty handConfig is analog-clock-only.
+- Host run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed all current suites, including ASan/UBSan. ESP-IDF build run [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) was still running at this update.
+- No target runtime measurements or physical-board tests are claimed. Package-level Verify and BLE/storage/apply integration remain future gates.
