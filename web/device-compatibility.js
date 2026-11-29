@@ -20,7 +20,7 @@
     t: 'text', dc: 'digital-clock', ac: 'analog-clock',
     d: 'date', w: 'weather', s: 'shape', i: 'image', v: 'wave'
   });
-  const SAFE_FONTS = new Set(['system-ui', 'sans-serif', 'inherit']);
+  const SAFE_FONTS = new Set(['system-ui', 'sans-serif', 'inherit', 'WFS Mono 5x7 v1']);
   const SUPPORTED_FORMAT_TOKENS = Object.freeze({
     'digital-clock': ['HH', 'mm', 'ss'],
     date: ['YYYY', 'ddd', 'MMM', 'MM', 'DD']

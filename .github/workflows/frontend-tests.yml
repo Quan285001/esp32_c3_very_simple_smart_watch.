@@ -43,6 +43,7 @@ jobs:
           node --check web/watch-face-catalog.js
           node --check web/device-compatibility.js
           node --check web/device-profile.js
+          node --check web/rendering-r1-preview.js
 
       - name: Run frontend regression tests
         run: node --test tests/frontend/*.test.cjs
