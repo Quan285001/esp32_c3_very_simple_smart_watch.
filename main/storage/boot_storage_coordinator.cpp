@@ -50,7 +50,7 @@ BootSelectionReason select_boot_face(
         // Never trust a backend candidate until its bounds and slot are checked.
         if (metadata.active_slot > 1U ||
             metadata.design_id_length > kMetadataDesignIdCapacity ||
-            metadata.design_id[metadata.design_id_length] != '\\0') {
+            metadata.design_id[metadata.design_id_length] != '\0') {
             output->reason = BootSelectionReason::kMetadataInvalid;
             return output->reason;
         }
@@ -69,7 +69,7 @@ BootSelectionReason select_boot_face(
             output->design_id_length = metadata.design_id_length;
             std::memcpy(output->design_id, metadata.design_id,
                         metadata.design_id_length);
-            output->design_id[metadata.design_id_length] = '\\0';
+            output->design_id[metadata.design_id_length] = '\0';
             return output->reason;
         }
 
