@@ -1,9 +1,9 @@
 # Project Handoff Snapshot — ESP32-C3 Smart Watch
 
 > **Branch:** firmware/phase0-foundation  
-> **Latest branch commit:** `64d24324cb5cc3d8e5ef2d468d71d376e06910d1`  
-> **Latest firmware build:** PASS — [run 46286385545](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286385545)  
-> **Latest host + ASan/UBSan suite:** PASS — [run 46286974145](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286974145)  
+> **Latest branch commit:** `f516ecf126da00894e974244bc614fb5fa5dd925`  
+> **Latest firmware build:** PENDING — [run 46287519906](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287519906)  
+> **Latest host + ASan/UBSan suite:** PASS — [run 46287528361](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287528361)  
 > **Snapshot date:** 2026-11-29  
 > **Purpose:** concise transfer status and verification index; not a second architecture handbook.
 
@@ -21,7 +21,7 @@ Older chronological implementation notes were preserved in [Archived Handoff His
 | Streaming source / hash | IMPLEMENTED IN SOURCE | POSIX/VFS descriptor source and incremental mbedTLS SHA-256 adapter exist. |
 | Storage primitives | PARTIAL SOURCE IMPLEMENTATION | LittleFS mount adapter, two-copy metadata store/NVS session, ordered metadata candidates, previous-generation face fallback policy and face-package staging exist; concrete boot wiring, stale-part recovery and apply/rollback integration are pending. |
 | BLE transfer / apply | NOT IMPLEMENTED END-TO-END | No active transfer manager, runtime ACK path or metadata-coupled apply/rollback. |
-| Renderer / GC9A01 runtime | NOT IMPLEMENTED | No design runtime, scene rasterizer, panel drawing path or golden framebuffer parity suite. |
+| Renderer / GC9A01 runtime | PARTIAL R1 CORE | Tile raster primitives, RGB565 conversion, filled rectangle/circle and 5×7 glyph drawing are source-implemented and host-tested; no font table, scene runtime, GC9A01 adapter or golden framebuffer parity suite. |
 | Physical board | BLOCKED | Boot, flash capacity, strapping, panel, BLE, NVS/LittleFS persistence and performance remain unverified. |
 
 ## Current source inventory
@@ -30,6 +30,7 @@ main/CMakeLists.txt registers the application entry point plus the wfs/ and stor
 
 - main/wfs/: WFS1 package reader, JSON syntax validator, manifest validator, layout validator, package verification orchestrator, generic and POSIX/VFS package sources, POSIX package writer, ESP-IDF mbedTLS SHA-256 adapter.
 - main/storage/: LittleFS volume ownership adapter, read-only boot face-selection coordinator, active-face metadata codec, portable two-copy metadata store, ESP-IDF NVS backend/session and FacePackageStager.
+- main/rendering/: bounded caller-owned tile raster core and fixed 5×7 glyph primitive; no full scene renderer or font table yet.
 - tests/firmware/: host suites for validators, package verification/source/writer, metadata/NVS, LittleFS mount ownership, boot selection policy and staging. Exact workflow coverage is defined in .github/workflows/firmware-host-tests.yml and .github/workflows/face-staging-tests.yml.
 
 Source presence is not proof of target runtime. app_main.cpp currently initializes Arduino, runs SHA/memory smoke checks, opens NVS metadata read-only and suspends the temporary smoke-test task. It does not mount LittleFS, render a face, initialize the panel or run BLE.
@@ -47,8 +48,8 @@ Source presence is not proof of target runtime. app_main.cpp currently initializ
 
 | Check | Status |
 |---|---|
-| Firmware host tests + ASan/UBSan | PASS — [run 46286650737](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286650737), including metadata candidate ordering, NVS session candidate loading, boot rollback and all existing WFS/storage suites |
-| ESP-IDF 5.3.2 compile/link | PASS — [run 46286385545](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46286385545); compile/link only |
+| Firmware host tests + ASan/UBSan | PASS — [run 46287528361](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287528361), including the new tile raster and bitmap-glyph tests plus all existing WFS/storage suites |
+| ESP-IDF 5.3.2 compile/link | PENDING — [run 46287519906](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287519906); compile/link only when completed |
 | Face staging strict host tests + ASan/UBSan | PASS — [run 46283322346](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322346); this run predates the latest metadata-candidate changes, which do not modify staging |
 | Physical board / LittleFS / NVS persistence | BLOCKED — board unavailable; no hardware behavior is claimed |
 | Full boot integration / display renderer / BLE transfer | INCOMPLETE — coordinator is portable policy code, not yet wired to app_main or a concrete boot backend |
@@ -58,7 +59,7 @@ Source presence is not proof of target runtime. app_main.cpp currently initializ
 
 1. Continue storage application integration, but do not finalize the LittleFS partition label/size or wire a mount path until the board flash capacity is read with flash-id.
 2. Define stale staging-file recovery and the complete inactive-slot → metadata commit → apply/rollback lifecycle; preserve the active face on every failure.
-3. Implement the R1 raster core and golden scenes from the now-documented semantics; generate/hash-pin the bitmap font asset, then begin the bounded native/WASM feasibility prototype. Keep browser font behavior out of the device framebuffer contract.
+3. Finish R1: add/hash-pin the font glyph table, deterministic text layout and scene composition, enforce the shared device feature matrix in exporter/firmware validation, and add golden framebuffer fixtures. Then begin the bounded native/WASM feasibility prototype.
 4. Implement BLE Stop-and-Wait only after storage ACK/durability semantics and renderer input contracts are clear.
 5. When the board is available, run flash-id before final partition sizing, then perform hardware boot, NVS/LittleFS, panel and resource measurements.
 
