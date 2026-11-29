@@ -14,7 +14,7 @@
 >
 > **Trạng thái sản phẩm:** Đang ở Phase 0 — nền móng, kiểm tra giao thức và xác minh ràng buộc. Đây chưa phải firmware của một chiếc đồng hồ hoàn chỉnh.
 >
-> **Cảnh báo:** Hồ sơ này là bản đồ dự án, không thay thế source code, tài liệu kỹ thuật chuyên sâu, test logs hoặc kết quả đo trên phần cứng. Nếu có mâu thuẫn, hãy ưu tiên source hiện tại, test mới nhất và quyết định kỹ thuật mới hơn; sau đó cập nhật hồ sơ.
+> **Cảnh báo:** Hồ sơ này là snapshot bàn giao và không thay thế source code, tài liệu chuyên sâu, test logs hoặc kết quả đo phần cứng. [Project Technical Handbook](handbook/index.html) là điểm vào kiến trúc và điều hướng tổng thể; [Rendering Engineering Reference](handbook/RENDERING.md) giữ yêu cầu parity chi tiết. Nếu có mâu thuẫn, ưu tiên source hiện tại, test mới nhất và quyết định kỹ thuật mới hơn; sau đó cập nhật tài liệu liên quan.
 
 ---
 
@@ -33,7 +33,7 @@
 7. `docs/phase0/WFS_JSON_PARSER_DECISION.md` — quyết định thử nghiệm parser manifest.
 8. `docs/phase0/STORAGE_DESIGN.md` — hợp đồng thiết kế staging, A/B slot, metadata và phục hồi (chưa phải code triển khai).
 9. `docs/phase0/DISPLAY_BENCHMARK.md` — kế hoạch chọn driver, buffer và benchmark màn hình.
-9. `docs/phase0/BOARD_CONFIGURATION.md`, `HARDWARE_PREFLIGHT.md`, `HARDWARE_BOOT_CHECKLIST.md` — cấu hình và kiểm tra phần cứng.
+10. `docs/phase0/BOARD_CONFIGURATION.md`, `HARDWARE_PREFLIGHT.md`, `HARDWARE_BOOT_CHECKLIST.md` — cấu hình và kiểm tra phần cứng.
 10. Đọc source thực tế trước khi sửa: đặc biệt `main/app_main.cpp`, `main/wfs/wfs1_package_reader.*`, `web/app.js`, `web/device-compatibility.js`.
 
 Không chỉ đọc hồ sơ rồi tự triển khai. Hãy kiểm tra branch và commit hiện tại trước khi thay đổi code.
