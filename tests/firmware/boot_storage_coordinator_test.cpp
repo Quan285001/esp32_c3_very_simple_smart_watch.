@@ -168,6 +168,13 @@ int main() {
     assert(std::strcmp(selection.design_id, "old-face") == 0);
     assert(backend.file_calls == 2U);
 
+    // Restore the single-candidate fixture for the success-path assertions.
+    backend = FakeBackend{};
+    backend.metadata.active_slot = 1U;
+    backend.metadata.generation = 42U;
+    std::memcpy(backend.metadata.design_id, "minimal-analog", 14U);
+    backend.metadata.design_id_length = 14U;
+
     // Only a fully validated record + file selects a custom slot.
     backend.file_status = BootFaceFileStatus::kValid;
     assert(select_boot_face(&backend, &selection) ==
