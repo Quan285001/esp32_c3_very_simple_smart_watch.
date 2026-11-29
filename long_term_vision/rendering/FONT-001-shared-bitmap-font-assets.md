@@ -1,5 +1,7 @@
 # FONT-001 — Shared bitmap font assets for Web and ESP32
 
+> This idea is retained as decision history. Its font/asset requirements and evaluation steps are consolidated in [Rendering Engineering Reference](../../docs/handbook/RENDERING.md#fonts-and-asset-pipeline). Status remains IDEA; no converter or runtime dependency is approved.
+
 - **Status:** IDEA
 - **Importance:** HIGH
 - **Current priority:** LOW
