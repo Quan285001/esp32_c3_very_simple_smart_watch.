@@ -339,6 +339,82 @@ void refresh_payload_digest_and_header_crc(std::vector<uint8_t>& bytes) {
     bytes[59] = static_cast<uint8_t>(crc >> 24);
 }
 
+void test_streaming_rejects_uint16_max_asset_count() {
+    auto bytes = read_file("tests/fixtures/wfs-v1-golden.wfs");
+    // The manifest still declares no assets and the asset-data region is empty.
+    // Recompute the package payload digest/header CRC so the verifier reaches
+    // manifest semantics instead of stopping at envelope integrity.
+    bytes[16] = 0xff;
+    bytes[17] = 0xff;
+    refresh_payload_digest_and_header_crc(bytes);
+
+    {
+        FixtureWorkspace storage{};
+        PackageVerifyView output{};
+        PackageVerifyDiagnostics diagnostics{};
+        assert(verify(bytes, storage, &output, &diagnostics) ==
+               PackageVerifyError::kManifestFailure);
+        assert(diagnostics.failed_stage == PackageVerifyStage::kManifest);
+        assert(diagnostics.manifest_error == ManifestError::kAssetCountMismatch);
+        assert(output.package.manifest_json == nullptr);
+        assert(output.manifest.assets == nullptr);
+        assert(output.layout.objects == nullptr);
+    }
+
+    {
+        MemoryPackageSource memory{&bytes};
+        PackageSource source{bytes.size(), memory_package_read_at, &memory};
+        StreamingFixtureWorkspace storage{};
+        PackageVerifyWorkspace workspace = storage.view();
+        PackageVerifyView output{};
+        PackageVerifyDiagnostics diagnostics{};
+        assert(verify_package_source(
+                   source, ManifestLimits{}, LayoutLimits(),
+                   openssl_sha256_range, nullptr, &workspace, &output,
+                   &diagnostics) == PackageVerifyError::kManifestFailure);
+        assert(diagnostics.failed_stage == PackageVerifyStage::kManifest);
+        assert(diagnostics.manifest_error == ManifestError::kAssetCountMismatch);
+        assert(output.package.manifest_json == nullptr);
+        assert(output.package.layout_json == nullptr);
+        assert(output.manifest.assets == nullptr);
+        assert(output.layout.objects == nullptr);
+    }
+}
+
+void test_streaming_view_is_consumed_while_owners_are_alive() {
+    const auto bytes = read_file("tests/fixtures/wfs-v1-golden-image.wfs");
+    MemoryPackageSource memory{&bytes};
+    PackageSource source{bytes.size(), memory_package_read_at, &memory};
+    StreamingFixtureWorkspace storage{};
+    PackageVerifyWorkspace workspace = storage.view();
+    PackageVerifyView output{};
+    PackageVerifyDiagnostics diagnostics{};
+
+    assert(verify_package_source(
+               source, ManifestLimits{}, LayoutLimits(),
+               openssl_sha256_range, nullptr, &workspace, &output,
+               &diagnostics) == PackageVerifyError::kOk);
+
+    // Consume every non-owning layer before bytes, source context or workspace
+    // leave scope. The test intentionally never dereferences an expired view.
+    assert(output.package.source.context == &memory);
+    assert(output.package.manifest_json == storage.manifest);
+    assert(output.package.layout_json == storage.layout);
+    assert(output.manifest.assets == storage.assets);
+    assert(output.layout.objects == storage.objects);
+    assert(output.manifest.asset_count == 1);
+    assert(output.layout.object_count > 0);
+    assert(output.package.manifest_json[0] == '{');
+    assert(output.package.layout_json[0] == '{');
+    assert(output.manifest.assets[0].asset_id[0] != '\\0');
+
+    uint8_t first_asset_byte = 0;
+    assert(read_package_source(
+               source, output.package.asset_data_offset,
+               &first_asset_byte, 1) == PackageSourceError::kOk);
+    assert(first_asset_byte != 0);
+}
+
 void test_streaming_verifier_accepts_all_golden_packages() {
     const char* paths[] = {
         "tests/fixtures/wfs-v1-golden.wfs",
@@ -579,6 +655,8 @@ int main() {
     test_layout_failure_stops_after_manifest();
     test_workspace_reuse_after_stage_failures();
     test_deterministic_package_mutation_stress();
+    test_streaming_rejects_uint16_max_asset_count();
+    test_streaming_view_is_consumed_while_owners_are_alive();
     test_streaming_verifier_accepts_all_golden_packages();
     test_streaming_verifier_workspace_reuse_and_fail_closed();
     test_streaming_verifier_detects_asset_hash_mismatch();
