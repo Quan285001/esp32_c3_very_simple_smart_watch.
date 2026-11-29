@@ -75,6 +75,14 @@ test('R1 compatibility rejects decoded control characters', () => {
   assert.ok(compatibility.validateR1Design(design).some(x => x.includes('single-line')));
 });
 
+test('R1 compatibility rejects quote and backslash characters requiring JSON escapes', () => {
+  const design = validDesign();
+  design.objects[1].text = 'A"B';
+  assert.ok(compatibility.validateR1Design(design).some(x => x.includes('JSON escaping')));
+  design.objects[1].text = 'A' + String.fromCharCode(92) + 'B';
+  assert.ok(compatibility.validateR1Design(design).some(x => x.includes('JSON escaping')));
+});
+
 test('R1 compatibility rejects non-square circles and unsupported font metrics', () => {
   const design = validDesign();
   design.objects[0].shape = 'circle';
