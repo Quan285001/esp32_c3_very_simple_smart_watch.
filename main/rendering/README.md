@@ -13,6 +13,8 @@ Project-owned deterministic rasterization core for the shared WebAssembly/native
 - filled half-open rectangles and filled circles;
 - fixed 5×7 glyph rasterization with integer scale 1–4 and strict row-bit validation;
 - printable-ASCII multiline text layout with LF, left/center/right alignment, 6-pixel advance, 8-pixel line height, and vertical centering;
+- compact caller-owned scene records for filled rectangles, filled circles and text, composed in ascending z-index with stable source-order ties;
+- fixed 128-object maximum and a 128-bit stack ordering workspace; no heap allocation;
 - validation is completed before drawing text, so malformed input does not leave a partially rendered string;
 - tile bounds, stride and invalid-geometry checks.
 
@@ -23,7 +25,7 @@ The API writes only to the caller's tile. A host test may use a full 240×240 ar
 ## Not implemented yet
 
 - the bundled, provenance- and hash-pinned WFS Mono 5x7 v1 glyph table;
-- declarative scene/object ordering and feature-matrix validation;
+- WFS layout-to-scene adapter and exporter/firmware feature-matrix validation;
 - WebAssembly build and Web Device Preview integration;
 - firmware Design Runtime, GC9A01 adapter and DMA lifecycle;
 - golden 240×240 framebuffer fixtures and measured ESP32-C3 performance.

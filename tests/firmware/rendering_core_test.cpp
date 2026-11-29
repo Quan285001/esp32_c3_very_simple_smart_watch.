@@ -151,6 +151,53 @@ void test_text_layout_and_validation() {
         TextAlign::kLeft, 1U, 0xffffU) == RenderError::kNullGlyphTable);
 }
 
+void test_scene_composition_and_validation() {
+    uint16_t pixels[16U * 16U] = {};
+    const TileView tile{pixels, 112U, 112U, 16U, 16U, 16U};
+    const RenderObject objects[] = {
+        {5, RenderObjectType::kRectangle, kRenderObjectVisible,
+         0xf800U, 118, 118, 4, 4, 0U, 0U, 1U, TextAlign::kLeft},
+        {-1, RenderObjectType::kRectangle, kRenderObjectVisible,
+         0x07e0U, 118, 118, 4, 4, 0U, 0U, 1U, TextAlign::kLeft},
+        {5, RenderObjectType::kRectangle, kRenderObjectVisible,
+         0x001fU, 118, 118, 4, 4, 0U, 0U, 1U, TextAlign::kLeft},
+        {0, RenderObjectType::kRectangle, 0U,
+         0xffffU, 118, 118, 4, 4, 0U, 0U, 1U, TextAlign::kLeft},
+    };
+    const RenderSceneView scene{0x1111U, objects, 4U, nullptr, 0U, nullptr};
+    assert(render_scene_tile(tile, scene) == RenderError::kOk);
+    assert(pixels[8U * 16U + 8U] == 0x001fU); // z=5 tie: later source wins.
+    assert(pixels[0] == 0x1111U);             // background remains visible.
+
+    // Invalid geometry is rejected before the destination tile is modified.
+    for (uint16_t& pixel : pixels) pixel = 0x7777U;
+    RenderObject invalid = objects[0];
+    invalid.width = 0;
+    const RenderSceneView invalid_scene{0x0000U, &invalid, 1U, nullptr, 0U, nullptr};
+    assert(render_scene_tile(tile, invalid_scene) ==
+           RenderError::kInvalidObjectGeometry);
+    for (uint16_t pixel : pixels) assert(pixel == 0x7777U);
+
+    const RenderSceneView null_objects{0U, nullptr, 1U, nullptr, 0U, nullptr};
+    assert(render_scene_tile(tile, null_objects) == RenderError::kNullObjects);
+
+    const RenderSceneView too_many{
+        0U, objects, kMaximumSceneObjects + 1U, nullptr, 0U, nullptr};
+    assert(render_scene_tile(tile, too_many) == RenderError::kTooManyObjects);
+
+    RenderObject bad_type = objects[0];
+    bad_type.type = static_cast<RenderObjectType>(99U);
+    const RenderSceneView bad_type_scene{0U, &bad_type, 1U, nullptr, 0U, nullptr};
+    assert(render_scene_tile(tile, bad_type_scene) ==
+           RenderError::kInvalidObjectType);
+
+    RenderObject bad_flags = objects[0];
+    bad_flags.flags = 0x80U;
+    const RenderSceneView bad_flags_scene{0U, &bad_flags, 1U, nullptr, 0U, nullptr};
+    assert(render_scene_tile(tile, bad_flags_scene) ==
+           RenderError::kInvalidObjectFlags);
+}
+
 void test_invalid_tiles_and_rectangles() {
     uint16_t pixels[4] = {};
     TileView null_tile{};
@@ -179,6 +226,7 @@ int main() {
     test_circle_and_aperture_clipping();
     test_bitmap_glyph_rasterization();
     test_text_layout_and_validation();
+    test_scene_composition_and_validation();
     test_invalid_tiles_and_rectangles();
     return 0;
 }

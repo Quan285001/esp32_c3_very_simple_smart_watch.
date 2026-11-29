@@ -11,6 +11,7 @@ constexpr size_t kBitmapFontGlyphCount = 95U;
 constexpr size_t kBitmapFontRowsPerGlyph = 7U;
 constexpr size_t kBitmapFontTableBytes =
     kBitmapFontGlyphCount * kBitmapFontRowsPerGlyph;
+constexpr size_t kMaximumSceneObjects = 128U;
 
 struct TileView {
     uint16_t* pixels = nullptr;
@@ -41,6 +42,38 @@ enum class TextAlign : uint8_t {
     kRight,
 };
 
+enum class RenderObjectType : uint8_t {
+    kRectangle = 1,
+    kCircle = 2,
+    kText = 3,
+};
+
+constexpr uint8_t kRenderObjectVisible = 1U;
+
+struct RenderObject {
+    int16_t z_index = 0;
+    RenderObjectType type = RenderObjectType::kRectangle;
+    uint8_t flags = kRenderObjectVisible;
+    uint16_t color_rgb565 = 0U;
+    int16_t x = 0;
+    int16_t y = 0;
+    int16_t width = 0;
+    int16_t height = 0;
+    uint32_t text_offset = 0U;
+    uint16_t text_length = 0U;
+    uint8_t text_scale = 1U;
+    TextAlign text_alignment = TextAlign::kLeft;
+};
+
+struct RenderSceneView {
+    uint16_t background_rgb565 = 0U;
+    const RenderObject* objects = nullptr;
+    size_t object_count = 0U;
+    const char* text_bytes = nullptr;
+    size_t text_bytes_length = 0U;
+    const uint8_t* glyph_table_rows = nullptr;
+};
+
 enum class RenderError : uint8_t {
     kOk = 0,
     kNullPixels,
@@ -57,6 +90,12 @@ enum class RenderError : uint8_t {
     kInvalidTextBox,
     kInvalidAlignment,
     kTextTooLarge,
+    kNullObjects,
+    kTooManyObjects,
+    kInvalidObjectType,
+    kInvalidObjectFlags,
+    kInvalidObjectGeometry,
+    kInvalidTextReference,
 };
 
 // Rounds half away from zero. Returns false for non-finite or out-of-range
@@ -113,6 +152,12 @@ RenderError draw_text_5x7(
     TextAlign alignment,
     uint8_t scale,
     uint16_t color);
+
+// Renders a bounded scene in ascending z-index; equal z-index preserves source
+// array order. Object records and text/font storage remain caller-owned.
+RenderError render_scene_tile(
+    const TileView& tile,
+    const RenderSceneView& scene);
 
 const char* render_error_name(RenderError error);
 

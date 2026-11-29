@@ -368,6 +368,124 @@ RenderError draw_text_5x7(
     return RenderError::kOk;
 }
 
+RenderError render_scene_tile(
+    const TileView& tile,
+    const RenderSceneView& scene) {
+    if (tile.pixels == nullptr) return RenderError::kNullPixels;
+    if (!valid_tile(tile)) return RenderError::kInvalidTile;
+    if (scene.object_count > kMaximumSceneObjects) {
+        return RenderError::kTooManyObjects;
+    }
+    if (scene.object_count > 0U && scene.objects == nullptr) {
+        return RenderError::kNullObjects;
+    }
+
+    size_t visible_count = 0U;
+    uint16_t validation_pixel = 0U;
+    const TileView validation_tile{
+        &validation_pixel, 0U, 0U, 1U, 1U, 1U};
+
+    // Validate the entire scene before changing the destination tile.
+    for (size_t i = 0; i < scene.object_count; ++i) {
+        const RenderObject& object = scene.objects[i];
+        if ((object.flags & static_cast<uint8_t>(~kRenderObjectVisible)) != 0U) {
+            return RenderError::kInvalidObjectFlags;
+        }
+        if (object.type != RenderObjectType::kRectangle &&
+            object.type != RenderObjectType::kCircle &&
+            object.type != RenderObjectType::kText) {
+            return RenderError::kInvalidObjectType;
+        }
+        if ((object.flags & kRenderObjectVisible) == 0U) continue;
+        ++visible_count;
+
+        if (object.width <= 0 || object.height <= 0) {
+            return RenderError::kInvalidObjectGeometry;
+        }
+        if (object.type == RenderObjectType::kCircle &&
+            object.width != object.height) {
+            return RenderError::kInvalidObjectGeometry;
+        }
+        if (object.type != RenderObjectType::kText) continue;
+
+        const size_t offset = object.text_offset;
+        const size_t length = object.text_length;
+        if (offset > scene.text_bytes_length ||
+            length > scene.text_bytes_length - offset ||
+            (length > 0U && scene.text_bytes == nullptr)) {
+            return RenderError::kInvalidTextReference;
+        }
+        const char* text = length == 0U
+            ? nullptr
+            : scene.text_bytes + offset;
+        const TextBox box{
+            object.x, object.y, object.width, object.height};
+        const RenderError text_result = draw_text_5x7(
+            validation_tile, scene.glyph_table_rows,
+            text, length, box, object.text_alignment,
+            object.text_scale, object.color_rgb565);
+        if (text_result != RenderError::kOk) return text_result;
+    }
+
+    const RenderError initialized =
+        initialize_tile(tile, scene.background_rgb565);
+    if (initialized != RenderError::kOk) return initialized;
+
+    // A 128-bit stack bitset avoids heap allocation and keeps the scene
+    // ordering workspace bounded independently of caller object storage.
+    uint64_t processed[2] = {0U, 0U};
+    for (size_t drawn = 0; drawn < visible_count; ++drawn) {
+        size_t selected = scene.object_count;
+        for (size_t i = 0; i < scene.object_count; ++i) {
+            const uint64_t mask = uint64_t{1} << (i % 64U);
+            if ((processed[i / 64U] & mask) != 0U ||
+                (scene.objects[i].flags & kRenderObjectVisible) == 0U) {
+                continue;
+            }
+            if (selected == scene.object_count ||
+                scene.objects[i].z_index < scene.objects[selected].z_index ||
+                (scene.objects[i].z_index == scene.objects[selected].z_index &&
+                 i < selected)) {
+                selected = i;
+            }
+        }
+        if (selected == scene.object_count) {
+            return RenderError::kInvalidObjectGeometry;
+        }
+        processed[selected / 64U] |= uint64_t{1} << (selected % 64U);
+
+        const RenderObject& object = scene.objects[selected];
+        RenderError result = RenderError::kOk;
+        if (object.type == RenderObjectType::kRectangle) {
+            result = draw_filled_rectangle(
+                tile,
+                PixelRect{object.x, object.y, object.width, object.height},
+                object.color_rgb565);
+        } else if (object.type == RenderObjectType::kCircle) {
+            const int32_t center_x_twice =
+                static_cast<int32_t>(object.x) * 2 + object.width;
+            const int32_t center_y_twice =
+                static_cast<int32_t>(object.y) * 2 + object.height;
+            result = draw_filled_circle(
+                tile, center_x_twice, center_y_twice,
+                object.width, object.color_rgb565);
+        } else {
+            const size_t offset = object.text_offset;
+            const size_t length = object.text_length;
+            const char* text = length == 0U
+                ? nullptr
+                : scene.text_bytes + offset;
+            result = draw_text_5x7(
+                tile, scene.glyph_table_rows, text, length,
+                TextBox{object.x, object.y, object.width, object.height},
+                object.text_alignment, object.text_scale,
+                object.color_rgb565);
+        }
+        if (result != RenderError::kOk) return result;
+    }
+    return RenderError::kOk;
+}
+
 const char* render_error_name(RenderError error) {
     switch (error) {
         case RenderError::kOk: return "ok";
@@ -385,6 +503,12 @@ const char* render_error_name(RenderError error) {
         case RenderError::kInvalidTextBox: return "invalid_text_box";
         case RenderError::kInvalidAlignment: return "invalid_alignment";
         case RenderError::kTextTooLarge: return "text_too_large";
+        case RenderError::kNullObjects: return "null_objects";
+        case RenderError::kTooManyObjects: return "too_many_objects";
+        case RenderError::kInvalidObjectType: return "invalid_object_type";
+        case RenderError::kInvalidObjectFlags: return "invalid_object_flags";
+        case RenderError::kInvalidObjectGeometry: return "invalid_object_geometry";
+        case RenderError::kInvalidTextReference: return "invalid_text_reference";
     }
     return "unknown";
 }
