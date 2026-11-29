@@ -10,6 +10,8 @@ namespace watch::storage {
 // The backend maps copy_index 0/1 to two independent persistent keys.
 // read_blob returns kNotFound only when the key does not exist. Any other
 // failure is distinct from a missing key and must not be treated as empty.
+// On kOk it sets actual_size to the stored length. If that length exceeds
+// capacity, it must not copy bytes; the caller can classify the copy invalid.
 enum class MetadataBackendResult : uint8_t {
     kOk,
     kNotFound,
