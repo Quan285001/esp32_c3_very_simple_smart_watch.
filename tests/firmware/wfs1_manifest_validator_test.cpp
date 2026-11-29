@@ -455,6 +455,16 @@ void test_repeated_validation_after_failures() {
     }
 }
 
+void test_manifest_truncated_at_every_byte_boundary() {
+    const std::string layout = "{\"objects\":[]}";
+    const std::string valid = make_empty_manifest(layout);
+    for (size_t cut = 1; cut < valid.size(); ++cut) {
+        const std::string truncated = valid.substr(0, cut);
+        expect("manifest truncated at byte boundary", truncated, layout, {}, 0,
+               ManifestError::kJsonSyntax);
+    }
+}
+
 void test_hash_callback_failure() {
     const std::string layout = "{\"objects\":[]}";
     const auto bytes = make_package(make_empty_manifest(layout), layout, {}, 0);
@@ -493,6 +503,7 @@ int main() {
     test_asset_capacity_boundaries();
     test_string_length_boundaries();
     test_repeated_validation_after_failures();
+    test_manifest_truncated_at_every_byte_boundary();
     test_hash_callback_failure();
     test_output_is_empty_on_failure();
     std::cout << "WFS1 manifest validator tests: PASS\n";
