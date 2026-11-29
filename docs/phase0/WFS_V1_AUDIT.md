@@ -253,7 +253,7 @@ Run `node tests/tools/generate-wfs-v1-golden-multi-image.cjs --write` to regener
 
 **Scope limitation:** the multi-image case uses two equal-size 2×2 images. It verifies a non-zero second offset, but not unequal asset sizes, more than two assets, or malformed/overlapping/out-of-range offsets. Those remain parser-test cases.
 
-### Initial C++ WFS1 envelope reader — host-tested, ESP-IDF build pending
+### Initial C++ WFS1 envelope reader — host-tested and ESP-IDF build passed
 
 The first C++ parser layer is implemented in `main/wfs/wfs1_package_reader.h` and `main/wfs/wfs1_package_reader.cpp`.
 
@@ -264,7 +264,7 @@ The first C++ parser layer is implemented in `main/wfs/wfs1_package_reader.h` an
 - Returns raw manifest JSON, layout JSON and concatenated asset-data slices plus the header asset count.
 - Deliberately does **not** parse JSON, validate manifest asset records/offsets, validate object/property semantics, write storage, or render a face. It is an envelope/integrity reader, not yet the complete firmware WFS parser.
 
-Host test: `tests/firmware/wfs1_package_reader_test.cpp` compiles with C++17, `-Wall -Wextra -Werror -pedantic` and OpenSSL; it parses all three golden packages and checks malformed headers, reserved fields, lengths, CRC32, missing/failing SHA callback and payload-digest mismatch. Host workflow run [46214942998](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46214942998) passed. The ESP-IDF build is running separately; do not treat the host pass as firmware-build evidence.
+Host test: `tests/firmware/wfs1_package_reader_test.cpp` compiles with C++17, `-Wall -Wextra -Werror -pedantic` and OpenSSL; it parses all three golden packages and checks malformed headers, reserved fields, lengths, CRC32, missing/failing SHA callback and payload-digest mismatch. Host workflow run [46214942998](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46214942998) passed. The ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 project build also passed after adding the source to `main/CMakeLists.txt`, on run [46214942919](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46214942919), commit `a4b1ac0e635e96caeea024b1abd830e2e625d0a4`. This is compile/link evidence only: the parser is not yet called at runtime, and no physical board test has been performed.
 
 ### P0-D remaining work
 
