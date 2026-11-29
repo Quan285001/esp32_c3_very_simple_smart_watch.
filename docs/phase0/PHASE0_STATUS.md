@@ -464,3 +464,32 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 - Host strict + ASan/UBSan run [46246004946](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46246004946) passed writer bounds/state/failure tests and an end-to-end test that writes the multi-image golden package in simulated 216-byte chunks, finalizes it, reopens it read-only and verifies it through `verify_package_source()`.
 - ESP-IDF 5.3.2 build [46245814209](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46245814209) passed with the POSIX writer compiled and LittleFS component linked (compile/link only).
 - **Still open:** actual LittleFS file creation/write/fsync/close/read on the ESP32-C3, timing and flash wear measurement, staging cleanup after reset, rename/slot commit semantics, and BLE Stop-and-Wait integration. No transfer ACK is sent by runtime code yet.
+
+
+## Repository audit reconciliation — 2026-11-29
+
+This section is the current status snapshot for the storage/WFS work and supersedes older "not implemented" statements in earlier Phase 0 sections where they conflict.
+
+- WFS1 envelope, bounded JSON, manifest/assets, layout semantics and Package Verify orchestrator are present in source.
+- The target-facing streaming path is `verify_package_source()`; the contiguous-buffer path is retained for host/reference use.
+- Incremental mbedTLS SHA-256 adapter is registered in the ESP-IDF component.
+- Generic POSIX/VFS random-access source uses `pread()`, not `lseek()+read()`. It wraps an already-open regular file descriptor and does not own it.
+- POSIX staging writer is present. It requires an empty writable regular file, sequential offsets, exact expected length, `fsync()` on finalization and final-size verification. The caller must close/check close and reopen read-only before Verify.
+- LittleFS 1.23.3 is a direct pinned dependency and is linked by the firmware component. This is dependency/build evidence only: no partition, mount, real flash read/write or recovery test exists.
+- A/B face-slot manager, persistent active-slot metadata, staging cleanup/recovery and BLE transfer integration are not implemented yet.
+- Hardware tests and actual flash-capacity discovery remain blocked.
+
+### Latest writer hardening — CI pending
+
+The POSIX writer now rejects descriptors opened with `O_APPEND`. Positional writes must honor the caller's exact chunk offset; append-mode descriptors are therefore rejected with `kAppendModeUnsupported`. A dedicated host regression test covers this case. Commits: `b1ad207`, `0a6ba37`, `0be729e`.
+
+Do not mark this latest change PASS until the host strict/sanitizer workflow and ESP-IDF build complete successfully. Previous passing runs `46246004946` and `46245814209` predate this hardening.
+
+### Storage contract still open
+
+- Define the actual LittleFS partition only after physical flash size is read.
+- Add mount/init code with `format_if_mount_failed=false`; mount failure must never silently format user data.
+- Add storage lifecycle owner: create unique staging file, write, finalize, close, reopen read-only, Verify, then discard or promote.
+- Define A/B promotion and crash-consistent metadata commit. Never overwrite the active slot during staging.
+- Add reboot/power-cut fault-injection tests at each transition.
+- Keep the initial protocol non-resumable unless durable chunk checkpoints are deliberately designed.
