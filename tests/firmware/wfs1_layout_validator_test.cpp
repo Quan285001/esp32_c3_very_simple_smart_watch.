@@ -292,6 +292,55 @@ void test_text_style_semantics() {
            LayoutError::kDuplicateField);
 }
 
+void test_style_semantics() {
+    const std::string rounded =
+        "{\"id\":\"shape1\",\"type\":\"shape\",\"name\":\"Rounded\","
+        "\"shape\":\"rounded-rect\",\"style\":{\"fill\":\"#112233\","
+        "\"stroke\":\"#AABBCC\",\"strokeWidth\":3,\"cornerRadius\":12},"
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":50,\"height\":30}}";
+    assert(validate(base("[" + rounded + "]"), kManifestCapabilityShapeBasic) ==
+           LayoutError::kOk);
+
+    std::string bad = rounded;
+    bad.replace(bad.find("\"strokeWidth\":3"), 15, "\"strokeWidth\":33");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityShapeBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = rounded;
+    bad.replace(bad.find("\"cornerRadius\":12"), 17, "\"cornerRadius\":256");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityShapeBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    bad = rounded;
+    bad.insert(bad.find("\"cornerRadius\""), "\"backgroundColor\":\"#FFFFFF\",");
+    assert(validate(base("[" + bad + "]"), kManifestCapabilityShapeBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    std::string text_with_style = text_object();
+    text_with_style.insert(text_with_style.find("\"transform\""),
+        "\"style\":{\"fill\":\"#112233\"},");
+    assert(validate(base("[" + text_with_style + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    text_with_style.insert(text_with_style.find("\"transform\""),
+        "\"textStyle\":{\"fill\":\"#FFFFFF\"},");
+    assert(validate(base("[" + text_with_style + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kOk);
+
+    std::string wrong_stroke = text_object();
+    wrong_stroke.insert(wrong_stroke.find("\"transform\""),
+        "\"style\":{\"stroke\":\"#112233\"},");
+    assert(validate(base("[" + wrong_stroke + "]"), kManifestCapabilityTextBasic) ==
+           LayoutError::kUnsupportedProperty);
+
+    std::string wrong_radius =
+        "{\"id\":\"shape2\",\"type\":\"shape\",\"name\":\"Square\","
+        "\"shape\":\"rect\",\"style\":{\"cornerRadius\":8},"
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":20,\"height\":20}}";
+    assert(validate(base("[" + wrong_radius + "]"), kManifestCapabilityShapeBasic) ==
+           LayoutError::kUnsupportedProperty);
+}
+
 void test_duplicate_keys_and_type_order() {
     std::string duplicate = text_object();
     duplicate.insert(duplicate.find("\"transform\""), "\"name\":\"Second\",");
@@ -381,6 +430,7 @@ int main() {
     test_required_type_properties();
     test_data_binding_format_tokens();
     test_text_style_semantics();
+    test_style_semantics();
     test_duplicate_keys_and_type_order();
     test_asset_dedup_and_unsupported_combinations();
     test_failure_clears_output();
