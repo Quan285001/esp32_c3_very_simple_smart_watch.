@@ -576,6 +576,63 @@ void test_asset_dedup_and_unsupported_combinations() {
            LayoutError::kUnsupportedProperty);
 }
 
+void test_r1_normalized_scene_fields() {
+    const std::string shape =
+        "{\"id\":\"shape1\",\"type\":\"shape\",\"name\":\"Shape\","
+        "\"shape\":\"rect\",\"style\":{\"fill\":\"#FF0000\"},"
+        "\"transform\":{\"x\":110.5,\"y\":109.5,\"width\":10.4,\"height\":10.4,"
+        "\"rotation\":0,\"opacity\":1,\"anchor\":\"top-left\",\"zIndex\":-2}}";
+    const std::string text =
+        "{\"id\":\"label1\",\"type\":\"text\",\"name\":\"Label\","
+        "\"text\":\"A\","
+        "\"textStyle\":{\"fontFamily\":\"WFS Mono 5x7 v1\",\"textAlign\":\"center\","
+        "\"fontWeight\":400,\"fontSize\":8,\"scaleX\":1,\"scaleY\":1,"
+        "\"fill\":\"#FFFFFF\"},"
+        "\"transform\":{\"x\":120.5,\"y\":100.5,\"width\":20.5,\"height\":16.5,"
+        "\"rotation\":0,\"opacity\":1,\"anchor\":\"top-left\",\"zIndex\":3}}";
+    LayoutView view{};
+    const uint16_t capabilities =
+        kManifestCapabilityTextBasic | kManifestCapabilityShapeBasic;
+    assert(validate(base("[" + shape + "," + text + "]"), capabilities,
+                    nullptr, 0, 128, 128, &view) == LayoutError::kOk);
+    assert(view.background_rgb565 == 0x0842U);
+    assert(view.object_count == 2U && view.objects != nullptr);
+
+    const LayoutObjectView& shape_view = view.objects[0];
+    assert(shape_view.type_code == 6U && shape_view.shape_code == 1U);
+    assert(shape_view.x == 111 && shape_view.y == 110);
+    assert(shape_view.width == 10 && shape_view.height == 10);
+    assert(shape_view.z_index == -2 && shape_view.visible);
+    assert(shape_view.color_rgb565 == 0xf800U && shape_view.r1_renderable);
+
+    const LayoutObjectView& text_view = view.objects[1];
+    assert(text_view.type_code == 1U && text_view.r1_renderable);
+    assert(text_view.x == 121 && text_view.y == 101);
+    assert(text_view.width == 21 && text_view.height == 17);
+    assert(text_view.z_index == 3 && text_view.visible);
+    assert(text_view.color_rgb565 == 0xffffU);
+    assert(text_view.text_scale == 1U && text_view.text_alignment == 1U);
+    assert(text_view.text_length == 1U);
+}
+
+void test_r1_subset_marks_non_matching_objects() {
+    std::string system_font = text_object();
+    system_font.insert(system_font.find("\"text\""),
+        "\"textStyle\":{\"fontFamily\":\"system-ui\",\"fontSize\":16,"
+        "\"fontWeight\":400,\"textAlign\":\"left\",\"fill\":\"#FFFFFF\"},");
+    LayoutView view{};
+    assert(validate(base("[" + system_font + "]"), kManifestCapabilityTextBasic,
+                    nullptr, 0, 128, 128, &view) == LayoutError::kOk);
+    assert(view.object_count == 1U);
+    assert(!view.objects[0].r1_renderable);
+
+    std::string escaped_text = text_object();
+    escaped_text.replace(escaped_text.find("\"Hello\""), 7, "\"A\\\\u0042\"");
+    assert(validate(base("[" + escaped_text + "]"), kManifestCapabilityTextBasic,
+                    nullptr, 0, 128, 128, &view) == LayoutError::kOk);
+    assert(!view.objects[0].r1_renderable);
+}
+
 void test_failure_clears_output() {
     LayoutView view{};
     view.object_count = 77;
@@ -614,6 +671,8 @@ int main() {
     test_text_content_limits();
     test_duplicate_keys_and_type_order();
     test_asset_dedup_and_unsupported_combinations();
+    test_r1_normalized_scene_fields();
+    test_r1_subset_marks_non_matching_objects();
     test_failure_clears_output();
     test_syntax_and_depth();
     std::cout << "WFS1 layout validator tests: PASS\n";
