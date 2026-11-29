@@ -89,7 +89,7 @@ void test_successful_staging_and_publish() {
     using namespace watch::storage;
     TempDirectory temp;
     FaceSlotPaths paths{};
-    assert(resolve_face_slot_paths(temp.path, false, 0, &paths) ==
+    assert(resolve_face_slot_paths(temp.path, true, 1, &paths) ==
            FaceSlotPathError::kOk);
 
     // Existing active face is independent of the target slot.
@@ -118,7 +118,7 @@ void test_incomplete_transfer_does_not_publish() {
     using namespace watch::storage;
     TempDirectory temp;
     FaceSlotPaths paths{};
-    assert(resolve_face_slot_paths(temp.path, false, 0, &paths) ==
+    assert(resolve_face_slot_paths(temp.path, true, 1, &paths) ==
            FaceSlotPathError::kOk);
     const std::string active = std::string(temp.path) + "/B.wfs";
     { std::ofstream file(active); file << "keep-me"; }
@@ -140,7 +140,7 @@ void test_verification_failure_does_not_publish() {
     using namespace watch::storage;
     TempDirectory temp;
     FaceSlotPaths paths{};
-    assert(resolve_face_slot_paths(temp.path, false, 0, &paths) ==
+    assert(resolve_face_slot_paths(temp.path, true, 1, &paths) ==
            FaceSlotPathError::kOk);
     const std::string active = std::string(temp.path) + "/B.wfs";
     { std::ofstream file(active); file << "keep-active"; }
@@ -163,7 +163,7 @@ void test_abort_removes_only_staging_file() {
     using namespace watch::storage;
     TempDirectory temp;
     FaceSlotPaths paths{};
-    assert(resolve_face_slot_paths(temp.path, false, 0, &paths) ==
+    assert(resolve_face_slot_paths(temp.path, true, 1, &paths) ==
            FaceSlotPathError::kOk);
     const std::string active = std::string(temp.path) + "/B.wfs";
     { std::ofstream file(active); file << "active"; }
