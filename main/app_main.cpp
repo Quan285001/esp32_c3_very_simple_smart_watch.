@@ -72,9 +72,25 @@ extern "C" void app_main(void) {
     // M1: memory after Arduino core initialization.
     log_memory_snapshot("M1_AFTER_ARDUINO");
 
+    // initArduino() returns void; it has no status value to inspect. Exercise
+    // one lightweight Arduino API to verify that the initialized core is usable.
+    const unsigned long arduino_millis = millis();
+    ESP_LOGI(
+        kTag,
+        "Arduino API smoke test passed: millis=%lu",
+        arduino_millis);
+
+    // IMPORTANT for future direct ESP-IDF BLE/NimBLE use:
+    // Arduino-ESP32 may release Bluetooth controller/host memory during
+    // initArduino() unless BLE usage is marked before initialization (for
+    // example by including esp32-hal-alloc-ble-mem.h in a linked source file).
+    // Verify this integration before enabling NimBLE; do not add the include
+    // until BLE is actually selected and configured.
+
     ESP_LOGI(kTag, "Phase 0 framework smoke test reached M1.");
 
-    // Arduino component guidance requires app_main() not to fall through to
-    // its end. Suspend this smoke-test task indefinitely without a busy loop.
+    // TEMPORARY Phase 0 smoke-test behavior only. app_main() must later become
+    // the real application coordinator/startup path; this permanent suspend is
+    // not the planned Phase 1 runtime architecture.
     vTaskSuspend(nullptr);
 }
