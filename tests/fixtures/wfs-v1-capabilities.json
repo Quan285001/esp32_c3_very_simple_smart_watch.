@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "upload": true,
+  "pid": "esp32-c3-gc9a01-240",
+  "cw": 240,
+  "ch": 240,
+  "cs": "circle",
+  "bw": 0,
+  "bh": 0,
+  "obj": 16,
+  "assets": 0,
+  "json": 16384,
+  "img": false,
+  "stage": 32768,
+  "el": "t,dc,ac,d,w,s,v",
+  "wc": 1
+}
