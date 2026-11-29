@@ -1,6 +1,7 @@
 #include <Arduino.h>
 
 #include "board_config.h"
+#include "wfs/wfs1_espidf_sha256.h"
 #include "esp_chip_info.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -61,6 +62,14 @@ extern "C" void app_main(void) {
         board::display::kReset,
         board::buttons::kBoot,
         board::display::kSpiClockHz);
+
+    // Phase 0 known-answer test: SHA-256("abc"). A failure keeps WFS
+    // package verification disabled until the crypto path is investigated.
+    if (watch::wfs::v1::espidf_sha256_known_answer_test()) {
+        ESP_LOGI(kTag, "mbedTLS SHA-256 known-answer test passed.");
+    } else {
+        ESP_LOGE(kTag, "mbedTLS SHA-256 known-answer test FAILED; do not enable WFS verification.");
+    }
 
     // M0: ESP-IDF baseline before Arduino initialization.
     log_memory_snapshot("M0_BEFORE_ARDUINO");
