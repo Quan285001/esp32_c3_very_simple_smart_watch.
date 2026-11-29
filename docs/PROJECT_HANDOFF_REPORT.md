@@ -1104,3 +1104,349 @@ Mỗi lần cập nhật:
 6. Nếu code đã đổi nhưng report chưa được cập nhật, ghi rõ report có thể stale; AI tiếp nhận phải ưu tiên source mới nhất.
 
 **Không cố làm báo cáo dài hơn chỉ để dài.** Bổ sung chi tiết khi nó giúp AI tránh hiểu sai, tránh lặp điều tra, hoặc đưa ra quyết định kỹ thuật chính xác hơn.
+
+---
+
+# 14. Bản đồ quyết định kỹ thuật — lựa chọn nào kéo theo điều gì?
+
+Phần này giúp AI tiếp nhận không chỉ biết “đang dùng thư viện X”, mà còn hiểu vì sao chọn X, nếu đổi sang Y thì hệ quả nào sẽ xuất hiện, và điều kiện nào buộc ta phải đổi quyết định.
+
+## 14.1. Quy tắc đọc trạng thái lựa chọn
+
+- **ĐANG DÙNG:** có trong source/build hiện tại.
+- **ĐÃ PIN:** version đã được khóa trong cấu hình hoặc lockfile.
+- **ỨNG VIÊN ƯU TIÊN:** hướng đang muốn thử trước, chưa phải quyết định cuối cùng.
+- **THỬ NGHIỆM RIÊNG:** đã có nhánh/probe độc lập; chưa tích hợp vào firmware chính.
+- **CHƯA CHỌN:** cần benchmark, kiểm tra tương thích hoặc kiểm tra phần cứng.
+- **KHÔNG DÙNG MẶC ĐỊNH:** có thể dùng trong trường hợp đặc biệt, nhưng không được tự ý đưa vào kiến trúc nền.
+
+Không biến một ứng viên thành thư viện “đang sử dụng” chỉ vì tên của nó xuất hiện trong tài liệu hoặc lockfile. Lockfile có thể chứa dependency gián tiếp; sự hiện diện trong lockfile không chứng minh component đã được link hoặc chạy.
+
+## 14.2. RAM và cách cấp phát bộ nhớ
+
+### Mục tiêu
+
+ESP32-C3 không có PSRAM trong cấu hình phần cứng mục tiêu. Vì vậy phải kiểm soát cả tổng heap còn trống, kích thước vùng nhớ liên tục lớn nhất, heap DMA-capable, stack từng task, bộ nhớ đỉnh trong lúc nhận/kiểm tra/áp dụng package và phân mảnh heap sau nhiều chu kỳ hoạt động.
+
+Không chỉ nhìn con số free heap. Một thao tác có thể thất bại dù tổng heap còn nhiều nếu không có block liên tục đủ lớn hoặc block phù hợp capability.
+
+### So sánh các cách quản lý bộ nhớ
+
+| Phương án | Ưu điểm | Nhược điểm / lỗi có thể gặp | Hệ quả trong dự án | Định hướng |
+|---|---|---|---|---|
+| Buffer tĩnh có kích thước cố định | Dung lượng biết trước; không phân mảnh trong vòng đời; dễ kiểm tra giới hạn | Chiếm RAM suốt vòng đời; cấu hình quá lớn làm giảm RAM cho task/stack; nhiều buffer cộng dồn có thể vượt ngân sách | Hợp với scanline/tile, parser scratch và queue nhỏ nếu tính kích thước trước | **Ưu tiên cho buffer quan trọng, giới hạn rõ** |
+| Buffer do caller cấp phát | Module không giấu chi phí RAM; bên gọi quyết định kích thước/vòng đời; dễ test thiếu chỗ | Caller phải giữ buffer đủ lâu; có thể truyền sai kích thước hoặc tái sử dụng khi tác vụ chưa xong | Hợp với manifest parser, package validator và DMA buffer | **Ưu tiên cho parser và dữ liệu DMA** |
+| ESP-IDF heap_caps_malloc / heap_caps_* | Chọn vùng nhớ theo capability như DMA hoặc 8-bit; kiểm tra heap theo từng vùng | Vẫn là cấp phát động; có thể thất bại/phân mảnh; phải giải phóng đúng; sai capability khiến driver không dùng được buffer | Chỉ dùng khi kích thước/vòng đời cần linh hoạt; kiểm tra nullptr và log heap; không cấp phát trong ISR callback | **Dùng có kiểm soát cho tài nguyên runtime cần capability** |
+| malloc/free hoặc new/delete | API quen thuộc; tương thích nhiều thư viện C/C++ | Không thể hiện rõ yêu cầu DMA; cấp phát lặp có thể phân mảnh; ownership dễ mơ hồ | Không cấm tuyệt đối, nhưng không dùng làm mặc định cho buffer lớn, DMA hoặc đường chạy thời gian thực | **Hạn chế; chỉ dùng khi lifetime và failure path rõ** |
+| std::vector, std::string và container động | Dễ viết, dễ bảo trì | Có thể tăng capacity, copy hoặc reallocate; khó dự đoán đỉnh RAM nếu dữ liệu đến từ package | Có thể dùng trong host tests/tooling; firmware chỉ dùng khi giới hạn input và đo peak rõ | **Không dùng vô tư trong firmware path xử lý package** |
+| FreeRTOS queue/task stack | Đồng bộ giữa task; queue giới hạn được số phần tử | Queue copy payload lớn sẽ tốn RAM; stack quá lớn lãng phí, quá nhỏ gây overflow | Queue chỉ chứa event/descriptor nhỏ; dữ liệu lớn giữ trong buffer riêng; đo stack high-water | **Ưu tiên event queue nhỏ, không đẩy nguyên asset vào queue** |
+
+**Lưu ý:** heap_caps_* là API quản lý/chọn heap của ESP-IDF, không phải allocator riêng thay thế mọi allocator. Buffer tĩnh cũng không tự động tốt nếu khai báo quá nhiều hoặc lifetime quá dài.
+
+### Quy tắc RAM dự kiến cho firmware
+
+1. Không tạo framebuffer RGB565 toàn màn hình làm mặc định: 240 × 240 × 2 = **115.200 byte** (xấp xỉ 112,5 KiB), chưa tính buffer phụ.
+2. Thử scanline/tile theo DISPLAY_BENCHMARK.md: 240×1 = 480 B; 240×8 = 3.840 B; 240×16 = 7.680 B; 32×32 = 2.048 B; 64×64 = 8.192 B.
+3. Không giữ nhiều bản sao của manifest, layout JSON hoặc asset nếu chỉ cần view vào buffer nguồn.
+4. Parser dùng scratch do caller cấp, giới hạn độ sâu và số asset; không tạo JSON DOM mặc định.
+5. BLE callback không parse JSON, ghi filesystem, hash toàn package, render hoặc cấp phát bộ nhớ lớn.
+6. Queue chỉ chuyển event/descriptor; task xử lý mới làm công việc nặng.
+7. Mọi cấp phát runtime phải có đường xử lý thất bại.
+8. Đo heap tại các checkpoint M0–M9 khi bộ tài liệu memory budget được đối chiếu/phục hồi; hiện không được coi số đo phần cứng là đã có.
+
+### Trạng thái hiện tại
+
+- app_main.cpp mới ghi snapshot M0/M1 bằng heap_caps_get_*; đây là smoke test, chưa phải memory manager toàn hệ thống.
+- Chưa có memory pool, allocator wrapper hay budget runtime hoàn chỉnh.
+- Chưa có số đo heap khi BLE, Wi-Fi/TLS, LittleFS, display DMA và parser hoạt động cùng nhau.
+- Không được kết luận hệ thống “đủ RAM” chỉ từ CI build.
+
+## 14.3. JSON manifest: parser tự viết hay ArduinoJson?
+
+| Lựa chọn | Ưu điểm | Nhược điểm / trường hợp có thể lỗi | Nếu chọn trong dự án |
+|---|---|---|---|
+| ArduinoJson 7 với JsonDocument | Phổ biến; API rõ; xử lý JSON chuẩn; giảm rủi ro tự viết parser sai cú pháp | DOM cần RAM theo cấu trúc/nội dung; allocation có thể tăng theo manifest; phải giới hạn input, nesting và đo peak; không tự giải quyết semantic validation WFS | Dễ phát triển hơn nhưng có nguy cơ tạo đỉnh RAM khó dự đoán nếu parse toàn manifest |
+| Parser streaming/forward-only tự viết | Không tạo DOM; chỉ trích xuất trường cần thiết; scratch cố định; phù hợp schema hẹp | Tự chịu trách nhiệm JSON grammar, UTF-8, escape, surrogate pair, duplicate key, number parsing, overflow, nesting và input độc hại | Ít RAM nếu làm đúng, nhưng chi phí kiểm thử/bảo trì cao |
+| Parser C nhỏ có sẵn, ví dụ jsmn | Nhẹ, ít phụ thuộc; token hóa thay vì tạo object tree lớn | Cần token array; vẫn phải tự kiểm tra ngữ nghĩa, duplicate key, UTF-8, giới hạn token | Phương án dự phòng cần benchmark, không tự động tốt hơn streaming parser |
+| ArduinoJson có filter/giới hạn | Có thể giảm trường cần giữ và tránh lưu dữ liệu không cần thiết | Vẫn phải xác minh memory pool/allocation của đúng version; filter không thay thế kiểm tra input độc hại | Fallback thực dụng nếu parser tự viết không đạt độ tin cậy |
+
+**Định hướng hiện tại:** prototype parser streaming, không cấp phát động, theo WFS_JSON_PARSER_DECISION.md. Đây chỉ là quyết định thử nghiệm, chưa có code và chưa đo trên ESP32-C3.
+
+**Điều kiện phải dừng hoặc đổi hướng:** nếu không xử lý đúng Unicode/escape/duplicate key/number overflow/nesting/truncation; parser quá phức tạp; test adversarial không bao phủ được; hoặc chi phí bảo trì lớn hơn lợi ích RAM. Khi đó benchmark parser có sẵn (ArduinoJson 7 hoặc parser token-based) với cùng golden/adversarial fixtures, đo peak heap và stack rồi mới quyết định.
+
+**Không được:** tự viết parser sơ sài chỉ để tuyên bố zero allocation. Zero allocation không có nghĩa zero bug.
+
+## 14.4. Driver màn hình GC9A01
+
+| Lựa chọn | Ưu điểm | Nhược điểm / hệ quả | Trạng thái |
+|---|---|---|---|
+| espressif/esp_lcd_gc9a01 + ESP-IDF esp_lcd | Tích hợp tự nhiên với ESP-IDF; có SPI transaction/callback hoàn tất; hỗ trợ truyền màu bất đồng bộ; phù hợp kiểm soát DMA ownership | Phải giữ buffer đến callback; callback trong đường ISR phải rất nhẹ; cấu hình bus/panel khớp version IDF; macro tiện ích có thể đặt clock/queue không phù hợp | **Ứng viên ưu tiên**; probe compile/link pass trên nhánh thử nghiệm, chưa chạy board |
+| TFT_eSPI | API Arduino quen thuộc; nhiều ví dụ; hỗ trợ nhiều màn hình và tiện ích đồ họa | Có thể tự quản lý SPI/buffer; nếu trộn với esp_lcd dễ có hai nơi sở hữu bus hoặc DMA; phải hiểu rõ buffer/transaction; cấu hình cũ không mặc nhiên phù hợp | Không mang sang chỉ vì repo cũ dùng; chưa chọn |
+| Tự viết driver SPI/GC9A01 | Kiểm soát giao thức và buffer | Tự xử lý init sequence, window addressing, pixel transfer, lỗi bus và đồng bộ; tăng rủi ro bug phần cứng | Không ưu tiên trừ khi driver có sẵn không đáp ứng yêu cầu đã đo |
+
+### Hệ quả nếu chọn esp_lcd
+
+- Chỉ một nơi sở hữu SPI bus và panel IO.
+- Không để Arduino/TFT_eSPI và ESP-IDF cùng begin hoặc cấu hình lại bus.
+- Buffer IN_FLIGHT không được sửa/giải phóng đến khi completion callback xác nhận xong.
+- Callback chỉ dùng thao tác ISR-safe; không log, cấp phát, render, ghi file hoặc chờ khóa.
+- Queue depth 1 là điểm xuất phát của probe, không phải con số tối ưu đã benchmark.
+- Tránh macro GC9A01 tiện ích nếu macro tự áp 80 MHz; truyền clock từ board config.
+- Trong IDF 5.3.2, component probe dùng trường rgb_endian; không bê tên field từ phiên bản khác.
+
+**Định hướng:** tiếp tục esp_lcd_gc9a01 2.0.4 trong nhánh thử nghiệm; chỉ tích hợp vào main sau kiểm tra init, màu, callback, DMA ownership và benchmark thực tế. Chưa chốt SPI 40 MHz.
+
+### SPI clock
+
+| Tần số | Điều có thể đạt | Rủi ro cần kiểm tra |
+|---|---|---|
+| 10 MHz | Tín hiệu thường dễ ổn định hơn với dây nối thử nghiệm | Tốc độ cập nhật thấp hơn |
+| 20 MHz | Điểm cân bằng tiềm năng | Vẫn cần kiểm tra dây, nguồn và module |
+| 40 MHz | Tốc độ truyền cao hơn | Dễ gặp lỗi tín hiệu với dây jumper dài, module hoặc layout không tốt |
+
+Ba mức 10/20/40 MHz phải benchmark trên cùng phần cứng, pattern và driver. Chỉ chọn theo độ ổn định và độ trễ đo được; không lấy 40 MHz từ platformio.ini cũ làm kết luận.
+
+## 14.5. BLE host / Bluetooth stack
+
+| Lựa chọn | Ưu điểm | Nhược điểm / rủi ro | Định hướng |
+|---|---|---|---|
+| NimBLE | Thường có footprint RAM nhỏ hơn Bluedroid; phù hợp BLE-only và ESP32-C3 hạn chế RAM | API/integration phải khớp ESP-IDF/Arduino component; cần xác minh GATT, MTU, callback và browser/phone | **Ứng viên ưu tiên**, chưa tích hợp/đo trong firmware hiện tại |
+| Bluedroid | Stack trưởng thành, hỗ trợ nhiều profile và hệ sinh thái ESP32 rộng | Footprint thường lớn hơn; có thể tốn RAM không cần cho BLE GATT đơn giản | Chỉ chọn nếu NimBLE thiếu tính năng hoặc lỗi tương thích được chứng minh |
+| Arduino BLE wrapper | API dễ tiếp cận với Arduino ecosystem | Có thể kéo theo stack/host và cách khởi tạo riêng; dễ nhầm lẫn với host IDF nếu khởi tạo hai lần | Không dùng song song với BLE host khác; phải xác định wrapper bọc stack nào |
+
+**Quy tắc kiến trúc:** chỉ có một BLE host trong firmware. Không để Arduino wrapper và ESP-IDF tự khởi tạo hai host độc lập.
+
+**Định hướng tạm thời:** NimBLE là ứng viên ưu tiên vì RAM, nhưng phải có prototype tối thiểu chứng minh init một lần, advertise/connect/GATT/MTU/disconnect và shutdown sạch. Chưa ghi NimBLE là thư viện đang dùng.
+
+BLE callback chỉ nhận dữ liệu tối thiểu, kiểm tra khung cơ bản và chuyển event/descriptor sang task xử lý. Ghi LittleFS, SHA-256, parse manifest và apply face phải chạy ngoài callback.
+
+## 14.6. Wi-Fi, TLS và chính sách radio
+
+Wi-Fi/TLS và BLE cùng tồn tại có thể tạo đỉnh RAM cao, đặc biệt khi TLS handshake/certificate buffer hoạt động. Hiện chưa có số đo firmware mới để kết luận bắt buộc phải tắt radio nào.
+
+**Chính sách an toàn đề xuất cho prototype đầu tiên:**
+1. Không bật Wi-Fi và BLE cùng lúc trong lần tích hợp ban đầu.
+2. Nếu đồng bộ thời tiết qua Wi-Fi: kết nối → tải dữ liệu → đóng socket/HTTP/TLS → tắt Wi-Fi → xác nhận giải phóng tài nguyên → mới cho phép BLE.
+3. Nếu transfer BLE: giữ Wi-Fi tắt trong phiên transfer.
+4. Đo heap trước/sau mỗi giai đoạn và xác nhận heap phục hồi sau disconnect.
+5. Chỉ xem xét coexistence sau benchmark heap/stack và kiểm tra radio thực tế.
+
+Đây là chính sách tuần tự hóa để giảm rủi ro, chưa phải kết quả đo chứng minh hai radio không thể hoạt động cùng lúc.
+
+## 14.7. Filesystem, NVS và partition
+
+| Lựa chọn | Dùng cho | Ưu điểm | Nhược điểm / rủi ro |
+|---|---|---|---|
+| NVS | Cấu hình nhỏ, active slot ID, metadata cần cập nhật nguyên tử | Phù hợp key-value; có cơ chế lưu trữ riêng ESP-IDF | Không phù hợp lưu ảnh/package lớn; cần version và phục hồi metadata |
+| LittleFS | Face slot A/B, staging package và asset file | Hợp với file; có wear-leveling | Cần partition đủ lớn; ghi/flush/rename và power-loss phải thử trên phần cứng |
+| SPIFFS | Lựa chọn lịch sử ở dự án cũ | Có mặt trong nhiều dự án Arduino cũ | Không mặc định mang sang; giới hạn/hành vi khác LittleFS; tránh duy trì hai filesystem nếu không cần |
+
+**Định hướng:** NVS cho metadata nhỏ; LittleFS cho file package/face. Đây là kiến trúc mục tiêu, chưa có filesystem runtime hoặc A/B slot implementation trong main.
+
+### Partition
+
+- Chưa chốt partition table.
+- Chưa xác nhận dung lượng Flash thực.
+- CI đang dùng cấu hình flash mặc định 2 MB; đó không phải kết quả đọc JEDEC ID.
+- Chưa quyết định OTA có trong phạm vi sản phẩm hay không.
+- Không tính dung lượng LittleFS/A-B/staging bằng cách đoán.
+
+Trước khi chốt flash-size/partition hoặc flash firmware, phải nhắc người dùng chạy esptool --chip esp32c3 -p PORT flash-id khi họ có board. Sau đó mới thiết kế partition theo dung lượng thực, bootloader/app size và nhu cầu OTA nếu có.
+
+## 14.8. Hash và kiểm tra tính toàn vẹn
+
+- WFS1 envelope reader nhận Sha256Function callback; không tự phụ thuộc SHA provider cụ thể.
+- Host test dùng OpenSSL EVP để tính SHA-256.
+- Firmware chưa nối callback với provider SHA-256 của ESP-IDF/mbedTLS.
+- Hướng ưu tiên là dùng provider có sẵn trong ESP-IDF thay vì tự viết SHA-256. Phải kiểm tra API/version IDF 5.3.2, build config và chi phí RAM/stack trước khi chốt.
+- CRC32 IEEE trong envelope reader là code nội bộ.
+- Không nhầm CRC32 header với SHA-256 payload/layout/asset: chúng kiểm tra các phạm vi dữ liệu khác nhau.
+
+## 14.9. Frontend và thư viện JavaScript
+
+| Lựa chọn | Ưu điểm | Nhược điểm / hệ quả | Trạng thái |
+|---|---|---|---|
+| Vanilla JavaScript hiện tại | Không cần bundler/framework; dễ chạy offline; ít dependency | Khi app lớn, global namespace và file lớn khó bảo trì; cần ranh giới module rõ | **Đang dùng** |
+| React/Vue/Svelte hoặc bundler | Component hóa, hệ sinh thái và tooling tốt | Thêm dependency/build pipeline; tăng độ phức tạp offline/đóng gói; chưa có nhu cầu bắt buộc | Không chuyển framework trong Phase 0 |
+| Shared JS runtime trên firmware | Có tiềm năng dùng chung logic web/ESP32 | Tốn ROM/RAM; cần sandbox/API ổn định, GC/runtime và kiểm soát thời gian; chưa chứng minh khả thi trên C3 | RENDER-001 dài hạn, không triển khai Phase 0 |
+| lv_font_conv | Có thể tạo bitmap font cùng metrics để hai phía dùng chung dữ liệu glyph | Converter không phải renderer; vẫn cần định dạng asset, reader, layout và fallback; tốn flash | FONT-001, chưa tích hợp |
+
+Frontend hiện không có React/Vue/Vite hay package manager build step. JavaScript được nạp trực tiếp bằng script defer trong index.html. Một số script expose API qua window/globalThis; thứ tự script là dependency quan trọng.
+
+## 14.10. Quy tắc ghi nhận quyết định mới
+
+Mỗi lựa chọn thư viện/kiến trúc ảnh hưởng RAM, độ ổn định, kích thước firmware hoặc khả năng bảo trì phải ghi:
+
+1. Vấn đề thực tế cần giải quyết.
+2. Các lựa chọn được cân nhắc (A/B/C), đúng version và nguồn.
+3. Ưu điểm của từng lựa chọn.
+4. Nhược điểm, lỗi có thể xảy ra và chi phí chuyển đổi.
+5. Tác động lên RAM/Flash/CPU/latency/stack/độ phức tạp.
+6. File nào sẽ thêm/sửa/xóa và module nào bị ảnh hưởng.
+7. Lựa chọn đề xuất và lý do.
+8. Bằng chứng cần có: source audit, host test, CI build, hardware test/benchmark.
+9. Điều kiện chấp nhận, rollback và khi nào phải xem xét lại.
+10. Trạng thái PROPOSED / PROTOTYPED / ACCEPTED / REJECTED / DEFERRED.
+
+Không chọn thư viện chỉ vì phổ biến hoặc API dễ dùng. Phải chọn theo ràng buộc ESP32-C3, khả năng đo, mức độ kiểm soát bộ nhớ và chi phí bảo trì.
+
+---
+
+# 15. Bản đồ file: vai trò, thư viện và liên kết giữa các file
+
+Bảng dưới mô tả liên kết trực tiếp đã xác định từ source/config hiện tại. “Chưa có liên kết runtime” nghĩa là file có mặt trong repo nhưng chưa được main firmware gọi hoặc nạp vào ứng dụng. Không suy luận quan hệ chỉ vì hai file cùng thư mục.
+
+## 15.1. Firmware source hiện có
+
+| File | Vai trò hiện tại | Thư viện/API trực tiếp | Liên kết trực tiếp |
+|---|---|---|---|
+| main/app_main.cpp | Smoke test khởi động; đo heap M0/M1; gọi Arduino init; dừng task sau kiểm tra | Arduino-ESP32 Arduino.h; ESP-IDF heap capabilities, chip info, logging; FreeRTOS task | main/include/board_config.h; đăng ký bởi main/CMakeLists.txt; component phụ thuộc arduino-esp32 |
+| main/include/board_config.h | Single source of truth tạm thời cho pin, kích thước màn hình, RGB565 và SPI clock candidate | C++ standard; không có thư viện ngoài | Được include bởi main/app_main.cpp; display/button modules tương lai phải đọc từ đây |
+| main/wfs/wfs1_package_reader.h | Public API, PackageView, PackageError, SHA callback và header constants | C++ standard cstddef/cstdint | Được include bởi .cpp, host test và dự kiến transfer/validator module gọi |
+| main/wfs/wfs1_package_reader.cpp | Kiểm tra WFS1 64-byte envelope, CRC32, section length, payload SHA-256 qua callback; trả zero-copy PackageView | C++ standard cstring/limits; không gọi JSON library | wfs1_package_reader.h; compile trong main/CMakeLists.txt; test bởi tests/firmware/wfs1_package_reader_test.cpp |
+| main/CMakeLists.txt | Đăng ký source firmware và component requirement | ESP-IDF CMake Component Manager | Compile app_main.cpp, wfs/wfs1_package_reader.cpp; include dirs . / include / wfs; REQUIRES arduino-esp32 |
+| Root CMakeLists.txt | Entry point build ESP-IDF | ESP-IDF CMake project system | Nạp IDF_PATH/tools/cmake/project.cmake, đặt project name |
+| main/idf_component.yml | Khai báo component dependencies | ESP-IDF Component Manager; arduino-esp32 3.1.2, IDF constraint >=5.3 | Được Component Manager dùng khi resolve dependencies; kết quả ghi dependencies.lock |
+| dependencies.lock | Khóa kết quả resolve dependency | ESP-IDF Component Manager lock format | Liên quan main/idf_component.yml; không có nghĩa mọi component trong lock được link vào app |
+| sdkconfig.defaults | Cấu hình mặc định build-time | ESP-IDF Kconfig | Được ESP-IDF build system đọc; chưa phải cấu hình partition hoàn chỉnh |
+
+## 15.2. Frontend source hiện có
+
+| File | Vai trò hiện tại | Thư viện/API trực tiếp | Liên kết trực tiếp |
+|---|---|---|---|
+| index.html | Entry point UI/PWA; xác định thứ tự nạp CSS/JS | Browser HTML/CSS/JS; Google Fonts là nguồn font bên ngoài tùy kết nối | Nạp web/styles.css, web/template-studio.css, web/device-compatibility.js, web/device-profile.js, web/watch-face-catalog.js, web/app.js, web/template-studio.js |
+| web/app.js | Logic chính: state/design, render, lưu draft, import/export, WFS package/transfer UI | Vanilla JS; DOM, Canvas 2D, localStorage, browser Web APIs; Web Crypto/Bluetooth/File APIs ở các đường chức năng tương ứng | Dùng WfsDeviceCompatibility, WFSDeviceProfile, catalog globals; phát event wfs:ready; script chính trong index.html |
+| web/device-compatibility.js | Kiểm tra tương thích object, chunk size và CAPABILITIES response | Vanilla JS; không cần thư viện ngoài; có wrapper CommonJS cho Node tests | Expose WfsDeviceCompatibility; nạp trước app.js; dùng bởi app.js và tests/helpers/wfs-exporter-harness.cjs |
+| web/device-profile.js | Chuẩn hóa, validate, migrate và lưu device profile | Vanilla JS; JSON, localStorage | Expose WFSDeviceProfile; nạp trước app.js |
+| web/watch-face-catalog.js | Catalog 32 template/preset; render thumbnail/live preview và tạo object model | Vanilla JS; Canvas 2D | Expose WfsWatchFacePresets và catalog globals; nạp trước app.js/template-studio.js |
+| web/template-studio.js | Giao diện Template Studio, gallery và preview frame | Vanilla JS; DOM, Canvas 2D, browser timers/visibility API | Đọc WfsTemplateFaces, WfsExtendedTemplateFaces, WfsWatchFacePresets; chờ wfs:ready; dùng web/template-studio.css |
+| web/glyph-atlas.js | Hàm đóng gói bitmap glyph thành atlas và metadata | Vanilla JS; không cần thư viện ngoài | Expose WfsGlyphAtlas; **hiện không được index.html nạp**, chưa là runtime dependency |
+| web/styles.css | Style chính app và responsive layout | CSS thuần | Được nạp từ index.html |
+| web/template-studio.css | Style riêng Template Studio | CSS thuần | Được nạp từ index.html, dùng cùng template-studio.js |
+
+**Lưu ý frontend:** schema JSON trong shared/schemas là contract/data files; không mặc định browser tự load tất cả schema chỉ vì chúng tồn tại. Phải kiểm tra đường validate thực tế trong app.js và test trước khi khẳng định schema nào đang chạy runtime.
+
+## 15.3. Schema và dữ liệu dùng chung
+
+| File | Vai trò | Được liên hệ bởi |
+|---|---|---|
+| shared/schemas/watch-face.schema.json | Schema thiết kế watch face | Frontend validation/test và quy trình audit |
+| shared/schemas/watch-face-project.schema.json | Schema project/document chứa watch face | Frontend data contract và fixtures |
+| shared/schemas/device-profile.schema.json | Schema device profile | web/device-profile.js logic tương ứng và test/audit |
+| shared/schemas/wfs-v1-capabilities.schema.json | Contract response CAPABILITIES WFS v1 | web/device-compatibility.js, tests/frontend/wfs-capabilities.test.cjs, docs/phase0/WFS_V1_AUDIT.md |
+| shared/schemas/examples/minimal-watch-face-v1.json | Ví dụ document watch face tối thiểu | Tham khảo/test schema |
+| shared/schemas/examples/minimal-watch-face-project-v1.json | Ví dụ project tối thiểu | Tham khảo/test schema |
+
+Schema là hợp đồng dữ liệu, không phải firmware module. Khi sửa schema phải kiểm tra validator, exporter, fixture và tài liệu tương ứng.
+
+## 15.4. Host tests, frontend tests và fixtures
+
+| File/nhóm file | Vai trò | Dependency và file liên quan |
+|---|---|---|
+| tests/firmware/wfs1_package_reader_test.cpp | Host test C++ cho WFS1 envelope reader | C++ standard library, OpenSSL EVP; link main/wfs/wfs1_package_reader.h/.cpp; đọc tests/fixtures/*.wfs |
+| tests/helpers/wfs-exporter-harness.cjs | Chạy exporter thực tế trong Node VM để tạo golden package | Node built-ins fs/path/vm/crypto; dùng web/device-compatibility.js, web/app.js và design fixtures |
+| tests/frontend/*.test.cjs | Regression tests wave background, capabilities, chunk size và golden package | Node built-ins/test harness; kiểm tra web/, shared/schemas/, tests/fixtures/ |
+| tests/fixtures/wfs-v1-capabilities.json | CAPABILITIES response mẫu | tests/frontend/wfs-capabilities.test.cjs |
+| tests/fixtures/wfs-v1-golden*.wfs | Binary golden packages: no image, one image, multiple images | C++ host package reader tests và frontend exporter regression tests |
+| tests/fixtures/wfs-v1-golden*design.json | Input design nguồn tạo golden packages | tests/helpers/wfs-exporter-harness.cjs và tests/tools/ |
+| tests/tools/generate-wfs-v1-golden*.cjs | Tạo lại golden fixture bằng exporter/harness | Node.js, exporter harness, design fixtures và frontend source |
+
+## 15.5. CI / cấu hình repository
+
+| File | Vai trò | Liên kết |
+|---|---|---|
+| .github/workflows/firmware-build.yml | Build firmware bằng ESP-IDF trên CI | Root CMake, main/, sdkconfig.defaults, dependencies.lock |
+| .github/workflows/firmware-host-tests.yml | Compile/run C++ host tests strict warnings | main/wfs/wfs1_package_reader.*, tests/firmware/, .wfs fixtures, OpenSSL |
+| .github/workflows/frontend-tests.yml | Chạy Node frontend regression tests | web/, shared/schemas/, tests/frontend/, tests/helpers/, fixtures |
+| .gitignore | Quy tắc loại file sinh ra khỏi Git | Ảnh hưởng build artifacts/local files; phải giữ dependencies.lock được commit |
+| .vscode/extensions.json | Gợi ý extension editor | Không phải runtime dependency |
+
+## 15.6. Tài liệu kỹ thuật hiện có
+
+| File | Nội dung chính | File/source cần đọc kèm |
+|---|---|---|
+| docs/phase0/PHASE0_STATUS.md | Trạng thái phase/gate và bằng chứng | Tất cả phase docs và CI links |
+| docs/phase0/BOARD_CONFIGURATION.md | Pin map, legacy hardware reference, điều kiện xác nhận | main/include/board_config.h, HARDWARE_PREFLIGHT.md |
+| docs/phase0/HARDWARE_PREFLIGHT.md | Kiểm tra chip/flash/strapping trước khi flash | Board config, boot checklist |
+| docs/phase0/HARDWARE_BOOT_CHECKLIST.md | Checklist boot/reset/strap | board_config.h, hardware schematic |
+| docs/phase0/DISPLAY_BENCHMARK.md | Kế hoạch driver, buffer, DMA và đo hiệu năng | board_config.h, display probe trên nhánh experiment |
+| docs/phase0/WFS_V1_AUDIT.md | Audit schema/exporter/package/asset contract | web/app.js, device-compatibility.js, shared/schemas/, golden fixtures, package reader |
+| docs/phase0/WFS_JSON_PARSER_DECISION.md | Quyết định prototype manifest parser | wfs1_package_reader.*, WFS_V1_AUDIT.md, golden fixtures |
+| docs/PROJECT_HANDOFF_REPORT.md | Bản đồ tổng hợp để AI/contributor tiếp nhận | Không thay thế tài liệu kỹ thuật chuyên sâu |
+
+## 15.7. Long-term vision và quan hệ với source hiện tại
+
+| File | Ý tưởng | Trạng thái và ranh giới |
+|---|---|---|
+| long_term_vision/README.md | Index ý tưởng dài hạn | Backlog ý tưởng, không tự động thành roadmap đang làm |
+| long_term_vision/IDEA_TEMPLATE.md | Mẫu ghi nhận ý tưởng | Tài liệu, không có runtime dependency |
+| long_term_vision/rendering/RENDER-001-shared-javascript-watch-face.md | Dùng chung logic JavaScript giữa web và firmware | IDEA; không thêm JS engine vào Phase 0 |
+| long_term_vision/rendering/FONT-001-shared-bitmap-font-assets.md | Khảo sát lv_font_conv và bitmap font dùng chung | IDEA; converter chưa được thêm vào firmware, LVGL không phải dependency mặc định |
+
+### File/module dự kiến cho các phase sau — chưa tồn tại trong source hiện tại
+
+Tên dưới đây là tên vai trò dự kiến, không phải cam kết phải tạo đúng từng file. Chỉ tạo khi module thực sự bắt đầu và có ranh giới trách nhiệm rõ.
+
+| Module/file dự kiến | Trách nhiệm | Liên kết dự kiến |
+|---|---|---|
+| main/board/display_panel.* | Khởi tạo GC9A01, panel IO, SPI bus và orientation | board_config.h, ESP-IDF esp_lcd, driver GC9A01 được chọn |
+| main/display/display_canvas.* | API vẽ cấp cao, clip, dirty region và backend | Display panel, renderer, tile buffer |
+| main/display/tile_renderer.* | Render scanline/tile, composite layer bottom-to-top | Canvas, watch-face model, asset reader |
+| main/display/dma_buffer.* | Ownership FREE/COMPOSING/IN_FLIGHT/FREE | esp_lcd completion callback, renderer |
+| main/wfs/wfs1_manifest_parser.* | Parse/validate JSON manifest có giới hạn, không DOM | wfs1_package_reader.*, parser scratch, hash provider |
+| main/wfs/wfs1_asset_validator.* | Kiểm tra asset ID, offset, length, dimension và SHA | Manifest parser, package view, SHA provider |
+| main/wfs/wfs1_capabilities.* | Sinh CAPABILITIES từ khả năng thật firmware | Board config, memory/storage limits, supported elements |
+| main/ble/ble_service.* | Một BLE host duy nhất, GATT và event handoff | NimBLE nếu được chọn, transfer manager |
+| main/ble/transfer_manager.* | Stop-and-Wait, sequence, ACK, retry, timeout, state machine | BLE service, package writer, event queue |
+| main/storage/face_storage.* | Staging, A/B slots, verify-before-activate, rollback | LittleFS, NVS metadata, partition table |
+| main/runtime/app_coordinator.* | Điều phối boot, display, BLE, Wi-Fi và sleep | Các coordinator/service đã triển khai |
+| main/network/weather_client.* | Lấy thời tiết, đóng tài nguyên network/TLS đúng vòng đời | Wi-Fi, HTTP/TLS, JSON nhỏ có giới hạn |
+| main/power/power_manager.* | Idle/light sleep và wakeup | ESP-IDF power management, GPIO wake sources |
+| main/watchface/watch_face_model.* | Model đã validate cho renderer | Manifest/asset validator, renderer |
+| main/diagnostics/memory_monitor.* | Checkpoint heap, largest block, DMA heap, stack high-water | ESP-IDF heap APIs, FreeRTOS |
+
+Không tạo tất cả file này ngay. Trước tiên hoàn thành WFS1 manifest validator; sau đó mới triển khai storage/transfer/display theo dependency thực tế. Giữ số module vừa đủ, tránh wrapper rỗng.
+
+---
+
+# 16. Quy trình phân tích một lựa chọn thư viện trước khi code
+
+Khi AI đề xuất thay thư viện hoặc thêm dependency, phải trả lời cụ thể:
+
+1. A và B khác nhau ở cách lưu dữ liệu như thế nào?
+2. Dữ liệu được copy hay giữ zero-copy? Có DOM/token array không?
+3. Bộ nhớ đỉnh có thể tính trước không? Giới hạn nào điều khiển nó?
+4. Có cấp phát trong callback/ISR hoặc vòng lặp thường xuyên không?
+5. Nếu hết RAM, API trả lỗi, assert, reset hay ném exception?
+6. Có thể chạy host test bằng cùng source không?
+7. Có tương thích ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 đã pin không?
+8. Ảnh hưởng tới Flash, build time, dependency tree và license?
+9. Những file nào cần thêm/sửa? File hiện tại nào gọi API mới?
+10. Benchmark/test nào đủ để chọn, và tiêu chí rollback là gì?
+
+Kết quả phải có bảng A/B, luồng dữ liệu/bộ nhớ, lựa chọn đề xuất, rủi ro còn lại, danh sách file bị ảnh hưởng và test cần chạy.
+
+Không kết luận kiểu “A nhẹ hơn B” nếu không chỉ rõ version, cấu hình, dữ liệu thử và phép đo. Nếu chưa có số đo thì ghi **ước lượng/giả thuyết**, không ghi như sự thật.
+
+---
+
+# 17. Những điểm cần đồng bộ trong các tài liệu kỹ thuật
+
+1. docs/phase0/DISPLAY_BENCHMARK.md có đoạn lịch sử nói dependencies.lock bị .gitignore; trạng thái mới là lockfile đã commit và CI dùng nó. Khi chỉnh tài liệu display, sửa đoạn lịch sử hoặc ghi rõ snapshot cũ.
+2. MEMORY_BUDGET.md từng được nhắc trong trao đổi cũ nhưng không xuất hiện trong cây file branch đã rà soát ở snapshot d54aa629...; không được ghi là file hiện hữu cho đến khi kiểm tra lại.
+3. WFS_JSON_PARSER_DECISION.md là quyết định prototype, chưa phải parser source.
+4. esp_lcd_gc9a01 probe ở nhánh thử nghiệm riêng; không phải dependency main branch.
+5. NimBLE, LittleFS runtime, NVS active-slot metadata, partition A/B, Wi-Fi weather client và renderer chưa được tích hợp trong main firmware chỉ vì chúng nằm trong kiến trúc mục tiêu hoặc dependency lock.
+6. web/glyph-atlas.js có trong repo nhưng chưa được nạp bởi index.html; không được coi là runtime feature đang hoạt động.
+7. Mọi thay đổi làm file inventory/dependency graph thay đổi phải cập nhật phần 15 trong cùng milestone hoặc ghi rõ report stale.
+
+---
+
+# 18. Snapshot và quy tắc cập nhật phần bổ sung
+
+- Source snapshot được rà soát cho phần bổ sung này: d54aa62941d91b34ad36e1c01ae5f6d6e6246e7c.
+- Branch: firmware/phase0-foundation.
+- Ngày rà soát: 2026-11-29.
+- Đây là bản đồ phụ thuộc tại snapshot nêu trên; không tự động phản ánh commit sau đó.
+- Sau mỗi lần thêm thư viện, sửa idf_component.yml, dependencies.lock, main/CMakeLists.txt, script tags trong index.html hoặc thêm module firmware, phải cập nhật bảng quyết định và file dependency map.
+- AI tiếp nhận phải kiểm tra HEAD hiện tại trước khi sửa code. Nếu source khác snapshot, source mới hơn là sự thật; cập nhật report sau khi kiểm tra.
