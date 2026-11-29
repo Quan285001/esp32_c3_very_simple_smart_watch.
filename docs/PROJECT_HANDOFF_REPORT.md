@@ -10,7 +10,7 @@
 >
 > **Ngày rà soát nội dung:** 2026-11-29
 >
-> **Source snapshot được rà soát trước lần cập nhật hồ sơ này:** `10ca06c28762bb5e8173e8c0bbdac7b25957b05c`
+> **Source snapshot code mới nhất được rà soát:** `e2b3228b0aca2359d044da9decc778c7ec918982` (các commit sau đó chỉ cập nhật tài liệu).
 >
 > **Trạng thái sản phẩm:** Đang ở Phase 0 — nền móng, kiểm tra giao thức và xác minh ràng buộc. Đây chưa phải firmware của một chiếc đồng hồ hoàn chỉnh.
 >
@@ -408,7 +408,7 @@ Danh sách dưới đây là **đường dẫn trực tiếp tới từng file**
 
 | File (mở source) | Vai trò |
 |---|---|
-| [`main/CMakeLists.txt`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/CMakeLists.txt) | Đăng ký các source file thuộc ESP-IDF component; hiện gồm app_main, package reader và JSON syntax validator. |
+| [`main/CMakeLists.txt`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/CMakeLists.txt) | Đăng ký các source file thuộc ESP-IDF component; hiện gồm app_main, package reader, JSON syntax validator, manifest validator và layout structural validator. |
 | [`main/app_main.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/app_main.cpp) | Entry point smoke test; đo M0/M1, init Arduino và log board. |
 | [`main/idf_component.yml`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/idf_component.yml) | Khai báo component dependency trực tiếp của firmware. |
 | [`main/include/board_config.h`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/include/board_config.h) | Cấu hình tập trung chân GPIO, màn hình, pixel format và SPI clock. |
@@ -481,7 +481,7 @@ Danh sách dưới đây là **đường dẫn trực tiếp tới từng file**
 | [`tests/fixtures/wfs-v1-golden-multi-image.wfs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/fixtures/wfs-v1-golden-multi-image.wfs) | Binary golden package nhiều image. |
 | [`tests/fixtures/wfs-v1-golden.wfs`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/fixtures/wfs-v1-golden.wfs) | Binary golden package không image. |
 
-**Kiểm kê:** 66 file được Git track tại snapshot cập nhật báo cáo này. Các file binary `.wfs` cũng có liên kết riêng; nếu giao diện GitHub không hiển thị nội dung nhị phân, tải file hoặc dùng fixture trong host tests để kiểm tra.
+**Kiểm kê mới nhất:** 69 file được Git track tại branch snapshot đã kiểm tra bằng recursive Git tree. Các file binary `.wfs` cũng có liên kết riêng; nếu giao diện GitHub không hiển thị nội dung nhị phân, tải file hoặc dùng fixture trong host tests để kiểm tra.
 
 ---
 
@@ -1725,7 +1725,7 @@ Gate B now has a bounded C++ manifest validator in `main/wfs/wfs1_manifest_valid
 Verification:
 - Host tests PASS: [run 46232466217](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232466217).
 - ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build PASS: [run 46232233451](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232233451).
-- Section 5 now links all **66 tracked files** and explicitly notes that Meta/Gemini need file contents or a review bundle because their current environments cannot open GitHub links directly.
+- Section 5 now links all **69 tracked files** and explicitly notes that Meta/Gemini need file contents or a review bundle because their current environments cannot open GitHub links directly.
 
 Not yet integrated into the transfer/apply flow. Layout schema/reference validation, ESP-IDF SHA callback wiring, target memory/stack/CPU measurements, storage and physical hardware tests remain pending.
 
