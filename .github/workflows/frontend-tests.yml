@@ -44,6 +44,7 @@ jobs:
           node --check web/device-compatibility.js
           node --check web/device-profile.js
           node --check web/rendering-r1-preview.js
+          python3 scripts/generate_r1_feature_matrix.py --check
 
       - name: Run frontend regression tests
         run: node --test tests/frontend/*.test.cjs
