@@ -46,7 +46,7 @@ Source references:
 
 ## P0-D Gate A — bounded JSON syntax validation
 
-- **IMPLEMENTED / HOST TEST PASS / GOLDEN PACKAGE INTEGRATION PASS / ESP-IDF BUILD PENDING.**
+- **IMPLEMENTED / HOST TEST PASS / GOLDEN PACKAGE INTEGRATION PASS / ESP-IDF BUILD PASS.**
 - Added `main/wfs/wfs1_json_validator.h/.cpp`: no heap allocation, no DOM/token array, explicit byte span, maximum nesting depth 8, JSON grammar, UTF-8 and escape/surrogate validation.
 - Added `tests/firmware/wfs1_json_validator_test.cpp` for grammar, Unicode, number syntax, trailing data and depth boundary.
 - Initial host run [46223301344](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223301344) passed under C++17 strict warnings.
