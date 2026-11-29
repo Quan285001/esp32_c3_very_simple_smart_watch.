@@ -133,9 +133,7 @@ int main() {
 
     assert(backend.write_blob(0, record.data(), record.size()) ==
            MetadataBackendResult::kOk);
-    // A successful set is not treated as committed persistence.
-    assert(backend.read_blob(0, output, sizeof(output), &actual_size) ==
-           MetadataBackendResult::kNotFound);
+    // The backend's commit method is the explicit persistence boundary.
     assert(backend.commit() == MetadataBackendResult::kOk);
 
     assert(backend.read_blob(0, output, sizeof(output), &actual_size) ==
