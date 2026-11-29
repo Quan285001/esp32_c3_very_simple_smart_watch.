@@ -856,7 +856,7 @@ Nhánh experiment: `experiment/gc9a01-panel-init`.
 | Boot | Khởi tạo hệ thống theo thứ tự, xử lý fallback và startup state | `main/boot/boot_coordinator.*` |
 | Display driver | Khởi tạo GC9A01, gửi vùng pixel, quản lý SPI/DMA ownership | `main/display/gc9a01_display.*`, `display_transport.*` |
 | Canvas/renderer | Clip, tile, scanline, compositing và scene order | `main/render/display_canvas.*`, `tft_display_canvas.*`, `watch_face_renderer.*` |
-| WFS parser | Parse envelope, manifest, layout contract, asset metadata | Giữ `main/wfs/wfs1_package_reader.*`; có thể thêm `wfs1_manifest_parser.*`, `wfs1_validator.*` |
+| WFS parser | Parse envelope, manifest, layout contract, asset metadata | Đã có `wfs1_package_reader.*` và `wfs1_manifest_validator.*`; chỉ thêm module layout validator khi scope yêu cầu |
 | BLE | GATT service, WF framing, session, sequence, ACK/retry | `main/ble/wfs_ble_service.*`, `wfs_transfer_protocol.*` |
 | Transfer | State machine nhận chunk, ghi staging, retry/error handling | `main/transfer/transfer_manager.*` |
 | Storage | Filesystem, staging, A/B slot, integrity và rollback | `main/storage/face_storage.*`, `face_slot_manager.*` |
