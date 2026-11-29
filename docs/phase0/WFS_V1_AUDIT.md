@@ -199,3 +199,12 @@ These are algorithm sanity checks, not a complete WFS package golden fixture.
 3. Implement the firmware decoder only after the fixture is frozen; run the same fixture through the C++ parser and compare parsed values.
 4. Add malformed fixtures: truncated header, wrong magic/version/header length, inconsistent payload lengths, bad header CRC, bad payload SHA, invalid manifest/layout lengths, overlapping/out-of-range asset offsets and unsupported element/property combinations.
 5. Keep firmware acceptance, storage durability, rollback and runtime rendering marked NOT VERIFIED until corresponding firmware and hardware tests exist.
+
+
+### Additional protocol-contract risks found in the capability handshake
+
+- `connectWfsProtocol()` parses the CAPABILITIES response as JSON and stores it directly; no schema/type/range validator is run before upload code consumes it.
+- `buildWfsPackage()` uses truthy fallbacks for `bw`, `bh`, `assets` and `json` (`Number(value) || default`). Consequently, an advertised numeric zero is treated as “missing” for these fields and replaced with a default (240 for bitmap dimensions, 16 assets, 16,384 JSON bytes). By contrast, `obj` explicitly preserves integer zero, and a missing/non-positive `stage` blocks packaging.
+- `img` is coerced to boolean. The intended wire types, required/optional fields, meaning of zero, and behavior for malformed/unknown capability fields are not defined by a checked-in schema.
+- `waitForWfsMessage()` stores one waiter per response message type. The current upload flow is sequential, but concurrent requests expecting the same response type would replace the previous waiter. Firmware/client protocol use must preserve one in-flight request per response type unless the correlation model is redesigned.
+- Before firmware advertises capabilities, define and test a versioned capability schema. Decide explicitly whether zero means “unsupported”, “zero capacity” or “not supplied”; reject malformed numeric values rather than silently substituting a permissive fallback. Add handshake fixtures for missing, zero, negative, fractional, string and out-of-range values.
