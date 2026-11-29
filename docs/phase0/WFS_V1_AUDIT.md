@@ -1,12 +1,12 @@
 # WFS v1 frontend audit — Phase 0
 
-Status: **INITIAL SOURCE MAPPING; NOT A COMPLETE FIRMWARE CONTRACT AUDIT.**
+Status: **FRONTEND SOURCE MAPPING + ENVELOPE/MANIFEST VALIDATION PROTOTYPE; LAYOUT SEMANTICS AND RUNTIME INTEGRATION PENDING.**
 
 Audited branch: firmware/phase0-foundation  
 Audited source baseline: 75c9299f786e944680cce8eea165579c1bb472a8  
 Target profile in frontend: ESP32-C3 / GC9A01 / 240×240 / circular / RGB565.
 
-The frontend sources below are present in this repository. A C++ WFS1 envelope reader and bounded manifest/asset validator now exist and are host/build tested. Layout object semantics, runtime capability matching and rendering remain unimplemented, so firmware-side element limits and runtime behavior cannot yet be confirmed.
+The frontend sources below are present in this repository. A C++ WFS1 envelope reader, Gate A JSON syntax validator and Gate B manifest/asset validator exist. Gate C boundary tests and host ASan/UBSan pass (see PHASE0_STATUS.md and WFS_JSON_PARSER_DECISION.md). Layout object semantics, runtime capability matching, firmware SHA callback integration and rendering remain unimplemented, so firmware-side element limits and runtime behavior cannot yet be confirmed.
 
 ## 1. Source-of-truth map
 
@@ -381,3 +381,13 @@ The current exporter was source-checked: it sets each asset offset from the runn
 Host run [46232466217](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232466217) passed all three golden packages and adversarial manifest cases under strict C++17 warnings. ESP-IDF build run [46232233451](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232233451) passed with the new source in the firmware component.
 
 **Scope still excluded:** layout JSON semantics, object-to-asset reference resolution, unused-asset rejection, full required-capability comparison against layout objects, firmware SHA callback wiring, BLE/storage integration, and target runtime memory/stack/CPU measurements. Host/build results are not physical-board evidence.
+
+
+## 7. Firmware package-validation progress — 2026-11-29
+
+- **Gate A:** bounded JSON syntax validation implemented; no heap/DOM/token array/input copy; fixed maximum nesting depth 8.
+- **Gate B:** manifest contract and asset metadata validation implemented; exact root/asset fields, duplicate/unknown-field rejection, capability bitset, profile, dimensions, byte length, contiguous offsets, asset count and layout/asset SHA checks.
+- **Gate C host:** boundary tests cover manifest size 8,192/8,193 bytes, 16/17 assets, exact/undersized scratch, ID/name Unicode boundaries, repeated failure→success with workspace reuse, and truncation at every non-empty byte prefix.
+- **Gate C sanitizer:** manifest host suite passes AddressSanitizer and UndefinedBehaviorSanitizer in CI, run [46235252396](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46235252396).
+- **Still pending:** target ESP32-C3 stack/heap/CPU measurements, firmware mbedTLS callback integration, layout JSON semantics, object-to-asset resolution, unused-asset policy and capability-to-object consistency.
+- These gates validate the package envelope and manifest only. They do not yet establish a complete WFS1 package verification or BLE/storage/apply path.
