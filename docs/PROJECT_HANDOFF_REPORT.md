@@ -1546,7 +1546,7 @@ Tại snapshot d54aa62941d91b34ad36e1c01ae5f6d6e6246e7c, dependencies.lock có 2
 - joltwallet/littlefs
 
 **Cách hiểu chính xác:**
-- Direct dependency được khai báo trong main/idf_component.yml là espressif/arduino-esp32 3.1.2; ESP-IDF version constraint là >=5.3, CI đang build với IDF 5.3.2.
+- Direct dependencies trong `main/idf_component.yml` gồm `espressif/arduino-esp32: 3.1.2` và `joltwallet/littlefs: 1.23.3`; ESP-IDF version constraint là `>=5.3`, CI đang build với IDF 5.3.2.
 - Root `main/CMakeLists.txt` hiện khai báo `REQUIRES arduino-esp32 mbedtls littlefs`.
 - Các entry còn lại là dependency được Component Manager resolve trong dependency graph; không được kết luận tất cả đều được link vào firmware binary hoặc API của chúng đã được gọi.
 - `joltwallet/littlefs: 1.23.3` hiện là direct dependency trong `main/idf_component.yml`, được yêu cầu trong `main/CMakeLists.txt` và đã compile/link trong CI. Source hiện vẫn chưa có module mount/read/write LittleFS; đây không phải bằng chứng A/B storage đã được triển khai.
