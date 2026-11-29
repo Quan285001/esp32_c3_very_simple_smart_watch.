@@ -25,13 +25,12 @@ The text API accepts a 95-glyph × 7-row table. The canonical R1 behavior matrix
 
 The API writes only to the caller's tile. A host test may use a full 240×240 array, while firmware can pass a scanline or a smaller tile. It does not own SPI/DMA buffers and has no display-driver dependency.
 
-## Not implemented yet
+## Remaining rendering work
 
-- Web exporter/validator feature-matrix enforcement and exact Web Device Preview integration;
-- measured ESP32-C3 Flash/RAM/stack/CPU feasibility;
-- WFS layout-to-scene adapter and exporter/firmware feature-matrix validation;
-- WFS layout-to-scene adapter and exporter/firmware feature-matrix validation;
-- firmware Design Runtime, GC9A01 adapter and DMA lifecycle;
-- golden 240×240 framebuffer fixtures and measured ESP32-C3 performance.
+- Integrate the shared renderer into the complete Web Device Preview. The current Web Studio preview shares the canonical WFS Mono bitmap font for compatible text, but shapes, clipping, background composition and the complete device framebuffer are not yet rendered through the shared WASM core.
+- Extend beyond the bounded R1 subset in versioned steps: images, alpha/blending, rotation, strokes/arcs, dynamic time/date/weather/battery values, and deterministic effects. Do not advertise unsupported objects as pixel-identical.
+- Implement the firmware Design Runtime, GC9A01 display adapter and SPI/DMA buffer lifecycle. The current core deliberately owns neither the display driver nor DMA buffers.
+- Expand the golden framebuffer suite to cover edge cases and additional scene combinations; retain byte-for-byte native/WASM parity for every supported deterministic fixture.
+- Measure ESP32-C3 Flash, heap, largest free block, stack high-water, CPU/render time and SPI transfer behavior on the actual board. Host/WASM parity and ESP-IDF compile/link do not establish target performance or panel output.
 
-The current code includes an R1 primitive/text/scene core and a firmware-side WFS layout adapter. The adapter uses an optional normalized projection workspace, so generic package verification does not allocate those per-object records. Host and Emscripten tests route a WFS JSON layout through validation and adaptation, then confirm the framebuffer matches the direct R1 scene byte-for-byte. The Web Studio text preview also uses the same bitmap glyph table for compatible WFS Mono styles. Shapes, clipping, background composition and the full device preview are not yet on the shared renderer.
+The current code includes the R1 primitive/text/scene core, the firmware-side WFS layout adapter, and exporter/firmware feature-matrix enforcement. The adapter uses an optional normalized projection workspace, so generic package verification does not allocate those per-object records. Host and Emscripten tests route a WFS JSON layout through validation and adaptation, then confirm the framebuffer matches the direct R1 scene byte-for-byte. The canonical R1 feature matrix and generated font assets are shared by firmware and browser validation.
