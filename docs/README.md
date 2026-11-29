@@ -291,7 +291,7 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 - Web preview dùng DOM/CSS, SVG cho analog/shape, Canvas 2D cho wave và browser font/layout cho text.
 
-- Firmware có WFS parsing/validation và storage primitives, nhưng chưa có scene renderer, Design Runtime, GC9A01 rendering path hoặc Web-vs-native golden framebuffer suite.
+- Firmware có WFS parsing/validation, storage primitives và R1 raster core mức primitive (tile fill, RGB565, rectangle/circle, 5×7 glyph); chưa có scene renderer, Design Runtime, GC9A01 rendering path hoặc Web-vs-native golden framebuffer suite.
 
 - Do đó rendering parity hiện là NOT IMPLEMENTED.
 
@@ -302,7 +302,7 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 ### Roadmap
 
 1. R0 — source audit: SOURCE-INSPECTED.
-2. R1 — semantics baseline đã được ghi trong Rendering Specification: coordinate rounding, clipping, z-order, opaque RGB565, rectangle/circle rules và WFS Mono 5x7 v1 metrics. Rasterizer, font asset, exporter/validator feature matrix và golden tests còn pending: IN PROGRESS.
+2. R1 — semantics baseline đã được ghi; bounded C++ tile primitives và glyph rasterizer đã có source, đăng ký ESP-IDF và strict host + ASan/UBSan tests PASS. Font table, text layout, scene ordering, exporter/validator feature matrix và golden framebuffer fixtures còn pending: IN PROGRESS.
 3. R2 — prototype native + WASM chỉ với subset R1, kiểm tra framebuffer byte-for-byte và đo chi phí: NOT STARTED.
 4. R3 — quyết định shared core/fallback dựa trên số đo; mở rộng ảnh, alpha, rotation, arcs và effects theo từng feature gate: NOT STARTED.
 5. R4 — Web preview migration sau khi R2/R3 chứng minh hướng đi phù hợp: NOT STARTED.
