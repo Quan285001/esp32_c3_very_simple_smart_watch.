@@ -69,9 +69,9 @@ test('R1 compatibility rejects dynamic bindings and unsupported text', () => {
   assert.ok(compatibility.validateR1Design(design).some(x => x.includes('single-line')));
 });
 
-test('R1 compatibility rejects JSON-escaped text characters', () => {
+test('R1 compatibility rejects decoded control characters', () => {
   const design = validDesign();
-  design.objects[1].text = 'quote " and slash \\';
+  design.objects[1].text = 'A\\u0001B';
   assert.ok(compatibility.validateR1Design(design).some(x => x.includes('single-line')));
 });
 
