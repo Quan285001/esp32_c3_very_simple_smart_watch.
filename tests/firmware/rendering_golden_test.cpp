@@ -35,7 +35,7 @@ int main() {
         kCanvasWidth, kCanvasHeight, kCanvasWidth};
     RenderError wfs_render_error = RenderError::kInvalidObjectType;
     assert(test::draw_wfs_r1_golden_scene(wfs_tile, &wfs_render_error) ==
-           wfs::v1::LayoutError::kOk);
+           watch::wfs::v1::LayoutError::kOk);
     assert(wfs_render_error == RenderError::kOk);
     assert(wfs_framebuffer == framebuffer);
 

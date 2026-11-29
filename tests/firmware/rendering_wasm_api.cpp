@@ -28,7 +28,7 @@ extern "C" uint32_t render_wfs_r1_golden_scene() {
         kCanvasWidth, kCanvasHeight, kCanvasWidth};
     RenderError render_error = RenderError::kInvalidObjectType;
     if (test::draw_wfs_r1_golden_scene(tile, &render_error) !=
-            wfs::v1::LayoutError::kOk ||
+            watch::wfs::v1::LayoutError::kOk ||
         render_error != RenderError::kOk) {
         return 0U;
     }
