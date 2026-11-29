@@ -1,3 +1,5 @@
+> Project-wide architecture map: [Project Technical Handbook](../handbook/index.html). Detailed rendering parity reference: [Rendering Engineering Reference](../handbook/RENDERING.md).
+
 # WFS v1 frontend audit — Phase 0
 
 Status: **FRONTEND SOURCE MAPPING + WFS1 ENVELOPE/MANIFEST/LAYOUT VALIDATORS + STREAMING PACKAGE VERIFY IMPLEMENTED; POSIX/VFS SOURCE AND STAGING WRITER IMPLEMENTED; LITTLEFS MOUNT, STORAGE LIFECYCLE, BLE/APPLY AND HARDWARE VALIDATION PENDING.**
@@ -613,4 +615,4 @@ This audit is separate from WFS package correctness. A valid WFS1 package does n
 
 WFS v1 package parsing and semantic validation are implemented to the recorded gates. Rendering the validated layout is **NOT IMPLEMENTED**. BLE transfer/apply and hardware rendering remain separate pending integration tasks. Do not describe the package pipeline as end-to-end watch-face synchronization.
 
-The visual parity requirement, preferred shared C/C++ core prototype, fallback conformance approach, test strategy and revised gates are defined in `docs/RENDERING_PARITY_PLAN.md`.
+The visual parity requirement, preferred shared C/C++ core prototype, fallback conformance approach, test strategy and revised gates are defined in `docs/handbook/RENDERING.md`.
