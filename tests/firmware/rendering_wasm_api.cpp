@@ -5,7 +5,6 @@
 
 namespace {
 
-watch::rendering::TileView golden_tile();
 uint16_t framebuffer[watch::rendering::kCanvasWidth *
                      watch::rendering::kCanvasHeight]{};
 

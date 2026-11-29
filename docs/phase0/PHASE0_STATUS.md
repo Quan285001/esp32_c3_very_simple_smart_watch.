@@ -588,7 +588,7 @@ Evidence:
 
 ## Rendering R1 semantics baseline — 2026-11-29
 
-**IN PROGRESS — R1 primitive source implemented; host CI PASS; ESP-IDF build pending.**
+**IN PROGRESS — R1 primitives, text layout, scene composition and bundled font implemented; host CI PASS; native/WASM parity workflow in progress.**
 
 `docs/handbook/RENDERING.md` now defines deterministic R1 rules for:
 - 240×240 coordinates, round-half-away-from-zero, half-open rectangle bounds and circular-aperture pixel-center clipping;
@@ -597,4 +597,4 @@ Evidence:
 - filled axis-aligned rectangles, filled circles and fixed bitmap text;
 - WFS Mono 5x7 v1 metrics: printable ASCII U+0020–U+007E, 5×7 glyphs, 6-pixel advance, 8-pixel line height, integer scales 1–4 and explicit alignment.
 
-The C++ raster core now provides caller-owned tile initialization, circular-aperture clipping, RGB888→RGB565 conversion, filled rectangle/circle and 5×7 bitmap glyph drawing. It is registered in the ESP-IDF component and the strict host + ASan/UBSan workflow passed in [run 46287528361](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287528361). The ESP-IDF build including these files is still running at this snapshot. The proposed font source is Adafruit GFX classic 5x7 ASCII under BSD 3-Clause; only the font data is a candidate, no Adafruit GFX runtime dependency is selected. The converted project font table is not yet committed or hash-pinned. R1 still needs text layout, scene ordering, exporter/validator feature-matrix enforcement and golden test scenes before acceptance. R2 native/WASM parity has not started.
+The C++ raster core now provides caller-owned tile initialization, circular-aperture clipping, RGB888→RGB565 conversion, filled rectangle/circle, 5×7 glyph drawing, multiline ASCII text layout and bounded z-ordered scene composition. The production font is stored as a 665-byte canonical binary and generated into firmware/browser tables; SHA-256 is `e5d8046aa2059f42632c20175d1adae984a83ff8c48494c0108114025ec3441e`. It is converted from Adafruit ST7565-LCD's public-domain 5×7 font data, with no runtime library dependency. The native deterministic R1 scene using this font now has golden SHA-256 `5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777` over little-endian RGB565 bytes. Host strict + ASan/UBSan tests passed in [run 46290570869](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46290570869). A first native/WASM parity workflow is in progress; R1 still needs WFS layout-to-scene integration, exporter/validator feature-matrix enforcement and more golden cases.

@@ -16,7 +16,8 @@ Project-owned deterministic rasterization core for the shared WebAssembly/native
 - compact caller-owned scene records for filled rectangles, filled circles and text, composed in ascending z-index with stable source-order ties;
 - fixed 128-object maximum and a 128-bit stack ordering workspace; no heap allocation;
 - full-scene structural preflight before the destination tile is initialized or drawn;
-- deterministic native full-frame test scene with a little-endian RGB565 SHA-256 golden hash.
+- deterministic native full-frame test scene using the production font, pinned to SHA-256 `5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777` over little-endian RGB565 bytes;
+- shared golden-scene helper used by native and Emscripten/WASM verification.
 - validation is completed before drawing text, so malformed input does not leave a partially rendered string;
 - tile bounds, stride and invalid-geometry checks.
 

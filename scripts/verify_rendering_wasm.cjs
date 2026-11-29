@@ -16,5 +16,7 @@ const createModule = require(modulePath);
   assert.equal(byteLength, 240 * 240 * 2, 'unexpected RGB565 framebuffer byte length');
   const bytes = Buffer.from(module.HEAPU8.subarray(pointer, pointer + byteLength));
   const digest = crypto.createHash('sha256').update(bytes).digest('hex');
-  process.stdout.write('WASM_R1_FRAMEBUFFER_SHA256=' + digest + '\n');
+  const expected = '5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777';
+  assert.equal(digest, expected, 'native/WASM R1 RGB565 framebuffer differs');
+  process.stdout.write('WASM_R1_FRAMEBUFFER_SHA256=' + digest + '\\n');
 })();

@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 
 using namespace watch::rendering;
 
@@ -40,10 +41,12 @@ int main() {
         EVP_sha256(), nullptr);
     assert(digest_ok == 1 && digest_length == 32U);
 
-    std::printf("R1_FRAMEBUFFER_SHA256=");
+    char actual_hash[65]{};
     for (unsigned int i = 0; i < digest_length; ++i) {
-        std::printf("%02x", digest[i]);
+        std::snprintf(actual_hash + i * 2U, 3U, "%02x", digest[i]);
     }
-    std::printf("\n");
+    static constexpr char kExpectedHash[] = "5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777";
+    assert(std::strcmp(actual_hash, kExpectedHash) == 0);
+    std::printf("R1_FRAMEBUFFER_SHA256=%s\\n", actual_hash);
     return 0;
 }
