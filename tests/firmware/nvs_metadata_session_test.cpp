@@ -208,6 +208,14 @@ int main() {
         assert(session.save(&second, &store_error) ==
                NvsMetadataSessionError::kOk);
 
+        MetadataCandidateSet candidates{};
+        assert(session.load_candidates(&candidates, &store_error) ==
+               NvsMetadataSessionError::kOk);
+        assert(store_error == MetadataStoreError::kOk);
+        assert(candidates.count == 2U);
+        assert(candidates.records[0].generation == 1U);
+        assert(candidates.records[1].generation == 0U);
+
         assert(session.load(&selected, &load_result, &store_error) ==
                NvsMetadataSessionError::kOk);
         assert(selected.generation == 1U);
