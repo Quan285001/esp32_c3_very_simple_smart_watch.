@@ -561,12 +561,12 @@ private:
                     bit=1U<<13;
                     Span value{}; char atlas[65]{};
                     if (!parser_.ascii_string(&value,atlas,sizeof(atlas))) return LayoutError::kExpectedString;
-                    if (atlas[0] != '\\0') return LayoutError::kUnsupportedProperty;
+                    if (atlas[0] != '\0') return LayoutError::kUnsupportedProperty;
                 } else if (std::strcmp(key,"glyphFallback")==0) {
                     bit=1U<<14;
                     Span value{}; char fallback[40]{};
                     if (!parser_.ascii_string(&value,fallback,sizeof(fallback))) return LayoutError::kExpectedString;
-                    if (fallback[0] != '\\0' && std::strcmp(fallback,"compatibility-error")!=0)
+                    if (fallback[0] != '\0' && std::strcmp(fallback,"compatibility-error")!=0)
                         return LayoutError::kUnsupportedProperty;
                 } else {
                     // Remaining schema-shaped nested properties are syntax checked
