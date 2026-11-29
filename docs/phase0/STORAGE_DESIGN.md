@@ -1,6 +1,6 @@
 # Storage design — WFS package staging and face slots
 
-Status: **MOUNT ADAPTER IMPLEMENTED / CI BUILD PENDING / PARTITION + TARGET RUNTIME BLOCKED**
+Status: **MOUNT ADAPTER IMPLEMENTED / METADATA CODEC IMPLEMENTED / CI VERIFICATION IN PROGRESS / PARTITION + TARGET RUNTIME BLOCKED**
 
 Repository: `Quan285001/esp32_c3_very_simple_smart_watch.`  
 Branch: `firmware/phase0-foundation`  
@@ -33,6 +33,30 @@ Added `main/storage/littlefs_volume.h/.cpp` and registered the source in `main/C
 
 This is only a mount lifecycle wrapper. No partition label, partition table, boot integration, staging path, file recovery or automatic formatting is added. The module's state is intended for serialized startup/storage-manager calls; concurrent calls are not yet synchronized. CI build and target runtime remain pending.
 
+
+## 1.2 Active-face metadata record codec
+
+Added `main/storage/active_face_metadata.h/.cpp` with a fixed, versioned 308-byte encoding. The in-memory C++ structure is never written directly to NVS.
+
+| Byte range | Size | Field |
+|---|---:|---|
+| 0–3 | 4 | Magic `WFM1` |
+| 4–5 | 2 | Format version, little-endian (currently 1) |
+| 6–7 | 2 | Encoded record size, little-endian (308) |
+| 8–11 | 4 | Generation counter, little-endian |
+| 12 | 1 | Active slot: 0 = A, 1 = B |
+| 13 | 1 | Reserved, must be zero |
+| 14–15 | 2 | UTF-8 design-ID byte length, little-endian |
+| 16–271 | 256 | Design ID bytes, zero-padded |
+| 272–303 | 32 | Verified WFS package SHA-256 |
+| 304–307 | 4 | CRC-32/IEEE over bytes 0–303 |
+
+- Design IDs are stored as decoded UTF-8 bytes. The 256-byte limit covers up to 64 Unicode code points at four bytes each, matching the manifest validator's 64-code-point limit.
+- The decoder requires the exact record length, known magic/version, valid slot, zero reserved/padding bytes, valid UTF-8, and matching CRC. Its output is cleared on failure.
+- Generation ordering uses 32-bit serial-number arithmetic. A counter wrapping from `0xffffffff` to `0` is handled; a difference of exactly `0x80000000` is ambiguous and rejected.
+- Two records with the same generation are accepted only if all logical fields match. Conflicting equal-generation records are rejected instead of guessing.
+- CRC detects accidental corruption; it is not authentication. Package authenticity/integrity remains the responsibility of the WFS package verification path.
+- This slice implements only the portable record codec and selection helper. It does **not** write NVS, create two NVS keys, decide commit order, select a valid face file, or prove power-loss recovery. Those require a separate persistence adapter and fault-injection tests.
 
 ## 2. Required invariants
 
