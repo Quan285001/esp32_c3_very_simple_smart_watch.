@@ -232,7 +232,7 @@ void test_data_binding_format_tokens() {
     bad = digital;
     bad.replace(bad.find("HH:mm:ss"), 8, "HH:mm:ss\\n");
     assert(validate(base("[" + bad + "]"), kManifestCapabilityClockDigital) ==
-           LayoutError::kUnsupportedProperty);
+           LayoutError::kExpectedString);
 
     const std::string date =
         "{\"id\":\"date\",\"type\":\"date\",\"name\":\"Date\","
