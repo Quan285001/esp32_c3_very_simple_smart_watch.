@@ -173,7 +173,7 @@ void test_decode_rejects_malformed_records_and_clears_output() {
 
     assert(encode_active_face_metadata(&input, bytes, sizeof(bytes)) ==
            MetadataCodecError::kOk);
-    bytes[200] ^= 0x40;
+    bytes[280] ^= 0x40;
     assert(decode_active_face_metadata(bytes, sizeof(bytes), &output) ==
            MetadataCodecError::kCrcMismatch);
     assert(output.generation == 0 && output.design_id[0] == '\0');
