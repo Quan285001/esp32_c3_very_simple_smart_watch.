@@ -323,3 +323,17 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 - Host workflow run [46232466217](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232466217) passed package-reader, manifest-validator and JSON syntax suites under C++17 strict warnings.
 - ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build including the manifest validator passed on run [46232233451](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46232233451).
 - **Not yet done:** wire the validator into transfer/verify/apply flow; add the ESP-IDF SHA-256 callback; parse and validate layout semantics and object-to-asset references; verify required capabilities against actual layout objects; measure target stack/scratch/CPU/heap; storage integration and hardware tests. No physical board behavior is claimed.
+
+## P0-D Gate D — WFS1 layout structural validation (2026-11-29)
+
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING / TARGET MEASUREMENTS BLOCKED.**
+- Added `main/wfs/wfs1_layout_validator.h/.cpp`. It consumes the already validated `PackageView` and `ManifestView`; it is not yet called by the transfer or apply flow.
+- Enforces the 240×240 circular canvas profile, root required fields, manifest/layout identity agreement (`designId` and `name`), profile match, the eight upload-supported object types, object count and caller-provided scratch capacity.
+- Checks unique object IDs, required transforms and supported transform bounds (finite x/y/width/height, rotation 0, opacity 1, top-left anchor), object-level field allowlist, selected type-specific field rules, weather fields and condition capability.
+- Image objects must resolve their package `assetId` to a validated manifest asset record. Multiple image objects may reuse one record; every manifest asset must be referenced at least once. The actual capability bitset derived from objects must exactly equal manifest `requiredCapabilities`.
+- `LayoutObjectView` stores offsets into the original layout byte span, object type and resolved asset index; no layout strings or full object copies are retained. Caller-owned workspace and package bytes must outlive `LayoutView`.
+- Host tests cover valid empty/text/image/weather/digital/date/shape/wave layouts, duplicate IDs and keys, invalid canvas/transforms, unknown fields/types, wrong manifest identity, type-specific required fields, image references/dedup/unused assets, capability mismatches, object/scratch limits and depth rejection.
+- Strict host + AddressSanitizer + UndefinedBehaviorSanitizer run [46237199584](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199584) passed on source snapshot `e2b3228b0aca2359d044da9decc778c7ec918982`.
+- **Boundary still open:** this is the structural gate, not the complete renderer-property schema. Nested `style`, `textStyle`, `handConfig`, `renderHints`, full `waveConfig` ranges and data-format token rules still need exact semantic checks. The validator is not yet connected to a package-level Verify function, mbedTLS callback, BLE, storage or apply path.
+- ESP-IDF build run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504) was still running when this note was written. No target memory/stack/CPU measurements or physical-board tests are claimed.
+
