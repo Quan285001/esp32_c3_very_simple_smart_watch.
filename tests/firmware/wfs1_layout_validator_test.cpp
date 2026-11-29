@@ -133,7 +133,7 @@ void test_image_reference_and_asset_usage() {
 void test_capability_and_type_specific_fields() {
     const std::string weather =
         "{\"id\":\"weather\",\"type\":\"weather\",\"name\":\"Weather\","
-        "\"weatherFields\":[\"temperature\",\"condition\"],\"dataBinding\":{\"source\":\"temperature\",\"format\":\"0.0 °C\"},"
+        "\"weatherFields\":[\"temperature\",\"condition\"],\"dataBinding\":{\"source\":\"temperature\",\"format\":\"0.0 C\"},"
         "\"transform\":{\"x\":0,\"y\":0,\"width\":80,\"height\":30}}";
     assert(validate(base("[" + weather + "]"),
                     kManifestCapabilityWeatherTemperature |
