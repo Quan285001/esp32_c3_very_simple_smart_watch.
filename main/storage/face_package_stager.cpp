@@ -33,6 +33,35 @@ bool remove_if_present(const char* path) {
     return errno == ENOENT;
 }
 
+bool valid_slot_path(const char* path, bool allow_empty) {
+    if (path == nullptr) return false;
+    if (allow_empty && path[0] == '\\0') return true;
+    if (path[0] != '/') return false;
+    for (size_t i = 0; i < kFaceSlotPathCapacity; ++i) {
+        if (path[i] == '\\0') return i > 1U;
+        if (path[i] == '\\\\' || path[i] == '\\n' || path[i] == '\\r') {
+            return false;
+        }
+    }
+    return false;
+}
+
+bool valid_resolved_paths(const FaceSlotPaths& paths) {
+    if (paths.target_slot > 1U ||
+        !valid_slot_path(paths.inactive_path, false) ||
+        !valid_slot_path(paths.staging_path, false) ||
+        !valid_slot_path(paths.active_path, true)) {
+        return false;
+    }
+    if (std::strcmp(paths.inactive_path, paths.staging_path) == 0 ||
+        (paths.active_path[0] != '\\0' &&
+         (std::strcmp(paths.active_path, paths.inactive_path) == 0 ||
+          std::strcmp(paths.active_path, paths.staging_path) == 0))) {
+        return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 FaceSlotPathError resolve_face_slot_paths(
