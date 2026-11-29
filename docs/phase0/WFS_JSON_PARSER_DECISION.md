@@ -139,3 +139,4 @@ The first layout structural pass is implemented in `main/wfs/wfs1_layout_validat
 
 This is not yet the final firmware layout contract. Nested style/text/hand/render-hint/wave fields and the complete frontend compatibility numeric/string rules remain unvalidated. Do not connect this validator to BLE apply or storage until that nested-property gate and the package-level orchestration function are complete. ESP-IDF build for the latest combined source was still running at the time of this update; target stack/heap/CPU measurements remain blocked without the board.
 
+ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build with `wfs1_layout_validator.cpp` passed on run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504), source snapshot `e2b3228b0aca2359d044da9decc778c7ec918982`. This verifies compile/link only, not runtime stack, heap or CPU cost.
