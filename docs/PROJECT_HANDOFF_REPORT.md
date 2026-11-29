@@ -2007,7 +2007,7 @@ Do not add an embedded JavaScript engine merely to achieve visual parity. Keep w
 
 ## Revised execution order
 
-1. Complete R0 source audit (recorded in `docs/RENDERING_PARITY_PLAN.md`).
+1. Complete R0 source audit (recorded in `docs/handbook/RENDERING.md`).
 2. R1: define the versioned Rendering Specification and feature support matrix across editor, schema, WFS1 exporter, firmware validator and renderer.
 3. R2: build a small shared-core feasibility prototype and compare deterministic RGB565 output; make an evidence-based adopt/fallback decision.
 4. R3: implement primitives, shared bitmap font assets, image sampling and exact alpha/color rules for the approved subset.
