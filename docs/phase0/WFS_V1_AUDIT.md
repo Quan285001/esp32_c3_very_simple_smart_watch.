@@ -505,3 +505,12 @@ The firmware now validates the four schema fields in `renderHints`. `preferredUp
 The firmware now parses analog hand configuration and each nested hand object. It validates length (0–100), width (0.25–16), tail (0–50), optional #RRGGBB colors and boolean visibility. Center radius is 0.5–12, center color is #RRGGBB, and outer-ring/hour-tick flags are booleans. Non-empty handConfig is analog-clock-only; an empty object remains compatible on other types, matching the frontend's `Object.keys()` check. Unknown/duplicate fields are rejected.
 
 Host strict + ASan/UBSan run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed. ESP-IDF build [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) was in progress at this update.
+
+
+### 8.13. Clock mode and text payload validation — implementation committed, CI pending
+
+The layout validator now reads `clockMode`, `timeFormat`, `showSeconds` and `showAmPm` instead of treating them as opaque values. The accepted clock mode must match the selected analog/digital element; hybrid mode is not supported by this firmware profile. Time format is restricted to 12h/24h. Seconds and AM/PM flags must be booleans and are digital-clock-only. AM/PM true requires 12h; explicitly hiding AM/PM in 12h mode is rejected, matching `WfsDeviceCompatibility.errors()`.
+
+The `text` field now checks decoded JSON string content: at most 256 printable ASCII characters. Escaped printable ASCII is accepted; control characters and non-ASCII code points are rejected.
+
+Adversarial tests were added for mismatched/hybrid clock modes, invalid/missing time format, AM/PM combinations, wrong element type, 256/257-character text, non-ASCII/control content and escaped printable text. Source commit [9bd4dad](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/9bd4dad0298add9272ad75314db073a478e90ca0); test commit [ec47eb1](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/ec47eb1728795ae54aa2e2eb3cb09ba19cee48ad). CI verification is still pending; do not treat this gate as passed yet.
