@@ -1790,3 +1790,8 @@ The earlier file inventory snapshot listed 66 tracked files. Three new layout-va
 
 Firmware no longer treats `waveConfig` as an opaque JSON value. It now validates the exact supported key allowlist, duplicate keys, integer/number/boolean types, numeric boundaries and #RRGGBB colors against the current frontend compatibility rules. Host run [46237877269](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237877269) passed all current host suites, including AddressSanitizer/UndefinedBehaviorSanitizer layout tests. ESP-IDF build for source snapshot `a4601c041ce5a3ba7876b41d048e23533e86240f` was still running when this note was written. Style/textStyle, handConfig, format-token and renderHints validation remain pending.
 
+
+
+## Gate D.2 handoff — dataBinding format checks
+
+Firmware `dataBinding` validation now retains and checks the optional format string. Digital-clock tokens are restricted to `HH`, `mm`, `ss`; date tokens to `YYYY`, `ddd`, `MMM`, `MM`, `DD`. Unsupported alphabetic tokens are rejected. Weather format behavior remains aligned with the frontend, while source/type pairing is enforced after object parsing. Host strict + ASan/UBSan run [46238463909](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46238463909) passed. ESP-IDF build run [46238346336](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46238346336) was still running when this update was written. `style`, `textStyle`, `handConfig` and `renderHints` remain open; no Verify/BLE/storage/apply integration or hardware testing is claimed.
