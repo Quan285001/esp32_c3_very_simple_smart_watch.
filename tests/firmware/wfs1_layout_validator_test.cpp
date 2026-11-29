@@ -362,7 +362,7 @@ void test_render_hints_semantics() {
            LayoutError::kUnsupportedProperty);
 
     bad = valid;
-    bad.replace(bad.find("\"requiresBitmap\":false"), 23,
+    bad.replace(bad.find("\"requiresBitmap\":false"), 22,
                 "\"requiresBitmap\":true");
     assert(validate(base("[" + bad + "]"), kManifestCapabilityTextBasic) ==
            LayoutError::kUnsupportedProperty);
