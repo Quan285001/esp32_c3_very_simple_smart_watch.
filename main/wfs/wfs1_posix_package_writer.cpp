@@ -34,6 +34,12 @@ PosixPackageWriterError init_posix_fd_package_writer(
     if ((flags & O_ACCMODE) == O_RDONLY) {
         return PosixPackageWriterError::kNotWritable;
     }
+    // pwrite() must honor the caller-supplied contiguous offset. Descriptors
+    // opened with O_APPEND can override positional-write semantics on some
+    // POSIX implementations, so reject them rather than risk corrupt offsets.
+    if ((flags & O_APPEND) != 0) {
+        return PosixPackageWriterError::kAppendModeUnsupported;
+    }
 
     writer->fd = fd;
     writer->expected_length = expected_length;
@@ -130,6 +136,7 @@ const char* posix_package_writer_error_name(PosixPackageWriterError error) {
         case PosixPackageWriterError::kNotRegularFile: return "not_regular_file";
         case PosixPackageWriterError::kDescriptorFlagsFailure: return "descriptor_flags_failure";
         case PosixPackageWriterError::kNotWritable: return "not_writable";
+        case PosixPackageWriterError::kAppendModeUnsupported: return "append_mode_unsupported";
         case PosixPackageWriterError::kFileNotEmpty: return "file_not_empty";
         case PosixPackageWriterError::kNullData: return "null_data";
         case PosixPackageWriterError::kZeroLengthChunk: return "zero_length_chunk";
