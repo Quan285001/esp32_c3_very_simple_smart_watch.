@@ -84,6 +84,8 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
             -Itests/firmware/stubs -Imain/storage \
+            main/storage/active_face_metadata.cpp \
+            main/storage/active_face_metadata_store.cpp \
             main/storage/nvs_active_face_metadata_backend.cpp \
             tests/firmware/nvs_active_face_metadata_backend_test.cpp \
             -o /tmp/nvs_active_face_metadata_backend_test
@@ -94,6 +96,8 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
             -fsanitize=address,undefined -fno-omit-frame-pointer \
             -Itests/firmware/stubs -Imain/storage \
+            main/storage/active_face_metadata.cpp \
+            main/storage/active_face_metadata_store.cpp \
             main/storage/nvs_active_face_metadata_backend.cpp \
             tests/firmware/nvs_active_face_metadata_backend_test.cpp \
             -o /tmp/nvs_active_face_metadata_backend_sanitized
