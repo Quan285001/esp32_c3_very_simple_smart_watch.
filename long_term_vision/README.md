@@ -1,6 +1,6 @@
 # Long-Term Vision
 
-Project-wide technical map: [Project Technical Handbook](../docs/handbook/index.html). Rendering engineering direction: [Rendering Reference](../docs/handbook/RENDERING.md).
+Project-wide technical map: [Project Technical Handbook](../docs/README.md). Rendering engineering direction: [Rendering Reference](../docs/handbook/RENDERING.md).
 
 This directory stores ideas and capabilities that may shape the project beyond the current implementation phase.
 
