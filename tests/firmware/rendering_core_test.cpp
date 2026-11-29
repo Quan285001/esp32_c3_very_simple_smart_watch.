@@ -214,7 +214,7 @@ void test_scene_composition_and_validation() {
     const RenderSceneView text_scene{
         0U, &text_object, 1U, text_bytes, 1U, glyph_table};
     assert(render_scene_tile(tile, text_scene) == RenderError::kOk);
-    assert(pixels[4U * 16U + 1U] == 0xffffU);
+    assert(pixels[12U * 16U + 9U] == 0xffffU);
 
     for (uint16_t& pixel : pixels) pixel = 0x7777U;
     text_object.text_offset = 1U;
