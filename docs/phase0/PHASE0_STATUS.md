@@ -326,7 +326,7 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 
 ## P0-D Gate D — WFS1 layout structural validation (2026-11-29)
 
-- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING / TARGET MEASUREMENTS BLOCKED.**
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PASS / TARGET MEASUREMENTS BLOCKED.**
 - Added `main/wfs/wfs1_layout_validator.h/.cpp`. It consumes the already validated `PackageView` and `ManifestView`; it is not yet called by the transfer or apply flow.
 - Enforces the 240×240 circular canvas profile, root required fields, manifest/layout identity agreement (`designId` and `name`), profile match, the eight upload-supported object types, object count and caller-provided scratch capacity.
 - Checks unique object IDs, required transforms and supported transform bounds (finite x/y/width/height, rotation 0, opacity 1, top-left anchor), object-level field allowlist, selected type-specific field rules, weather fields and condition capability.
@@ -335,6 +335,6 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 - Host tests cover valid empty/text/image/weather/digital/date/shape/wave layouts, duplicate IDs and keys, invalid canvas/transforms, unknown fields/types, wrong manifest identity, type-specific required fields, image references/dedup/unused assets, capability mismatches, object/scratch limits and depth rejection.
 - Strict host + AddressSanitizer + UndefinedBehaviorSanitizer run [46237199584](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199584) passed on source snapshot `e2b3228b0aca2359d044da9decc778c7ec918982`.
 - **Boundary still open:** this is the structural gate, not the complete renderer-property schema. Nested `style`, `textStyle`, `handConfig`, `renderHints`, full `waveConfig` ranges and data-format token rules still need exact semantic checks. The validator is not yet connected to a package-level Verify function, mbedTLS callback, BLE, storage or apply path.
-- ESP-IDF build run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504) was still running when this note was written. No target memory/stack/CPU measurements or physical-board tests are claimed.
+- ESP-IDF build run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504) passed for source snapshot `e2b3228b0aca2359d044da9decc778c7ec918982` (compile/link only). No target memory/stack/CPU measurements or physical-board tests are claimed.
 
 **Gate D build result update:** ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build passed with the layout validator registered in `main/CMakeLists.txt`; run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504), source snapshot `e2b3228b0aca2359d044da9decc778c7ec918982`. This is compile/link evidence only; target runtime resource use and physical behavior remain unverified.
