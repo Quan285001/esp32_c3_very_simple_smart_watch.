@@ -237,7 +237,10 @@ void test_asset_field_and_integrity_rejections() {
     mutate("bad offset", "\"offset\":0", "\"offset\":1", ManifestError::kInvalidOffset);
     mutate("bad asset hash", "c1aa0c589ca63fe0", "d1aa0c589ca63fe0", ManifestError::kHashMismatch);
     mutate("malformed asset hash", "c1aa0c589ca63fe0", "z1aa0c589ca63fe0", ManifestError::kInvalidHash);
-    mutate("bad layout hash", "layoutSha256", "layoutSha256", ManifestError::kOk); // placeholder
+    const std::string layout_hash = digest_hex(std::vector<uint8_t>(layout.begin(), layout.end()));
+    std::string wrong_layout_hash = layout_hash;
+    wrong_layout_hash[0] = wrong_layout_hash[0] == '0' ? '1' : '0';
+    mutate("bad layout hash", layout_hash, wrong_layout_hash, ManifestError::kHashMismatch);
 }
 
 void test_asset_count_scratch_and_range_rejections() {
@@ -256,22 +259,20 @@ void test_asset_count_scratch_and_range_rejections() {
     const size_t end = two.find("}]}", two.find("\"assets\""));
     assert(end != std::string::npos);
     two.insert(end + 1, second);
-    expect("duplicate asset id", two, layout, two_pixels, 2, ManifestError::kDuplicateAssetId);
+    std::string duplicate = two;
+    const size_t duplicate_id = duplicate.find("asset_two");
+    assert(duplicate_id != std::string::npos);
+    duplicate.replace(duplicate_id, 9, "asset_one");
+    expect("duplicate asset id", duplicate, layout, two_pixels, 2, ManifestError::kDuplicateAssetId);
 
     std::string overlap = two;
     const size_t offset = overlap.find("\"offset\":8");
     overlap.replace(offset, std::string("\"offset\":8").size(), "\"offset\":0");
-    // Give the second record a distinct ID so the offset check is reached.
-    const size_t second_id = overlap.find("asset_one", overlap.find("asset_one") + 1);
-    assert(second_id != std::string::npos);
-    overlap.replace(second_id, 9, "asset_two");
     expect("overlapping ranges", overlap, layout, two_pixels, 2, ManifestError::kInvalidOffset);
 
     std::string gap = two;
     const size_t gap_offset = gap.find("\"offset\":8");
     gap.replace(gap_offset, std::string("\"offset\":8").size(), "\"offset\":9");
-    const size_t gap_id = gap.find("asset_one", gap.find("asset_one") + 1);
-    gap.replace(gap_id, 9, "asset_two");
     expect("gap in asset region", gap, layout, two_pixels, 2, ManifestError::kInvalidOffset);
 }
 
