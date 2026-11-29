@@ -607,7 +607,7 @@
           result.push(prefix + 'only filled rectangles and circles are supported');
         }
         if (!isColor(style.fill) ||
-            (style.stroke !== undefined && style.stroke !== 'none') ||
+            (style.stroke !== undefined) ||
             Number(style.strokeWidth ?? 0) !== 0 ||
             Number(style.cornerRadius ?? 0) !== 0) {
           result.push(prefix + 'requires an opaque fill with no stroke or rounded corners');

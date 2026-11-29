@@ -61,7 +61,7 @@
         width <= 0 || height <= 0) return null;
 
     const source = String(text ?? '');
-    if (source.length > 256) return null;
+    if (source.length > metrics.maxCharacters) return null;
     for (let i = 0; i < source.length; i += 1) {
       const code = source.charCodeAt(i);
       if (code === 10) continue;
