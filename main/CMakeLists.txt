@@ -1,6 +1,7 @@
 idf_component_register(
     SRCS
         "app_main.cpp"
+        "rendering/rendering_core.cpp"
         "storage/littlefs_volume.cpp"
         "storage/boot_storage_coordinator.cpp"
         "storage/active_face_metadata.cpp"
