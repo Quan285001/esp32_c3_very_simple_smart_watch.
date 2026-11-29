@@ -418,6 +418,8 @@ Danh sách dưới đây là **đường dẫn trực tiếp tới từng file**
 | [`main/wfs/wfs1_package_reader.h`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_package_reader.h) | Khai báo package header, PackageView, hash callback và API reader. |
 | [`main/wfs/wfs1_manifest_validator.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_manifest_validator.cpp) | Kiểm tra ngữ nghĩa manifest, hash layout/asset, giới hạn và vùng dữ liệu asset. |
 | [`main/wfs/wfs1_manifest_validator.h`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_manifest_validator.h) | API, limits, asset views và caller-owned scratch cho manifest validator. |
+| [`main/wfs/wfs1_layout_validator.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_layout_validator.cpp) | Kiểm tra cấu trúc layout, object types, transform, asset references và capability parity. |
+| [`main/wfs/wfs1_layout_validator.h`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/main/wfs/wfs1_layout_validator.h) | API, limits, object views và caller-owned workspace cho layout validator. |
 
 ### Shared schemas
 
@@ -450,6 +452,7 @@ Danh sách dưới đây là **đường dẫn trực tiếp tới từng file**
 | [`tests/firmware/wfs1_json_validator_test.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_json_validator_test.cpp) | Kiểm thử cú pháp JSON, UTF-8, escape, số và giới hạn nesting. |
 | [`tests/firmware/wfs1_package_reader_test.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_package_reader_test.cpp) | Kiểm thử WFS1 envelope bằng golden packages và dữ liệu lỗi. |
 | [`tests/firmware/wfs1_manifest_validator_test.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_manifest_validator_test.cpp) | Kiểm thử manifest, asset metadata, hash, offset và dữ liệu lỗi. |
+| [`tests/firmware/wfs1_layout_validator_test.cpp`](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./blob/firmware/phase0-foundation/tests/firmware/wfs1_layout_validator_test.cpp) | Kiểm thử layout, object types, transform, asset references và sanitizer. |
 
 ### Frontend tests, helpers và fixture generators
 
@@ -1779,7 +1782,7 @@ The firmware validator checks the root/canvas contract, profile and manifest ide
 
 Host CI run [46237199584](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199584) passed package-reader, manifest, layout and JSON syntax suites, including layout AddressSanitizer/UndefinedBehaviorSanitizer execution.
 
-**Important boundary:** this is only the first structural pass. Nested style/text/hand/render-hint/wave constraints and full frontend compatibility semantics remain to be implemented. The package-level Verify orchestrator, ESP-IDF mbedTLS callback, target resource measurements, BLE/storage/apply and physical hardware validation remain pending. The ESP-IDF build run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504) was still running when this handoff note was written.
+**Important boundary:** this is only the first structural pass. Nested style/text/hand/render-hint/wave constraints and full frontend compatibility semantics remain to be implemented. The package-level Verify orchestrator, ESP-IDF mbedTLS callback, target resource measurements, BLE/storage/apply and physical hardware validation remain pending. ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 build also passed on run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504), source snapshot `e2b3228b0aca2359d044da9decc778c7ec918982` (compile/link only).
 
-The earlier file inventory snapshot listed 66 tracked files. Three new layout-validator files bring the expected tracked-file count to 69 at this snapshot; the handoff link inventory still needs a dedicated refresh before that count is treated as independently verified.
+The earlier file inventory snapshot listed 66 tracked files. Three new layout-validator files bring the tracked-file count to 69. A recursive Git tree check at commit `5591cb95a10909b139336959fee6d9018f21e6c2` confirmed 69 tracked files with no truncation.
 
