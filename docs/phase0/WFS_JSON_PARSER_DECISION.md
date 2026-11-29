@@ -50,7 +50,7 @@ Host tests pass with strict compiler warnings; ESP-IDF build passes; no heap all
 
 ## Gate A — JSON syntax validator implementation — 2026-11-29
 
-Status: **IMPLEMENTED / INITIAL HOST TEST PASS / GOLDEN-PACKAGE INTEGRATION IN PROGRESS**.
+Status: **IMPLEMENTED / HOST TEST PASS / GOLDEN-PACKAGE INTEGRATION PASS / ESP-IDF BUILD PENDING**.
 
 Files:
 - `main/wfs/wfs1_json_validator.h`
