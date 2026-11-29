@@ -526,15 +526,13 @@ private:
         }
         if ((seen & 0x0fU) != 0x0fU) return LayoutError::kMissingField;
         current_transform_ = TransformCapture{};
-        if (!rounded_int16(x, &current_transform_.x) ||
-            !rounded_int16(y, &current_transform_.y) ||
-            !rounded_int16(width, &current_transform_.width) ||
-            !rounded_int16(height, &current_transform_.height) ||
-            !rounded_int16(z_index, &current_transform_.z_index) ||
-            current_transform_.width <= 0 || current_transform_.height <= 0) {
-            return LayoutError::kInvalidTransform;
-        }
-        current_transform_.valid = true;
+        current_transform_.valid =
+            rounded_int16(x, &current_transform_.x) &&
+            rounded_int16(y, &current_transform_.y) &&
+            rounded_int16(width, &current_transform_.width) &&
+            rounded_int16(height, &current_transform_.height) &&
+            rounded_int16(z_index, &current_transform_.z_index) &&
+            current_transform_.width > 0 && current_transform_.height > 0;
         return LayoutError::kOk;
     }
 
