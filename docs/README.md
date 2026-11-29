@@ -154,7 +154,7 @@ Bản đồ dưới đây mô tả các khu vực chính. Luôn đối chiếu c
 
 - `main/app_main.cpp` owns the current ESP-IDF application startup path.
 
-- `main/wfs/` and `main/storage/` contain the implemented foundations described in later chapters.
+- `main/wfs/` and `main/storage/` contain WFS validation and storage foundations; `main/rendering/` contains the initial bounded tile raster core. These are separate implementation slices, not a complete watch runtime.
 
 [Repository root](../) · [Firmware component registration](../main/CMakeLists.txt) · [Frontend app source](../web/app.js)
 
