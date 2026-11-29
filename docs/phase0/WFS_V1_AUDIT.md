@@ -504,7 +504,7 @@ The firmware now validates the four schema fields in `renderHints`. `preferredUp
 
 The firmware now parses analog hand configuration and each nested hand object. It validates length (0–100), width (0.25–16), tail (0–50), optional #RRGGBB colors and boolean visibility. Center radius is 0.5–12, center color is #RRGGBB, and outer-ring/hour-tick flags are booleans. Non-empty handConfig is analog-clock-only; an empty object remains compatible on other types, matching the frontend's `Object.keys()` check. Unknown/duplicate fields are rejected.
 
-Host strict + ASan/UBSan run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed. ESP-IDF build [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) was in progress at this update.
+Host strict + ASan/UBSan run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed. ESP-IDF build [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) completed successfully for the D.5/D.6 source snapshot; this is compile/link evidence only.
 
 
 ### 8.13. Clock mode and text payload validation — implementation committed, CI pending
