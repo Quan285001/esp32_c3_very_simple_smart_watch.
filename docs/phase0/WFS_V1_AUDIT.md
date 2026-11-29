@@ -6,7 +6,7 @@ Audited branch: firmware/phase0-foundation
 Audited source baseline: 75c9299f786e944680cce8eea165579c1bb472a8  
 Target profile in frontend: ESP32-C3 / GC9A01 / 240×240 / circular / RGB565.
 
-The frontend sources below are present in this repository. A C++ WFS1 envelope reader now exists and is host-tested; semantic JSON parsing, manifest asset-table validation and rendering are not implemented yet, so firmware-side element limits and runtime behavior cannot be confirmed.
+The frontend sources below are present in this repository. A C++ WFS1 envelope reader and bounded manifest/asset validator now exist and are host/build tested. Layout object semantics, runtime capability matching and rendering remain unimplemented, so firmware-side element limits and runtime behavior cannot yet be confirmed.
 
 ## 1. Source-of-truth map
 
@@ -358,7 +358,7 @@ Source evidence: `web/app.js` blob `c3970733618dae31ca8337d55ad6f4e7e8a3172a`, `
 
 **Important:** the C++ reader currently validates only the 64-byte envelope, payload length, header CRC32 and payload SHA-256. It exposes the manifest/layout/asset byte spans but does not parse the manifest, verify `layoutSha256`, check asset offsets/ranges/overlap, validate per-asset SHA-256, or correlate header asset count with the manifest. Those are explicitly pending; a valid envelope is not yet a semantically valid watch-face package.
 
-Next implementation unit: a bounded, allocation-controlled manifest parser/validator. Before selecting a JSON library, compare its allocation behavior and memory cost against the ESP32-C3 budget; do not introduce an unbounded DOM parser by default. The validator must reject duplicate asset IDs, unknown encodings/media types, zero or excessive dimensions, multiplication overflow in width×height×2, out-of-range/overlapping asset spans, incorrect per-asset hashes, incorrect layout hash, and header/manifest asset-count mismatch. It must also accept legitimate deduplicated object references to the same asset record.
+Gate B implementation is recorded in section 10. The next unit is bounded layout JSON/schema validation and image-object-to-manifest-asset reference resolution; keep it separate from manifest parsing and do not add a DOM parser by default. The validator must reject duplicate asset IDs, unknown encodings/media types, zero or excessive dimensions, multiplication overflow in width×height×2, out-of-range/overlapping asset spans, incorrect per-asset hashes, incorrect layout hash, and header/manifest asset-count mismatch. It must also accept legitimate deduplicated object references to the same asset record.
 
 
 ## 9. Gate A JSON syntax validator — 2026-11-29
