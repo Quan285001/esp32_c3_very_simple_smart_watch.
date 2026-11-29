@@ -1127,9 +1127,9 @@ Có thể copy nguyên phần dưới đây khi gửi hồ sơ cho AI khác:
 >
 > Build system chính thức là ESP-IDF CMake. Baseline hiện tại là ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 managed component. Đừng tự ý chuyển sang PlatformIO hoặc nâng framework nếu chưa có lý do và experiment.
 >
-> Dự án đang ở Phase 0, chưa phải đồng hồ hoàn chỉnh. Firmware hiện mới có app_main smoke test, board_config và WFS1 envelope reader. BLE, storage, manifest semantic parser, renderer, display runtime, time/weather và power management chưa được tích hợp.
+> Dự án đang ở Phase 0, chưa phải đồng hồ hoàn chỉnh. Firmware hiện có nền ESP-IDF + Arduino component, board_config, WFS1 envelope/JSON/manifest/layout validators, Package Verify streaming, mbedTLS SHA-256 adapter, POSIX/VFS package source và POSIX staging writer. LittleFS mới được ghim dependency và build/link; chưa mount hoặc tạo partition. Storage lifecycle, A/B slot manager, active-slot metadata, BLE transfer, apply/rollback, renderer/display runtime, time/weather và power management chưa được tích hợp hoàn chỉnh.
 >
-> Nhiệm vụ kế tiếp được ưu tiên là triển khai WFS1 Manifest Validator bounded/no-allocation theo `docs/phase0/WFS_JSON_PARSER_DECISION.md`, kiểm tra đầy đủ JSON syntax/Unicode/UTF-8/duplicate keys/depth/capacity, manifest fields, layout hash, asset bounds và asset hashes. Chia test thành syntax correctness, semantic correctness và adversarial/capacity gates. Nếu custom parser trở nên quá phức tạp hoặc khó kiểm chứng, hãy benchmark ArduinoJson 7 với memory cap làm fallback; không cố chấp với một lựa chọn.
+> Nhiệm vụ kế tiếp được ưu tiên là hoàn thiện storage lifecycle theo `docs/phase0/STORAGE_DESIGN.md`: kiểm tra CI cho writer hardening mới, thiết kế và kiểm thử staging trên host, metadata record/recovery, inactive-slot publication và fault injection. Không thêm mount/partition runtime cho tới khi flash size được đọc từ board; không giả định rename/NVS commit atomic nếu chưa có bằng chứng. Sau khi storage lifecycle vượt host/CI gates mới tích hợp BLE Stop-and-Wait.
 >
 > Không nhầm compile/link pass với hardware pass. Không khẳng định GPIO2/GPIO9 an toàn, SPI 40 MHz ổn định, driver đã chạy, Flash size đã biết hoặc partition đã chốt. Chủ dự án hiện chưa có board để test; tiếp tục host-side tests và CI cho các việc không phụ thuộc hardware. Trước lần flash đầu tiên, nhắc chủ dự án chạy `esptool --chip esp32c3 -p PORT flash-id`.
 >
@@ -1497,7 +1497,8 @@ Không kết luận kiểu “A nhẹ hơn B” nếu không chỉ rõ version, 
 
 1. docs/phase0/DISPLAY_BENCHMARK.md có đoạn lịch sử nói dependencies.lock bị .gitignore; trạng thái mới là lockfile đã commit và CI dùng nó. Khi chỉnh tài liệu display, sửa đoạn lịch sử hoặc ghi rõ snapshot cũ.
 2. MEMORY_BUDGET.md từng được nhắc trong trao đổi cũ nhưng không xuất hiện trong cây file branch đã rà soát ở snapshot d54aa629...; không được ghi là file hiện hữu cho đến khi kiểm tra lại.
-3. WFS_JSON_PARSER_DECISION.md là quyết định prototype, chưa phải parser source.
+3. `WFS_JSON_PARSER_DECISION.md` là hồ sơ quyết định parser và tiến độ các gate; parser/validators thực tế nằm trong `main/wfs/`.
+4. `STORAGE_DESIGN.md` là thiết kế storage baseline; không được hiểu là LittleFS mount, A/B manager hay power-loss recovery đã được triển khai.
 4. esp_lcd_gc9a01 probe ở nhánh thử nghiệm riêng; không phải dependency main branch.
 5. NimBLE, LittleFS runtime, NVS active-slot metadata, partition A/B, Wi-Fi weather client và renderer chưa được tích hợp trong main firmware chỉ vì chúng nằm trong kiến trúc mục tiêu hoặc dependency lock.
 6. web/glyph-atlas.js có trong repo nhưng chưa được nạp bởi index.html; không được coi là runtime feature đang hoạt động.
@@ -1548,9 +1549,9 @@ Tại snapshot d54aa62941d91b34ad36e1c01ae5f6d6e6246e7c, dependencies.lock có 2
 
 **Cách hiểu chính xác:**
 - Direct dependency được khai báo trong main/idf_component.yml là espressif/arduino-esp32 3.1.2; ESP-IDF version constraint là >=5.3, CI đang build với IDF 5.3.2.
-- Root main/CMakeLists.txt hiện chỉ khai báo REQUIRES arduino-esp32.
+- Root `main/CMakeLists.txt` hiện khai báo `REQUIRES arduino-esp32 mbedtls littlefs`.
 - Các entry còn lại là dependency được Component Manager resolve trong dependency graph; không được kết luận tất cả đều được link vào firmware binary hoặc API của chúng đã được gọi.
-- joltwallet/littlefs có mặt trong lock graph nhưng source hiện chưa có module mount/read/write LittleFS. Đây không phải bằng chứng A/B storage đã được triển khai.
+- `joltwallet/littlefs: 1.23.3` hiện là direct dependency trong `main/idf_component.yml`, được yêu cầu trong `main/CMakeLists.txt` và đã compile/link trong CI. Source hiện vẫn chưa có module mount/read/write LittleFS; đây không phải bằng chứng A/B storage đã được triển khai.
 - espressif/jsmn có mặt trong lock graph nhưng source hiện chưa có manifest parser sử dụng jsmn.
 - NimBLE không được khai báo như một direct dependency của main component hiện tại. Không ghi NimBLE là BLE stack đang chạy.
 - esp_lcd_gc9a01 2.0.4 thuộc probe ở nhánh experiment riêng, không có trong main dependencies.lock tại snapshot này.
