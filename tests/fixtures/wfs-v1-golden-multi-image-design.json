@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "designId": "golden-wfs1-multi-image-face",
+  "name": "WFS1 Golden Multiple Images",
+  "description": "Two deterministic RGB565 assets with a non-zero second offset.",
+  "deviceProfileId": "esp32-c3-gc9a01-240",
+  "canvas": {
+    "width": 240,
+    "height": 240,
+    "shape": "circle",
+    "backgroundColor": "#000000",
+    "clipToShape": true
+  },
+  "objects": [
+    {
+      "id": "sentinel_text",
+      "type": "text",
+      "name": "Ordering Sentinel",
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "x": 10, "y": 10, "width": 20, "height": 10,
+        "rotation": 0, "opacity": 1, "anchor": "top-left", "zIndex": -1
+      },
+      "text": "ASSET ORDER"
+    },
+    {
+      "id": "image_one",
+      "type": "image",
+      "name": "First 2x2 Image",
+      "visible": true,
+      "locked": false,
+      "assetId": "source_image_one",
+      "transform": {
+        "x": 100, "y": 100, "width": 2, "height": 2,
+        "rotation": 0, "opacity": 1, "anchor": "top-left", "zIndex": 0
+      }
+    },
+    {
+      "id": "image_two",
+      "type": "image",
+      "name": "Second 2x2 Image",
+      "visible": true,
+      "locked": false,
+      "assetId": "source_image_two",
+      "transform": {
+        "x": 104, "y": 100, "width": 2, "height": 2,
+        "rotation": 0, "opacity": 1, "anchor": "top-left", "zIndex": 1
+      }
+    }
+  ]
+}

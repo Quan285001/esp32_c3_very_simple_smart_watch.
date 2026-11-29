@@ -44,6 +44,10 @@ jobs:
           node --check web/device-compatibility.js
           node --check web/device-profile.js
 
+      - name: Generate the initial multi-image WFS1 fixture when absent
+        if: ${{ !hashFiles('tests/fixtures/wfs-v1-golden-multi-image.wfs') }}
+        run: node tests/tools/generate-wfs-v1-golden-multi-image.cjs --write
+
       - name: Run frontend regression tests
         run: node --test tests/frontend/*.test.cjs
 
