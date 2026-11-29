@@ -48,7 +48,7 @@ extern "C" void app_main(void) {
     ESP_LOGI(
         kTag,
         "Board config: %s, GC9A01=%dx%d RGB%d, SCLK=%d MOSI=%d MISO=%d "
-        "CS=%d DC=%d RST=%d BOOT=%d SPI_candidate=%u Hz",
+        "CS=%d DC=%d RST=%d BOOT=%d SPI_bringup=%u Hz",
         board::kModel,
         board::display::kWidth,
         board::display::kHeight,
