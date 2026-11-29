@@ -143,7 +143,7 @@ This section supersedes older line references and records the exact source snaps
 | `web/app.js` | same | L659–699 | `buildWfsPackage()` clones/serializes, validates schema, checks fixed raster profile, applies capability fallbacks and runs compatibility validation. |
 | `web/app.js` | same | L700–746 | Bottom image compositing, RGB565LE conversion, asset deduplication, manifest/layout/asset assembly, SHA-256 payload digest, 64-byte WFS1 header and header CRC32. |
 | `web/app.js` | same | L748–780 | Stop-and-wait chunk upload; 8-byte transfer/index prefix; up to 3 attempts; 8-second ACK wait; validates transfer ID, chunk index, status and cumulative byte count; then VERIFY and APPLY. |
-| `web/device-compatibility.js` | `6dd546db034514601bf48b65c47487c3b00ac481` | L8–27, L54–131, L132–139 | Eight accepted element types and chunk-size integer range 1–216. |
+| `web/device-compatibility.js` | `5dfc7c5cb5b931d3dad62446db6b6c5d547857a4` | L8–27, L54–131, L132–139 | Eight accepted element types and chunk-size integer range 1–216. |
 | `web/device-compatibility.js` | same | L61–114 | Default compatibility limits: 16 objects and 16,384 UTF-8 design JSON bytes; capability values can override these. |
 | `web/device-compatibility.js` | same | L127–209 | Element/property validation, finite transforms, x/y range -1024..2048, width/height (0,2048], rotation 0, opacity 1, top-left anchor, image capability and source-asset checks. |
 | `web/device-compatibility.js` | same | L211–343 | Font/style/data-binding/shape/glyph/wave compatibility rules. |
@@ -248,7 +248,7 @@ All 15 fields are required. Unknown fields are rejected for schema version 1. Th
 
 - The Web client validates the decoded CAPABILITIES object before exposing the connection as WFS v1 ready. A malformed response causes the WFS handshake to fail closed; the app may remain connected in legacy mode.
 - Package generation consumes negotiated `bw`, `bh`, `obj`, `assets`, `json`, `img`, `stage`, `el` and `wc` values directly. It no longer substitutes fallback values for missing or zero fields.
-- `tests/frontend/wfs-capabilities.test.cjs` covers valid image/no-image responses, explicit zero capacities, missing/unknown keys, type/range errors and contradictory cross-field combinations. It also checks that the runtime field list matches the checked-in JSON Schema.
+- `tests/fixtures/wfs-v1-capabilities.json` is the canonical valid CAPABILITIES response fixture. `tests/frontend/wfs-capabilities.test.cjs` (blob `afe9d0466ef259311191618cd5f13a6328acac4b`) loads this fixture and covers valid image/no-image responses, explicit zero capacities, missing/unknown keys, type/range errors and contradictory cross-field combinations. It also checks that the runtime field list matches the checked-in JSON Schema.
 - The JSON Schema is a checked-in contract artifact; the browser runtime uses the hand-written validator rather than loading a general-purpose JSON Schema engine. The test guards field-set parity, while behavior tests exercise the runtime validator. A full JSON Schema engine conformance test is not currently included.
 - This is a frontend contract definition, not evidence that firmware currently emits these fields. Firmware-side CAPABILITIES generation and C++/host cross-validation remain pending.
 
@@ -256,5 +256,10 @@ All 15 fields are required. Unknown fields are rejected for schema version 1. Th
 
 1. Freeze this schema as the WFS v1 handshake contract before implementing the firmware response.
 2. Add firmware-side capability construction from actual board/profile/storage/renderer limits; do not advertise unmeasured capacities.
-3. Add a shared golden CAPABILITIES JSON fixture and validate it with both the JS validator and the future C++ encoder/decoder tests.
+3. Reuse the canonical JSON fixture in future C++ tests to cross-check the firmware response against the JS validator.
 4. Add protocol tests for malformed UTF-8/JSON and the behavior when CAPABILITIES validation fails during handshake.
+
+
+### Latest CI correction
+
+The first CI attempt after adding the validator failed at JavaScript syntax checking because the module already had an `ELEMENT_CODES` mapping and the new validator declared a second constant with the same name. The new set was renamed to `CAPABILITY_ELEMENT_CODES`. The corrected source passed syntax checks and all 12 frontend tests on run [46213146038](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46213146038). A later change switched the tests to load the canonical JSON fixture; that follow-up run is tracked separately in Phase 0 status.
