@@ -6,7 +6,7 @@ Repository: `Quan285001/esp32_c3_very_simple_smart_watch.`
 Branch: `firmware/phase0-foundation`  
 Scope: local storage for WFS1 packages and active watch-face selection on ESP32-C3.
 
-This document defines the next implementation boundary. It does not claim that LittleFS is mounted, that a partition has been sized, or that power-loss behavior has been proven.
+This document defines the storage implementation boundary. The LittleFS mount adapter now has strict host + ASan/UBSan ownership tests, but it has not mounted a physical partition. No partition has been sized and no power-loss behavior has been proven.
 
 ## Security scope
 
