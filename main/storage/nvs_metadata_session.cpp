@@ -92,6 +92,23 @@ NvsMetadataSessionError NvsMetadataSession::load(
     return NvsMetadataSessionError::kOk;
 }
 
+NvsMetadataSessionError NvsMetadataSession::load_candidates(
+    MetadataCandidateSet* output,
+    MetadataStoreError* store_error) {
+    if (!handle_open_) return NvsMetadataSessionError::kNotStarted;
+    if (output == nullptr || store_error == nullptr) {
+        return NvsMetadataSessionError::kStoreFailed;
+    }
+
+    NvsActiveFaceMetadataBackend backend(handle_);
+    ActiveFaceMetadataStore store(&backend);
+    *store_error = store.load_candidates(output);
+    if (*store_error != MetadataStoreError::kOk) {
+        return NvsMetadataSessionError::kStoreFailed;
+    }
+    return NvsMetadataSessionError::kOk;
+}
+
 NvsMetadataSessionError NvsMetadataSession::save(
     const ActiveFaceMetadata* metadata,
     MetadataStoreError* store_error) {
