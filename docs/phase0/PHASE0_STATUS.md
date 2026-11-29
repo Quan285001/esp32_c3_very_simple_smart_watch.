@@ -6,9 +6,9 @@ Repository: Quan285001/esp32_c3_very_simple_smart_watch.
 
 Firmware is being developed from scratch in this repository. The old firmware repository is not a source dependency and must not be copied into this project.
 
-## Phase 0 storage design baseline
+## Phase 0 storage progress
 
-`STORAGE_DESIGN.md` defines the intended staging, inactive-slot publication, metadata commit and boot-recovery contract. It is a design baseline only; mount, partition, LittleFS runtime, A/B manager and power-loss behavior are not implemented or verified. Do not treat the design state machine as firmware behavior.
+`STORAGE_DESIGN.md` defines the staging, inactive-slot publication, metadata commit and boot-recovery contract. The first mount adapter now exists in `main/storage/littlefs_volume.h/.cpp` and is registered in the ESP-IDF component. It explicitly disables auto-format and does not choose a partition label or size. Its CI build is pending; no physical partition, LittleFS runtime, staging lifecycle, A/B manager or power-loss behavior is implemented or verified.
 
 ## Phase gates
 
