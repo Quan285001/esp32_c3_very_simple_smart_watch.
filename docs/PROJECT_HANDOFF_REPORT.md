@@ -1810,3 +1810,10 @@ A bounded firmware parser now checks `style` fields, colors, numeric limits and 
 ## Gate D.5/D.6 handoff — renderHints and handConfig
 
 Firmware now validates `renderHints` allowlisted keys and value types/ranges, rejecting unsupported antialias/bitmap requirements. `handConfig` is parsed field-by-field for hour/minute/second hand geometry, colors, visibility, center cap and ring/tick flags; non-empty handConfig is restricted to analog clocks. Host strict + ASan/UBSan run [46239855116](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239855116) passed. ESP-IDF build [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781) was still running when this update was written. Package Verify, mbedTLS callback, runtime resource measurements, BLE/storage/apply integration and physical-board tests remain pending.
+
+
+## Gate D.7 handoff — clock modes and text content
+
+The layout validator now parses `clockMode`, `timeFormat`, `showSeconds` and `showAmPm` with the same accepted clock pairings and AM/PM rules as the browser compatibility gate. It also validates decoded `text` content as no more than 256 printable ASCII characters while allowing JSON-escaped printable ASCII.
+
+Source: [9bd4dad](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/9bd4dad0298add9272ad75314db073a478e90ca0). Tests: [ec47eb1](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./commit/ec47eb1728795ae54aa2e2eb3cb09ba19cee48ad). The ESP-IDF build for D.5/D.6 completed successfully in run [46239795781](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46239795781). CI for D.7 has not yet been verified; host sanitizer/build status must remain pending until a run is observed. Package Verify orchestration, ESP-IDF SHA callback, target memory/stack/CPU measurements, BLE/storage/apply integration and hardware tests remain open.
