@@ -16,7 +16,7 @@ bool espidf_sha256(
     return mbedtls_sha256(data, length, output, 0) == 0;
 }
 
-bool espidf_sha256_range(
+PackageRangeHashError espidf_sha256_range(
     const PackageSource& source,
     uint64_t offset,
     size_t length,
@@ -25,12 +25,14 @@ bool espidf_sha256_range(
     size_t scratch_capacity,
     void* context) {
     (void)context;
-    if (digest == nullptr ||
-        (length != 0 && (scratch == nullptr || scratch_capacity == 0)) ||
-        offset > source.length ||
+    if (offset > source.length ||
         static_cast<uint64_t>(length) > source.length - offset) {
-        return false;
+        return PackageRangeHashError::kInvalidRange;
     }
+    if (length != 0 && (scratch == nullptr || scratch_capacity == 0)) {
+        return PackageRangeHashError::kScratchTooSmall;
+    }
+    if (digest == nullptr) return PackageRangeHashError::kHashFailure;
 
     mbedtls_sha256_context hash_context;
     mbedtls_sha256_init(&hash_context);
@@ -45,8 +47,8 @@ bool espidf_sha256_range(
         if (read_package_source(
                 source, offset + processed, scratch, chunk) !=
             PackageSourceError::kOk) {
-            ok = false;
-            break;
+            mbedtls_sha256_free(&hash_context);
+            return PackageRangeHashError::kReadFailure;
         }
         if (mbedtls_sha256_update(&hash_context, scratch, chunk) != 0) {
             ok = false;
@@ -59,7 +61,7 @@ bool espidf_sha256_range(
         ok = mbedtls_sha256_finish(&hash_context, digest) == 0;
     }
     mbedtls_sha256_free(&hash_context);
-    return ok;
+    return ok ? PackageRangeHashError::kOk : PackageRangeHashError::kHashFailure;
 }
 
 bool espidf_sha256_known_answer_test() {
@@ -97,7 +99,7 @@ bool espidf_sha256_known_answer_test() {
     uint8_t one_byte_scratch[1]{};
     return espidf_sha256_range(
                source, 0, sizeof(kInput), digest, one_byte_scratch,
-               sizeof(one_byte_scratch), nullptr) &&
+               sizeof(one_byte_scratch), nullptr) == PackageRangeHashError::kOk &&
            std::memcmp(digest, kExpectedAbcDigest, sizeof(digest)) == 0;
 }
 
