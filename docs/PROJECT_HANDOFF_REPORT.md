@@ -1584,3 +1584,45 @@ Danh sách dưới đây là inventory chính xác của branch tại snapshot n
 - long_term_vision/rendering/RENDER-001-shared-javascript-watch-face.md
 
 Tổng cộng tại snapshot: **60 file được Git track**. Đây là inventory source control, không phải danh sách mọi file sinh ra ở máy local hoặc mọi file trong các nhánh experiment.
+
+
+---
+
+# Current implementation update — 2026-11-29
+
+This addendum supersedes the older source snapshot for the files listed below. The original inventory and dependency analysis remain a historical snapshot; always inspect the current branch before acting.
+
+## Source hardening completed after the review of the four Phase 0 files
+
+Current source snapshot commit: `1d54a785285383dfdf50ef84efaa1820350b0bc7` on `firmware/phase0-foundation`.
+
+| File | Current change | Verification / remaining limit |
+|---|---|---|
+| `main/app_main.cpp` | Keeps the correct `void initArduino()` call; invokes `millis()` as a lightweight Arduino API smoke check; labels `vTaskSuspend()` as temporary Phase 0 behavior; logs the initial SPI bring-up frequency; documents the pinned 3.1.2 Bluetooth-memory policy. | Source/build verification pending in CI; no physical boot or runtime log yet. |
+| `main/wfs/wfs1_package_reader.cpp` | Replaces bit-at-a-time CRC32 with a compile-time 256-entry IEEE table; compares payload lengths after widening both sides to `uint64_t`. The table is read-only and introduces no runtime heap allocation. | CRC reference-vector and golden-package host tests are scheduled in CI; no ESP32 timing measurement yet. |
+| `main/wfs/wfs1_package_reader.h` | States that `PackageView` is non-owning and every pointer depends on the caller's input buffer; labels header `asset_count` as untrusted until manifest validation. | Documentation/source-level safety improvement; the future parser must enforce the rule. |
+| `main/include/board_config.h` | Compile-time validation now rejects GPIO12–GPIO17 (SPI0/1 flash pins), out-of-range pins and duplicate assignments. Documents strapping, JTAG, USB, UART and RGB LED multiplexing. Initial display bring-up SPI is 20 MHz; 40 MHz is deferred to a later benchmark. | Compile-time checks only. GPIO2/8/9 reset-time levels, wiring, USB/UART conflicts and actual SPI stability still require hardware. |
+| `tests/firmware/wfs1_package_reader_test.cpp` | Adds an independent bitwise CRC32 reference comparison over a deterministic 4,097-byte input, standard `123456789` vector and empty/null input cases. | Full host workflow must pass; the local isolated sanity harness is not a substitute for CI. |
+
+## Important pinned-version correction: Arduino-ESP32 3.1.2 BLE memory
+
+Do not apply newer Arduino core instructions blindly to the pinned 3.1.2 component.
+
+- In 3.1.2, `initArduino()` has signature `void initArduino()`; it provides no return status.
+- Its Bluetooth-memory release branch is guarded by `CONFIG_BT_ENABLED` and calls `btInUse()`.
+- The pinned 3.1.2 `cores/esp32/esp32-hal-bt.c` weak `btInUse()` implementation returns `true` by default on ESP32-C3, so the default policy retains BT memory unless another component overrides it.
+- The newer `esp32-hal-alloc-ble-mem.h` marker-header advice belongs to newer core revisions and is not present at the same path in the pinned 3.1.2 tree checked for this review.
+- Before enabling direct NimBLE or upgrading Arduino-ESP32, inspect the exact component source, resolved sdkconfig, symbol overrides and link output again.
+
+Pinned source:
+- https://github.com/espressif/arduino-esp32/blob/3.1.2/cores/esp32/esp32-hal-misc.c
+- https://github.com/espressif/arduino-esp32/blob/3.1.2/cores/esp32/esp32-hal-bt.c
+
+## Current verification state
+
+- Source changes are committed on `firmware/phase0-foundation`.
+- An isolated host sanity harness for the table-driven CRC algorithm and board GPIO constexpr checks passed with C++17 strict warnings. This is only a supplementary check; it did not execute the repository's complete golden-fixture host test suite.
+- GitHub Actions results for the repository's full host tests and ESP-IDF build have not yet been confirmed in this handoff snapshot. Do not mark CI PASS until the workflow result is inspected.
+- No hardware is connected. GPIO strapping, actual SPI transfers at 20 MHz, panel output, Arduino runtime startup, flash JEDEC capacity and BLE behavior remain BLOCKED / NOT TESTED.
+- The WFS1 manifest parser is still not implemented. The next functional gate remains Gate A syntax validation, then Gate B manifest semantics, then Gate C adversarial/capacity tests.
+
