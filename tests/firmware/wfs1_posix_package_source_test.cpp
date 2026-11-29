@@ -28,10 +28,12 @@ void test_regular_file_source_reads_exact_ranges() {
                fileno(file), &context, &source) == PosixFdSourceError::kOk);
     assert(source.length == sizeof(expected));
 
+    assert(lseek(fileno(file), 1, SEEK_SET) == 1);
     uint8_t actual[5]{};
     assert(read_package_source(source, 3, actual, sizeof(actual)) ==
            PackageSourceError::kOk);
     assert(std::memcmp(actual, expected + 3, sizeof(actual)) == 0);
+    assert(lseek(fileno(file), 0, SEEK_CUR) == 1);  // pread preserves file position.
 
     uint8_t tail[4]{};
     assert(read_package_source(
