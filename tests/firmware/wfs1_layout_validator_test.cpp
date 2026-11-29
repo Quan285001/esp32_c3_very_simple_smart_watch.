@@ -152,33 +152,33 @@ void test_capability_and_type_specific_fields() {
 
 void test_wave_config_ranges_and_types() {
     const std::string prefix =
-        "{\\"id\\":\\"wave1\\",\\"type\\":\\"wave\\",\\"name\\":\\"Wave\\","
-        "\\"transform\\":{\\"x\\":0,\\"y\\":0,\\"width\\":100,\\"height\\":40},"
-        "\\"waveConfig\\":";
+        "{\"id\":\"wave1\",\"type\":\"wave\",\"name\":\"Wave\","
+        "\"transform\":{\"x\":0,\"y\":0,\"width\":100,\"height\":40},"
+        "\"waveConfig\":";
     const std::string suffix = "}";
     const uint16_t capability = kManifestCapabilityWaveParametric;
 
     assert(validate(base("[" + prefix +
-        "{\\"lineCount\\":12,\\"segments\\":24,\\"updateMs\\":1000,"
-        "\\"speed\\":4,\\"amplitude\\":2,\\"phase\\":-6.2832,"
-        "\\"color\\":\\"#aAbB09\\",\\"highlightColor\\":\\"#FFFFFF\\",\\"animate\\":true}" +
+        "{\"lineCount\":12,\"segments\":24,\"updateMs\":1000,"
+        "\"speed\":4,\"amplitude\":2,\"phase\":-6.2832,"
+        "\"color\":\"#aAbB09\",\"highlightColor\":\"#FFFFFF\",\"animate\":true}" +
         suffix + "]"), capability) == LayoutError::kOk);
 
-    assert(validate(base("[" + prefix + "{\\"lineCount\\":1}" + suffix + "]"),
+    assert(validate(base("[" + prefix + "{\"lineCount\":1}" + suffix + "]"),
                     capability) == LayoutError::kUnsupportedProperty);
-    assert(validate(base("[" + prefix + "{\\"segments\\":24.0}" + suffix + "]"),
+    assert(validate(base("[" + prefix + "{\"segments\":24.0}" + suffix + "]"),
                     capability) == LayoutError::kUnsupportedProperty);
-    assert(validate(base("[" + prefix + "{\\"speed\\":4.01}" + suffix + "]"),
+    assert(validate(base("[" + prefix + "{\"speed\":4.01}" + suffix + "]"),
                     capability) == LayoutError::kUnsupportedProperty);
-    assert(validate(base("[" + prefix + "{\\"phase\\":-6.2833}" + suffix + "]"),
+    assert(validate(base("[" + prefix + "{\"phase\":-6.2833}" + suffix + "]"),
                     capability) == LayoutError::kUnsupportedProperty);
-    assert(validate(base("[" + prefix + "{\\"color\\":\\"#12FG00\\"}" + suffix + "]"),
+    assert(validate(base("[" + prefix + "{\"color\":\"#12FG00\"}" + suffix + "]"),
                     capability) == LayoutError::kUnsupportedProperty);
-    assert(validate(base("[" + prefix + "{\\"animate\\":1}" + suffix + "]"),
+    assert(validate(base("[" + prefix + "{\"animate\":1}" + suffix + "]"),
                     capability) == LayoutError::kUnexpectedToken);
-    assert(validate(base("[" + prefix + "{\\"mystery\\":1}" + suffix + "]"),
+    assert(validate(base("[" + prefix + "{\"mystery\":1}" + suffix + "]"),
                     capability) == LayoutError::kUnknownField);
-    assert(validate(base("[" + prefix + "{\\"lineCount\\":8,\\"lineCount\\":9}" + suffix + "]"),
+    assert(validate(base("[" + prefix + "{\"lineCount\":8,\"lineCount\":9}" + suffix + "]"),
                     capability) == LayoutError::kDuplicateField);
 }
 
