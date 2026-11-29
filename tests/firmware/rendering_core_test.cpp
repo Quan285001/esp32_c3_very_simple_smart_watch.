@@ -116,7 +116,8 @@ void test_text_layout_and_validation() {
         TextAlign::kCenter, 1U, 0xffffU) == RenderError::kOk);
     assert(pixels[4U * 32U + 7U] == 0xffffU);  // x=107, y=104
     assert(pixels[4U * 32U + 6U] == 0U);       // x=106, y=104
-    assert(pixels[4U * 32U + 18U] == 0xffffU); // second glyph x=118
+    assert(pixels[4U * 32U + 13U] == 0xffffU); // second glyph starts at x=113
+    assert(pixels[4U * 32U + 18U] == 0U);
 
     // LF creates a second 8-pixel line; the two-line block is vertically
     // centered in 24 pixels with a 4-pixel top offset.
@@ -124,9 +125,9 @@ void test_text_layout_and_validation() {
     assert(draw_text_5x7(
         tile, glyph_table, "A\nA", 3U, TextBox{100, 100, 24, 24},
         TextAlign::kLeft, 1U, 0xffffU) == RenderError::kOk);
-    assert(pixels[4U * 32U + 101U - 100U] == 0U); // A's top-left is blank.
-    assert(pixels[5U * 32U + 101U - 100U] == 0xffffU);
-    assert(pixels[13U * 32U + 101U - 100U] == 0xffffU);
+    assert(pixels[4U * 32U] == 0U);  // A's top-left is blank.
+    assert(pixels[5U * 32U] == 0xffffU);
+    assert(pixels[13U * 32U] == 0xffffU);
 
     // Invalid control characters are rejected before any pixel is written.
     for (size_t i = 0; i < 32U * 24U; ++i) pixels[i] = 0U;

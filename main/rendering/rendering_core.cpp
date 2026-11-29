@@ -11,6 +11,11 @@ bool valid_tile(const TileView& tile) {
         return false;
     }
     if (tile.stride < tile.width) return false;
+    if (tile.height > 1U &&
+        tile.stride > std::numeric_limits<size_t>::max() /
+                          static_cast<size_t>(tile.height - 1U)) {
+        return false;
+    }
     const uint32_t right = static_cast<uint32_t>(tile.origin_x) + tile.width;
     const uint32_t bottom = static_cast<uint32_t>(tile.origin_y) + tile.height;
     return right <= kCanvasWidth && bottom <= kCanvasHeight;
@@ -288,6 +293,7 @@ RenderError draw_text_5x7(
     // Preflight every line origin before touching the tile. This keeps invalid
     // geometry from producing a partially drawn string.
     int64_t line_chars = 0;
+    int64_t line_index_for_check = 0;
     for (size_t i = 0; i <= text_length; ++i) {
         if (i < text_length &&
             static_cast<uint8_t>(text[i]) != static_cast<uint8_t>('\n')) {
@@ -305,8 +311,19 @@ RenderError draw_text_5x7(
         }
         const int64_t line_left =
             static_cast<int64_t>(layout_box.x) + horizontal_offset;
-        if (!fits_int32(line_left)) return RenderError::kTextTooLarge;
+        const int64_t line_top =
+            block_top + line_index_for_check * line_height;
+        if (!fits_int32(line_left) || !fits_int32(line_top)) {
+            return RenderError::kTextTooLarge;
+        }
+        for (int64_t character_index = 0;
+             character_index < line_chars; ++character_index) {
+            if (!fits_int32(line_left + character_index * advance)) {
+                return RenderError::kTextTooLarge;
+            }
+        }
         line_chars = 0;
+        ++line_index_for_check;
     }
 
     int64_t line_index = 0;
@@ -339,9 +356,6 @@ RenderError draw_text_5x7(
             const int64_t glyph_x = line_left +
                 static_cast<int64_t>(character_index - line_start) * advance;
             const int64_t glyph_y = line_top;
-            if (!fits_int32(glyph_x) || !fits_int32(glyph_y)) {
-                return RenderError::kTextTooLarge;
-            }
             const RenderError result = draw_bitmap_glyph_5x7(
                 tile, glyph_table_rows + glyph_offset,
                 static_cast<int32_t>(glyph_x), static_cast<int32_t>(glyph_y),
