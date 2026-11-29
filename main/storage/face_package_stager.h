@@ -54,6 +54,9 @@ using FacePackageVerifyCallback = bool (*)(
     void* context);
 
 // Owns only the temporary staging descriptor. The caller serializes access.
+// The verification callback is synchronous: it must finish consuming source and
+// any derived non-owning views before returning. It must not retain PackageSource,
+// PackageVerifyView, pointers into the source, or workspace-backed pointers.
 // Verification runs against a read-only descriptor; publication occurs only
 // after the callback succeeds. This class does not update NVS metadata.
 class FacePackageStager {
