@@ -39,6 +39,27 @@ The first CI build used ESP-IDF's default 2 MB flash-size configuration because 
 - [ ] Confirm the boot log reports ESP32-C3 and the expected silicon revision.
 - [ ] Confirm normal boot works repeatedly with and without the display connected.
 
+## NVS metadata boot smoke test — added 2026-11-29
+
+The current firmware calls `NvsMetadataSession::begin()` after Arduino initialization and performs a read-only load of the active-face metadata. It does not create a default metadata record and does not erase NVS.
+
+Before flashing this build, first identify the actual flash capacity:
+
+```sh
+esptool --chip esp32c3 -p PORT flash-id
+```
+
+Replace `PORT` with the serial port used by the board. Do not assume the generated CI partition table is the final layout. The current CI build generated ESP-IDF's default table with a 24 KiB NVS partition and a 1 MiB factory application partition; this is provisional.
+
+After flashing and opening the serial monitor, record which of these outcomes appears:
+
+- `No active-face metadata record exists yet.` — NVS init/open succeeded and both metadata keys were absent. This is expected on a clean device.
+- `Active-face metadata loaded: generation=... slot=... design_id=...` — a valid record was found and selected.
+- `NVS metadata unavailable: recovery required; flash was NOT erased.` — stop here; do not erase NVS or reflash with a different partition table until the cause is understood.
+- `NVS metadata session could not start: ...` or `Active-face metadata load failed: ...` — capture the complete log and report it; do not interpret this as an empty store.
+
+Repeat a normal reboot and confirm the same metadata selection is reported. This first smoke test is read-only; it does not yet test metadata writes, commit behavior, flash wear or power-loss recovery.
+
 ## Acceptance criteria
 
 P0-A passes only when the board revision, flash capacity, reset-time strap levels, BOOT/download-mode behavior and repeated cold-boot behavior are recorded with physical measurements/logs.
