@@ -518,6 +518,68 @@ private:
         return true;
     }
 
+    LayoutError parse_style(bool* has_fill, bool* has_stroke,
+                            bool* has_corner_radius, uint16_t* corner_radius) {
+        if (has_fill == nullptr || has_stroke == nullptr ||
+            has_corner_radius == nullptr || corner_radius == nullptr ||
+            !parser_.consume('{')) return LayoutError::kExpectedObject;
+        uint8_t seen = 0;
+        *has_fill = false;
+        *has_stroke = false;
+        *has_corner_radius = false;
+        *corner_radius = 0;
+        parser_.skip_ws();
+        if (!parser_.consume('}')) {
+            while (true) {
+                char key[24]{};
+                if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                uint8_t bit = 0;
+                if (std::strcmp(key, "fill") == 0) bit = 1U << 0;
+                else if (std::strcmp(key, "stroke") == 0) bit = 1U << 1;
+                else if (std::strcmp(key, "strokeWidth") == 0) bit = 1U << 2;
+                else if (std::strcmp(key, "backgroundColor") == 0) bit = 1U << 3;
+                else if (std::strcmp(key, "cornerRadius") == 0) bit = 1U << 4;
+                else return LayoutError::kUnknownField;
+                if ((seen & bit) != 0) return LayoutError::kDuplicateField;
+                seen = static_cast<uint8_t>(seen | bit);
+                parser_.skip_ws();
+                if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+                if (bit == (1U << 0) || bit == (1U << 1) || bit == (1U << 3)) {
+                    Span value{}; char color[16]{};
+                    if (!parser_.ascii_string(&value, color, sizeof(color)))
+                        return LayoutError::kExpectedString;
+                    if (bit == (1U << 3)) {
+                        if (color[0] != '\0') return LayoutError::kUnsupportedProperty;
+                    } else if (!valid_hex_color(color)) {
+                        return LayoutError::kUnsupportedProperty;
+                    } else if (bit == (1U << 0)) {
+                        *has_fill = true;
+                    } else {
+                        *has_stroke = true;
+                    }
+                } else {
+                    double value = 0; bool integer = false;
+                    if (!parser_.number(&value, &integer)) return LayoutError::kExpectedNumber;
+                    if (!integer) return LayoutError::kUnsupportedProperty;
+                    if (bit == (1U << 2)) {
+                        if (!in_range(value, 0, 32)) return LayoutError::kUnsupportedProperty;
+                        if (value != 0) return LayoutError::kUnsupportedProperty;
+                    } else {
+                        if (!in_range(value, 0, 255)) return LayoutError::kUnsupportedProperty;
+                        *has_corner_radius = true;
+                        *corner_radius = static_cast<uint16_t>(value);
+                    }
+                }
+                parser_.skip_ws();
+                if (parser_.consume('}')) break;
+                if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+            }
+        }
+        return LayoutError::kOk;
+    }
+
     LayoutError parse_text_style() {
         if (!parser_.consume('{')) return LayoutError::kExpectedObject;
         uint32_t seen = 0;
@@ -760,6 +822,12 @@ private:
         bool has_wave_config = false;
         bool has_data_binding = false;
         bool has_text = false;
+        bool style_has_fill = false;
+        bool style_has_stroke = false;
+        bool style_has_corner_radius = false;
+        uint16_t style_corner_radius = 0;
+        bool text_style_has_fill = false;
+        char shape_name[24]{};
         char binding_source[32]{};
         char binding_format[65]{};
         parser_.skip_ws();
@@ -818,10 +886,10 @@ private:
                     const LayoutError e=parse_children(); if(e!=LayoutError::kOk)return e;
                 } else if (std::strcmp(key,"shape") == 0) {
                     bit=1U<<7; has_shape=true;
-                    Span value{}; char shape_value[24]{};
-                    if (!parser_.ascii_string(&value,shape_value,sizeof(shape_value))) return LayoutError::kExpectedString;
-                    if (std::strcmp(shape_value,"rect")!=0 && std::strcmp(shape_value,"circle")!=0 &&
-                        std::strcmp(shape_value,"rounded-rect")!=0 && std::strcmp(shape_value,"line")!=0)
+                    Span value{};
+                    if (!parser_.ascii_string(&value,shape_name,sizeof(shape_name))) return LayoutError::kExpectedString;
+                    if (std::strcmp(shape_name,"rect")!=0 && std::strcmp(shape_name,"circle")!=0 &&
+                        std::strcmp(shape_name,"rounded-rect")!=0 && std::strcmp(shape_name,"line")!=0)
                         return LayoutError::kUnsupportedProperty;
                 } else if (std::strcmp(key,"showSeconds") == 0 || std::strcmp(key,"showAmPm") == 0) {
                     bit=std::strcmp(key,"showSeconds")==0 ? 1U<<10 : 1U<<15;
@@ -859,7 +927,12 @@ private:
                 } else if (std::strcmp(key,"textStyle")==0) {
                     // all_seen tracks this key; the compact uint16_t renderer
                     // property mask has no remaining bit for nested objects.
-                    const LayoutError style_error=parse_text_style();
+                    const LayoutError style_error=parse_text_style(&text_style_has_fill);
+                    if (style_error!=LayoutError::kOk) return style_error;
+                } else if (std::strcmp(key,"style")==0) {
+                    bit=0;
+                    const LayoutError style_error=parse_style(&style_has_fill,&style_has_stroke,
+                                                              &style_has_corner_radius,&style_corner_radius);
                     if (style_error!=LayoutError::kOk) return style_error;
                 } else {
                     // Remaining schema-shaped nested properties are syntax checked
@@ -877,6 +950,13 @@ private:
             }
         }
         if ((seen & 0x0fU) != 0x0fU) return LayoutError::kMissingField;
+        if (style_has_stroke && type_code != 6)
+            return LayoutError::kUnsupportedProperty;
+        if (style_has_fill && type_code != 6 && !text_style_has_fill)
+            return LayoutError::kUnsupportedProperty;
+        if (style_has_corner_radius && style_corner_radius > 0 &&
+            (type_code != 6 || std::strcmp(shape_name,"rounded-rect") != 0))
+            return LayoutError::kUnsupportedProperty;
         if ((type_code == 1 && (!has_text || has_data_binding)) ||
             (type_code == 2 && (!has_data_binding || std::strcmp(binding_source,"time")!=0)) ||
             (type_code == 4 && (!has_data_binding || std::strcmp(binding_source,"date")!=0)) ||
