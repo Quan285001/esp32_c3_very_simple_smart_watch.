@@ -81,7 +81,17 @@ Snapshot cập nhật ngày 2026-11-29:
 - Nếu thao tác ghi hoặc commit lỗi, adapter instance bị khóa để tránh tiếp tục dùng trạng thái không chắc chắn. Application phải đóng handle, mở lại namespace và tạo backend/store mới trước khi retry.
 - Host test mới có NVS stub để kiểm tra ánh xạ hai key, missing key, oversized blob không bị copy, lỗi đọc/ghi/commit và trường hợp commit báo lỗi nhưng dữ liệu có thể đã tồn tại sau khi mở handle mới. Test tích hợp còn chạy state machine hai bản qua adapter thật, gồm ghi luân phiên, fallback khi bản mới hỏng và mở handle mới để phục hồi sau commit error; strict + ASan/UBSan PASS ở [run 46269967377](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269967377).
 - Host strict + ASan/UBSan CI đã PASS trong [run 46269615876](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269615876). ESP-IDF 5.3.2 compile/link build đã PASS trong [run 46269606456](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46269606456). Đây không phải bằng chứng runtime, lưu flash thực tế hoặc khả năng chịu mất điện.
-- Chưa có NVS initialization trong bootstrap, chưa có kiểm thử flash vật lý, mất điện, wear/fragmentation hoặc phần cứng. Không được coi đây là bằng chứng power-loss safety của NVS.
+- NVS session helper `main/storage/nvs_metadata_session.*` hiện đã có: gọi `nvs_flash_init()` một lần cho mỗi session object, mở namespace, quản lý handle và nối load/save với two-copy store. Helper chưa được gọi từ `app_main()`. Host strict + ASan/UBSan PASS ở [run 46271967156](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271967156); ESP-IDF 5.3.2 compile/link PASS ở [run 46271821872](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271821872). Chưa có kiểm thử flash vật lý, mất điện, wear/fragmentation hoặc phần cứng. Không được coi đây là bằng chứng power-loss safety của NVS.
+
+## 0.6. NVS session lifecycle — cập nhật mới nhất
+
+- `main/storage/nvs_metadata_session.*` là lớp sở hữu handle namespace NVS và kết nối NVS backend với two-copy metadata store.
+- `begin()` gọi `nvs_flash_init()` một lần trên mỗi session object, sau đó mở namespace `watch_face`.
+- `ESP_ERR_NVS_NO_FREE_PAGES` và `ESP_ERR_NVS_NEW_VERSION_FOUND` được báo thành trạng thái cần phục hồi. Không tự động erase/format.
+- Nếu namespace open thất bại sau khi NVS init thành công, có thể gọi lại `begin()` để thử open mà không chạy init lần nữa.
+- Nếu write/commit khiến backend không còn usable, session đóng và mở lại namespace trước khi trả lỗi gốc. Caller vẫn phải coi thao tác save là thất bại.
+- Host strict + ASan/UBSan PASS: [46271967156](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271967156). ESP-IDF 5.3.2 compile/link PASS: [46271821872](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46271821872).
+- Chưa tích hợp helper vào `app_main()`; chưa kiểm tra NVS trên flash vật lý hoặc tình huống mất điện.
 
 ## 0.4. Cách đọc các phần tương lai
 
