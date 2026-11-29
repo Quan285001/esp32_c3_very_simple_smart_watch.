@@ -17,7 +17,7 @@ Older chronological implementation notes were preserved in [Archived Handoff His
 | Firmware foundation | PHASE 0 | ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 managed component; not a complete watch firmware. |
 | WFS1 validation | IMPLEMENTED IN SOURCE | Envelope, bounded JSON, manifest/assets, layout and package verification layers exist. |
 | Streaming source / hash | IMPLEMENTED IN SOURCE | POSIX/VFS descriptor source and incremental mbedTLS SHA-256 adapter exist. |
-| Storage primitives | IMPLEMENTED IN SOURCE | LittleFS mount adapter, two-copy metadata store/NVS session and face-package staging slice exist. |
+| Storage primitives | IMPLEMENTED IN SOURCE | LittleFS mount adapter, two-copy metadata store/NVS session, face-package staging slice and read-only boot face-selection policy exist. |
 | BLE transfer / apply | NOT IMPLEMENTED END-TO-END | No active transfer manager, runtime ACK path or metadata-coupled apply/rollback. |
 | Renderer / GC9A01 runtime | NOT IMPLEMENTED | No design runtime, scene rasterizer, panel drawing path or golden framebuffer parity suite. |
 | Physical board | BLOCKED | Boot, flash capacity, strapping, panel, BLE, NVS/LittleFS persistence and performance remain unverified. |
@@ -27,8 +27,8 @@ Older chronological implementation notes were preserved in [Archived Handoff His
 main/CMakeLists.txt registers the application entry point plus the wfs/ and storage/ foundations. The implemented source groups include:
 
 - main/wfs/: WFS1 package reader, JSON syntax validator, manifest validator, layout validator, package verification orchestrator, generic and POSIX/VFS package sources, POSIX package writer, ESP-IDF mbedTLS SHA-256 adapter.
-- main/storage/: LittleFS volume ownership adapter, active-face metadata codec, portable two-copy metadata store, ESP-IDF NVS backend/session and FacePackageStager.
-- tests/firmware/: host suites for validators, package verification/source/writer, metadata/NVS, LittleFS mount ownership and staging. Exact workflow coverage is defined in .github/workflows/firmware-host-tests.yml and .github/workflows/face-staging-tests.yml.
+- main/storage/: LittleFS volume ownership adapter, read-only boot face-selection coordinator, active-face metadata codec, portable two-copy metadata store, ESP-IDF NVS backend/session and FacePackageStager.
+- tests/firmware/: host suites for validators, package verification/source/writer, metadata/NVS, LittleFS mount ownership, boot selection policy and staging. Exact workflow coverage is defined in .github/workflows/firmware-host-tests.yml and .github/workflows/face-staging-tests.yml.
 
 Source presence is not proof of target runtime. app_main.cpp currently initializes Arduino, runs SHA/memory smoke checks, opens NVS metadata read-only and suspends the temporary smoke-test task. It does not mount LittleFS, render a face, initialize the panel or run BLE.
 
@@ -36,8 +36,8 @@ Source presence is not proof of target runtime. app_main.cpp currently initializ
 
 - PackageView, ManifestView, LayoutView and PackageVerifyView are non-owning. The original package/backing source, source context/file descriptor, and caller-owned workspace arrays must remain alive and immutable until all returned views are no longer used. Reusing the workspace invalidates previous views.
 - The compile-time WFS streaming scratch budget is 28,480 bytes on the asserted 32-bit ESP32-C3 ABI: manifest buffer 8,192 + layout buffer 16,384 + I/O buffer 512 + asset/object record arrays 3,392. This is a sizeof-derived capacity budget with a compile-time assertion, not a runtime heap/stack measurement. It excludes source storage, descriptors, view descriptors and task stack.
-- The LittleFS adapter sets format_if_mount_failed=false and grow_on_mount=false. Its host stub test simulates registration failure and verifies the module does not claim ownership. No application-level LittleFS mount/fallback flow or physical filesystem test exists yet.
-- The intended mount-failure policy is degraded operation, not reboot or auto-format: preserve the built-in fallback face independently of LittleFS, disable custom-face access and transfer until storage recovery. This policy is not implemented because the display/runtime coordinator does not yet exist.
+- The LittleFS adapter sets format_if_mount_failed=false and grow_on_mount=false. Its host stub test simulates registration failure and verifies the module does not claim ownership. The new read-only boot coordinator selects fallback on mount/metadata/face validation failures, but is not yet wired to the real LittleFS/NVS adapters or app_main(); no physical filesystem test exists yet.
+- The intended mount-failure policy is degraded operation, not reboot or auto-format: preserve the built-in fallback face independently of LittleFS, disable custom-face access and transfer until storage recovery. The read-only selection policy is now host-testable; actual degraded boot and visible fallback rendering remain unimplemented.
 - FacePackageStager is a staging/publication primitive only. It does not commit active-face metadata or implement full slot recovery.
 - BLE pairing/bonding is not decided. The transport is not implemented. Revisit the minimum acceptable connection authorization when selecting/integrating the BLE stack; do not assume CRC/SHA-256 provides peer authentication.
 
@@ -55,7 +55,7 @@ Do not copy old workflow PASS claims forward without checking the exact commit/r
 
 ## Immediate next work
 
-1. Integrate the existing LittleFS adapter into a boot/storage coordinator with a no-reboot degraded mode and independent built-in fallback face; add application-level failure tests.
+1. Connect the new boot selection coordinator to concrete LittleFS/NVS adapters and app_main(); implement the no-reboot degraded path and independent built-in fallback renderer, then add application-level failure tests.
 2. Complete the recoverable inactive-slot → metadata commit → apply/rollback lifecycle without modifying the active face before verification.
 3. Implement BLE only after storage/ACK boundaries are clear; decide pairing/bonding from the selected stack's actual cost and capabilities.
 4. Start Rendering R1 with the narrow exact-match subset: solid background, bundled bitmap-font text, filled rectangle/circle and RGB565; proceed to R2 only after semantics are explicit.
