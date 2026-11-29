@@ -35,6 +35,7 @@ enum class ManifestError : uint8_t {
     kDuplicateCapability,
     kTooManyCapabilities,
     kTooManyAssets,
+    kScratchTooSmall,
     kAssetCountMismatch,
     kInvalidAssetId,
     kDuplicateAssetId,
@@ -65,9 +66,9 @@ struct ManifestAssetView {
 };
 
 struct ManifestWorkspace {
-    // Caller-owned bounded scratch. About 1.5 KiB; keep it out of small task
-    // stacks (e.g. make it static or owned by the transfer coordinator).
-    ManifestAssetView assets[kWfsV1MaximumAssets]{};
+    // Caller supplies storage sized for its actual asset budget.
+    ManifestAssetView* assets = nullptr;
+    size_t asset_capacity = 0;
 };
 
 struct ManifestView {
