@@ -29,7 +29,11 @@ The four-file review follow-up has been implemented in source:
 
 Host tests now compare the table-driven CRC result with an independent bit-by-bit reference over a 4,097-byte deterministic sample, retain the standard `123456789` vector, and check empty/null input behavior.
 
-**Verification state at this documentation update:** source changes committed; CI results are pending. No physical hardware behavior is claimed. The flash JEDEC ID, actual strap levels, 20 MHz signal integrity, Arduino runtime API behavior and BLE memory integration remain hardware/integration checks. NimBLE is not yet enabled.
+**Verification update — 2026-11-29:**
+- WFS1 C++ host tests: **PASS**, run [46223016665](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46223016665), commit `1d54a785285383dfdf50ef84efaa1820350b0bc7`. This run compiled with C++17, `-Wall -Wextra -Werror -pedantic` and passed all three golden packages, malformed-header cases and new CRC32 reference cases.
+- ESP-IDF build of the main source changes: **PASS** on earlier commits, including run [46222874063](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46222874063) at `50bd3bc45c6716a93df339df8f6d5e8460eba010`, and run [46222790895](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46222790895) at `a91453aea87a74d61abcd90236bab666cc027f89).
+- The latest follow-up build runs for the final comment/log-label-only commits `aab8de26...` and `1ec5a299...` were still reported in progress at the time of this update; do not describe those exact commits as build-passed until they complete.
+- No physical hardware behavior is claimed. Flash JEDEC ID, actual strap levels, 20 MHz signal integrity, runtime `millis()` behavior and BLE integration remain hardware/integration checks. NimBLE is not yet enabled.
 
 
 ### Arduino-ESP32 3.1.2 Bluetooth-memory source check
