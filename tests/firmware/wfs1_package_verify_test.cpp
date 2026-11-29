@@ -231,6 +231,249 @@ void test_deterministic_package_mutation_stress() {
     }
 }
 
+struct MemoryPackageSource {
+    const std::vector<uint8_t>* bytes = nullptr;
+    bool fail_reads = false;
+    size_t read_calls = 0;
+};
+
+bool memory_package_read_at(
+    void* context,
+    uint64_t offset,
+    uint8_t* destination,
+    size_t length) {
+    auto* memory = static_cast<MemoryPackageSource*>(context);
+    ++memory->read_calls;
+    if (memory->fail_reads || memory->bytes == nullptr ||
+        offset > memory->bytes->size() ||
+        static_cast<uint64_t>(length) > memory->bytes->size() - offset) {
+        return false;
+    }
+    std::memcpy(destination,
+                memory->bytes->data() + static_cast<size_t>(offset), length);
+    return true;
+}
+
+PackageRangeHashError openssl_sha256_range(
+    const PackageSource& source,
+    uint64_t offset,
+    size_t length,
+    uint8_t digest[32],
+    uint8_t* scratch,
+    size_t scratch_capacity,
+    void*) {
+    if (offset > source.length ||
+        static_cast<uint64_t>(length) > source.length - offset) {
+        return PackageRangeHashError::kInvalidRange;
+    }
+    if (length != 0 && (scratch == nullptr || scratch_capacity == 0)) {
+        return PackageRangeHashError::kScratchTooSmall;
+    }
+    if (digest == nullptr) return PackageRangeHashError::kHashFailure;
+    EVP_MD_CTX* context = EVP_MD_CTX_new();
+    if (context == nullptr) return PackageRangeHashError::kHashFailure;
+    bool ok = EVP_DigestInit_ex(context, EVP_sha256(), nullptr) == 1;
+    size_t processed = 0;
+    PackageRangeHashError result = PackageRangeHashError::kOk;
+    while (ok && processed < length) {
+        const size_t chunk = (length - processed < scratch_capacity)
+                                 ? length - processed
+                                 : scratch_capacity;
+        if (read_package_source(
+                source, offset + processed, scratch, chunk) !=
+            PackageSourceError::kOk) {
+            result = PackageRangeHashError::kReadFailure;
+            ok = false;
+            break;
+        }
+        if (EVP_DigestUpdate(context, scratch, chunk) != 1) {
+            result = PackageRangeHashError::kHashFailure;
+            ok = false;
+            break;
+        }
+        processed += chunk;
+    }
+    unsigned int digest_length = 0;
+    if (ok && (EVP_DigestFinal_ex(context, digest, &digest_length) != 1 ||
+               digest_length != 32)) {
+        result = PackageRangeHashError::kHashFailure;
+        ok = false;
+    }
+    EVP_MD_CTX_free(context);
+    return ok ? PackageRangeHashError::kOk : result;
+}
+
+struct StreamingFixtureWorkspace {
+    ManifestAssetView assets[kWfsV1MaximumAssets]{};
+    LayoutObjectView objects[kWfsV1MaximumLayoutObjects]{};
+    uint8_t manifest[kWfsV1ManifestBufferBytes]{};
+    uint8_t layout[kWfsV1LayoutBufferBytes]{};
+    uint8_t io[31]{};
+
+    PackageVerifyWorkspace view() {
+        return {
+            {assets, kWfsV1MaximumAssets},
+            {objects, kWfsV1MaximumLayoutObjects},
+            {manifest, sizeof(manifest), layout, sizeof(layout), io, sizeof(io)}
+        };
+    }
+};
+
+void refresh_payload_digest_and_header_crc(std::vector<uint8_t>& bytes) {
+    uint8_t digest[32]{};
+    assert(sha256(bytes.data() + kPackageHeaderSize,
+                  bytes.size() - kPackageHeaderSize, digest, nullptr));
+    std::memcpy(bytes.data() + 24, digest, sizeof(digest));
+    const uint32_t crc = crc32_ieee(bytes.data(), 56);
+    bytes[56] = static_cast<uint8_t>(crc);
+    bytes[57] = static_cast<uint8_t>(crc >> 8);
+    bytes[58] = static_cast<uint8_t>(crc >> 16);
+    bytes[59] = static_cast<uint8_t>(crc >> 24);
+}
+
+void test_streaming_verifier_accepts_all_golden_packages() {
+    const char* paths[] = {
+        "tests/fixtures/wfs-v1-golden.wfs",
+        "tests/fixtures/wfs-v1-golden-image.wfs",
+        "tests/fixtures/wfs-v1-golden-multi-image.wfs"
+    };
+    const uint16_t expected_assets[] = {0, 1, 2};
+    const size_t expected_asset_bytes[] = {0, 8, 16};
+
+    for (size_t i = 0; i < 3; ++i) {
+        const auto bytes = read_file(paths[i]);
+        MemoryPackageSource memory{&bytes};
+        PackageSource source{bytes.size(), memory_package_read_at, &memory};
+        StreamingFixtureWorkspace storage{};
+        PackageVerifyWorkspace workspace = storage.view();
+        PackageVerifyView output{};
+        PackageVerifyDiagnostics diagnostics{};
+
+        assert(verify_package_source(
+                   source, ManifestLimits{}, LayoutLimits(),
+                   openssl_sha256_range, nullptr, &workspace, &output,
+                   &diagnostics) == PackageVerifyError::kOk);
+        assert(diagnostics.failed_stage == PackageVerifyStage::kNone);
+        assert(output.package.manifest_json == storage.manifest);
+        assert(output.package.layout_json == storage.layout);
+        assert(output.package.asset_data == nullptr);
+        assert(output.package.asset_data_length == expected_asset_bytes[i]);
+        assert(output.package.source.context == &memory);
+        assert(output.manifest.asset_count == expected_assets[i]);
+        assert(output.layout.object_count > 0);
+        assert(output.layout.actual_capabilities ==
+               output.manifest.required_capabilities);
+        assert(memory.read_calls > 1);
+    }
+}
+
+void test_streaming_verifier_workspace_reuse_and_fail_closed() {
+    const auto bytes = read_file("tests/fixtures/wfs-v1-golden-multi-image.wfs");
+    MemoryPackageSource memory{&bytes};
+    PackageSource source{bytes.size(), memory_package_read_at, &memory};
+    StreamingFixtureWorkspace storage{};
+    PackageVerifyWorkspace workspace = storage.view();
+    PackageVerifyView output{};
+    PackageVerifyDiagnostics diagnostics{};
+
+    workspace.manifest.asset_capacity = 1;
+    assert(verify_package_source(
+               source, ManifestLimits{}, LayoutLimits(), openssl_sha256_range,
+               nullptr, &workspace, &output, &diagnostics) ==
+           PackageVerifyError::kManifestFailure);
+    assert(diagnostics.failed_stage == PackageVerifyStage::kManifest);
+    assert(diagnostics.manifest_error == ManifestError::kScratchTooSmall);
+    assert(output.package.manifest_json == nullptr);
+    assert(storage.assets[0].asset_id[0] == '\0');
+
+    workspace.manifest.asset_capacity = kWfsV1MaximumAssets;
+    workspace.layout.object_capacity = 0;
+    assert(verify_package_source(
+               source, ManifestLimits{}, LayoutLimits(), openssl_sha256_range,
+               nullptr, &workspace, &output, &diagnostics) ==
+           PackageVerifyError::kLayoutFailure);
+    assert(diagnostics.failed_stage == PackageVerifyStage::kLayout);
+    assert(output.package.manifest_json == nullptr);
+    assert(output.manifest.assets == nullptr);
+    assert(output.layout.objects == nullptr);
+
+    workspace.layout.object_capacity = kWfsV1MaximumLayoutObjects;
+    assert(verify_package_source(
+               source, ManifestLimits{}, LayoutLimits(), openssl_sha256_range,
+               nullptr, &workspace, &output, &diagnostics) ==
+           PackageVerifyError::kOk);
+    assert(diagnostics.failed_stage == PackageVerifyStage::kNone);
+    assert(output.manifest.asset_count == 2);
+    assert(output.layout.object_count > 0);
+}
+
+void test_streaming_verifier_detects_asset_hash_mismatch() {
+    auto bytes = read_file("tests/fixtures/wfs-v1-golden-image.wfs");
+    bytes.back() ^= 0x01;
+    refresh_payload_digest_and_header_crc(bytes);
+    MemoryPackageSource memory{&bytes};
+    PackageSource source{bytes.size(), memory_package_read_at, &memory};
+    StreamingFixtureWorkspace storage{};
+    PackageVerifyWorkspace workspace = storage.view();
+    PackageVerifyView output{};
+    PackageVerifyDiagnostics diagnostics{};
+
+    assert(verify_package_source(
+               source, ManifestLimits{}, LayoutLimits(), openssl_sha256_range,
+               nullptr, &workspace, &output, &diagnostics) ==
+           PackageVerifyError::kManifestFailure);
+    assert(diagnostics.failed_stage == PackageVerifyStage::kManifest);
+    assert(diagnostics.manifest_error == ManifestError::kHashMismatch);
+    assert(output.package.manifest_json == nullptr);
+}
+
+void test_streaming_verifier_detects_layout_hash_mismatch() {
+    auto bytes = read_file("tests/fixtures/wfs-v1-golden.wfs");
+    bytes[64 + 277 + 20] ^= 0x01;
+    refresh_payload_digest_and_header_crc(bytes);
+    MemoryPackageSource memory{&bytes};
+    PackageSource source{bytes.size(), memory_package_read_at, &memory};
+    StreamingFixtureWorkspace storage{};
+    PackageVerifyWorkspace workspace = storage.view();
+    PackageVerifyView output{};
+    PackageVerifyDiagnostics diagnostics{};
+
+    assert(verify_package_source(
+               source, ManifestLimits{}, LayoutLimits(), openssl_sha256_range,
+               nullptr, &workspace, &output, &diagnostics) ==
+           PackageVerifyError::kManifestFailure);
+    assert(diagnostics.failed_stage == PackageVerifyStage::kManifest);
+    assert(diagnostics.manifest_error == ManifestError::kHashMismatch);
+}
+
+void test_streaming_verifier_reports_source_and_buffer_errors() {
+    const auto bytes = read_file("tests/fixtures/wfs-v1-golden.wfs");
+    StreamingFixtureWorkspace storage{};
+    PackageVerifyWorkspace workspace = storage.view();
+    PackageVerifyView output{};
+    PackageVerifyDiagnostics diagnostics{};
+
+    MemoryPackageSource failing{&bytes, true};
+    PackageSource failing_source{bytes.size(), memory_package_read_at, &failing};
+    assert(verify_package_source(
+               failing_source, ManifestLimits{}, LayoutLimits(),
+               openssl_sha256_range, nullptr, &workspace, &output,
+               &diagnostics) == PackageVerifyError::kEnvelopeFailure);
+    assert(diagnostics.envelope_error == PackageError::kSourceReadFailure);
+    assert(output.package.manifest_json == nullptr);
+
+    workspace = storage.view();
+    workspace.stream.manifest_capacity = 1;
+    MemoryPackageSource memory{&bytes};
+    PackageSource source{bytes.size(), memory_package_read_at, &memory};
+    assert(verify_package_source(
+               source, ManifestLimits{}, LayoutLimits(), openssl_sha256_range,
+               nullptr, &workspace, &output, &diagnostics) ==
+           PackageVerifyError::kEnvelopeFailure);
+    assert(diagnostics.envelope_error == PackageError::kManifestBufferTooSmall);
+    assert(output.package.manifest_json == nullptr);
+}
+
 void test_invalid_arguments() {
     FixtureWorkspace storage{};
     PackageVerifyView output{};
@@ -255,7 +498,12 @@ int main() {
     test_layout_failure_stops_after_manifest();
     test_workspace_reuse_after_stage_failures();
     test_deterministic_package_mutation_stress();
+    test_streaming_verifier_accepts_all_golden_packages();
+    test_streaming_verifier_workspace_reuse_and_fail_closed();
+    test_streaming_verifier_detects_asset_hash_mismatch();
+    test_streaming_verifier_detects_layout_hash_mismatch();
+    test_streaming_verifier_reports_source_and_buffer_errors();
     test_invalid_arguments();
-    std::cout << "WFS1 package verify tests: PASS (pipeline order, golden packages, stage failures, workspace reuse, 768 deterministic mutations)\n";
+    std::cout << "WFS1 package verify tests: PASS (pipeline order, golden packages, stage failures, workspace reuse, 768 deterministic mutations, streaming package verification)\n";
     return 0;
 }
