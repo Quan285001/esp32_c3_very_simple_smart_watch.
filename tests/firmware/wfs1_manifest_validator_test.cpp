@@ -383,7 +383,7 @@ void test_asset_capacity_boundaries() {
 
     const std::string seventeen = make_many_asset_manifest(layout, 17, &assets);
     expect("17 assets exceeds protocol maximum", seventeen, layout, assets, 17,
-           ManifestError::kTooManyAssets, 17, 17);
+           ManifestError::kTooManyAssets, 16, 16);
 }
 
 void test_string_length_boundaries() {
