@@ -1,15 +1,18 @@
 #include "wfs1_package_verify.h"
+#include "wfs1_posix_package_source.h"
 
 #include <openssl/evp.h>
 
 #include <cassert>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <string>
 #include <vector>
+#include <unistd.h>
 
 using namespace watch::wfs::v1;
 
@@ -475,6 +478,34 @@ void test_streaming_verifier_reports_source_and_buffer_errors() {
     assert(output.package.manifest_json == nullptr);
 }
 
+void test_streaming_verifier_reads_from_posix_vfs_file() {
+    const auto bytes = read_file("tests/fixtures/wfs-v1-golden-multi-image.wfs");
+    FILE* file = std::tmpfile();
+    assert(file != nullptr);
+    assert(std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size());
+    assert(std::fflush(file) == 0);
+
+    PosixFdPackageSourceContext file_context{};
+    PackageSource source{};
+    assert(init_posix_fd_package_source(
+               fileno(file), &file_context, &source) == PosixFdSourceError::kOk);
+    assert(source.length == bytes.size());
+
+    StreamingFixtureWorkspace storage{};
+    PackageVerifyWorkspace workspace = storage.view();
+    PackageVerifyView output{};
+    PackageVerifyDiagnostics diagnostics{};
+    assert(verify_package_source(
+               source, ManifestLimits{}, LayoutLimits(), openssl_sha256_range,
+               nullptr, &workspace, &output, &diagnostics) ==
+           PackageVerifyError::kOk);
+    assert(output.manifest.asset_count == 2);
+    assert(output.layout.object_count > 0);
+    assert(output.package.asset_data == nullptr);
+    assert(output.package.asset_data_length == 16);
+    std::fclose(file);
+}
+
 void test_invalid_arguments() {
     FixtureWorkspace storage{};
     PackageVerifyView output{};
@@ -504,6 +535,7 @@ int main() {
     test_streaming_verifier_detects_asset_hash_mismatch();
     test_streaming_verifier_detects_layout_hash_mismatch();
     test_streaming_verifier_reports_source_and_buffer_errors();
+    test_streaming_verifier_reads_from_posix_vfs_file();
     test_invalid_arguments();
     std::cout << "WFS1 package verify tests: PASS (pipeline order, golden packages, stage failures, workspace reuse, 768 deterministic mutations, streaming package verification)\n";
     return 0;
