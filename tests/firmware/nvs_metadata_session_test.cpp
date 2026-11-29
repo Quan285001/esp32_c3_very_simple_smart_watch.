@@ -208,7 +208,7 @@ int main() {
         assert(session.save(&second, &store_error) ==
                NvsMetadataSessionError::kOk);
 
-        MetadataCandidateSet candidates{};
+        watch::storage::MetadataCandidateSet candidates{};
         assert(session.load_candidates(&candidates, &store_error) ==
                NvsMetadataSessionError::kOk);
         assert(store_error == MetadataStoreError::kOk);
