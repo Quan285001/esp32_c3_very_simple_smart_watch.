@@ -22,7 +22,7 @@ Firmware is being developed from scratch in this repository. The old firmware re
 
 The four-file review follow-up has been implemented in source:
 
-- `main/app_main.cpp`: keeps the correct `void initArduino()` API, exercises Arduino's `millis()` API after initialization, labels `vTaskSuspend()` as temporary smoke-test behavior, and documents the future direct-NimBLE memory-reservation requirement (`esp32-hal-alloc-ble-mem.h`) without enabling BLE now.
+- `main/app_main.cpp`: keeps the correct `void initArduino()` API, exercises Arduino's `millis()` API after initialization, labels `vTaskSuspend()` as temporary smoke-test behavior, and documents the future direct-NimBLE memory check against the pinned Arduino-ESP32 3.1.2 behavior without enabling BLE now.
 - `main/wfs/wfs1_package_reader.cpp`: CRC32 IEEE now uses a compile-time 256-entry table (no runtime allocation); payload-length comparison is widened to `uint64_t`.
 - `main/wfs/wfs1_package_reader.h`: documents that `PackageView` is non-owning and all pointers depend on the caller's input buffer; `asset_count` is explicitly untrusted until manifest validation.
 - `main/include/board_config.h`: rejects GPIO12–17 in compile-time pin validation, documents strapping/JTAG/USB/UART/RGB-LED multiplexing, and sets 20 MHz for initial physical bring-up. GPIO2/8/9 remain subject to physical reset-time measurement.
@@ -30,6 +30,15 @@ The four-file review follow-up has been implemented in source:
 Host tests now compare the table-driven CRC result with an independent bit-by-bit reference over a 4,097-byte deterministic sample, retain the standard `123456789` vector, and check empty/null input behavior.
 
 **Verification state at this documentation update:** source changes committed; CI results are pending. No physical hardware behavior is claimed. The flash JEDEC ID, actual strap levels, 20 MHz signal integrity, Arduino runtime API behavior and BLE memory integration remain hardware/integration checks. NimBLE is not yet enabled.
+
+
+### Arduino-ESP32 3.1.2 Bluetooth-memory source check
+
+The pinned 3.1.2 source differs from newer Arduino-ESP32 documentation: `cores/esp32/esp32-hal-bt.c` provides a weak `btInUse()` that returns `true` by default on non-original ESP32 targets when `CONFIG_BT_ENABLED` is set. Therefore the 3.1.2 `initArduino()` path retains BT memory by default unless that policy is overridden. The newer `esp32-hal-alloc-ble-mem.h` marker-header guidance must not be copied blindly into this pinned version; that header is not present at the 3.1.2 path checked. Before a framework upgrade or direct NimBLE integration, re-inspect the exact pinned source, sdkconfig, symbol overrides and final link map.
+
+Source references:
+- Arduino-ESP32 3.1.2 init path: https://github.com/espressif/arduino-esp32/blob/3.1.2/cores/esp32/esp32-hal-misc.c
+- Arduino-ESP32 3.1.2 default BLE-use policy: https://github.com/espressif/arduino-esp32/blob/3.1.2/cores/esp32/esp32-hal-bt.c
 
 ## P0-B CI evidence
 
