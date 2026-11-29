@@ -1,4 +1,5 @@
 #include "nvs_active_face_metadata_backend.h"
+#include "active_face_metadata_store.h"
 
 #include <array>
 #include <cassert>
@@ -46,6 +47,25 @@ void seed_persisted(int index, const uint8_t* bytes, size_t size) {
     if (size != 0U) {
         std::memcpy(g_persisted[index].bytes.data(), bytes, size);
     }
+}
+
+watch::storage::ActiveFaceMetadata make_metadata(
+    uint32_t generation,
+    uint8_t slot,
+    const char* design_id,
+    uint8_t digest_seed) {
+    watch::storage::ActiveFaceMetadata metadata{};
+    metadata.generation = generation;
+    metadata.active_slot = slot;
+    metadata.design_id_length =
+        static_cast<uint16_t>(std::strlen(design_id));
+    std::memcpy(metadata.design_id, design_id,
+                metadata.design_id_length);
+    for (size_t i = 0; i < watch::storage::kMetadataDigestSize; ++i) {
+        metadata.package_sha256[i] =
+            static_cast<uint8_t>(digest_seed + i);
+    }
+    return metadata;
 }
 
 }  // namespace
@@ -193,6 +213,55 @@ int main() {
     assert(reopened_backend.write_blob(0, record.data(), record.size() - 1U) ==
            MetadataBackendResult::kError);
     assert(reopened_backend.is_usable());
+
+    // Exercise the real portable store state machine through the NVS adapter.
+    reset_fake_nvs();
+    NvsActiveFaceMetadataBackend integrated_backend(4);
+    watch::storage::ActiveFaceMetadataStore integrated_store(
+        &integrated_backend);
+
+    const watch::storage::ActiveFaceMetadata first =
+        make_metadata(0U, 0U, "classic", 0x10U);
+    const watch::storage::ActiveFaceMetadata second =
+        make_metadata(1U, 1U, "night", 0x40U);
+    assert(integrated_store.save(&first) ==
+           watch::storage::MetadataStoreError::kOk);
+    assert(integrated_store.save(&second) ==
+           watch::storage::MetadataStoreError::kOk);
+
+    watch::storage::ActiveFaceMetadata selected{};
+    watch::storage::MetadataLoadResult load_result{};
+    assert(integrated_store.load(&selected, &load_result) ==
+           watch::storage::MetadataStoreError::kOk);
+    assert(load_result.state == watch::storage::MetadataLoadState::kFound);
+    assert(load_result.copy_index == 1U);
+    assert(selected.generation == 1U);
+    assert(std::strcmp(selected.design_id, "night") == 0);
+
+    // A corrupt newest record must fall back to the older valid copy.
+    const uint8_t corrupt_record[] = {0x00U, 0x01U, 0x02U};
+    seed_persisted(1, corrupt_record, sizeof(corrupt_record));
+    assert(integrated_store.load(&selected, &load_result) ==
+           watch::storage::MetadataStoreError::kOk);
+    assert(load_result.copy_index == 0U);
+    assert(selected.generation == 0U);
+    assert(std::strcmp(selected.design_id, "classic") == 0);
+
+    // If commit reports an error, do not trust this handle. Reopen and let
+    // the normal two-copy selector decide whether the new generation exists.
+    g_fail_commit = true;
+    assert(integrated_store.save(&second) ==
+           watch::storage::MetadataStoreError::kCommitFailed);
+    assert(!integrated_backend.is_usable());
+
+    NvsActiveFaceMetadataBackend recovered_backend(5);
+    watch::storage::ActiveFaceMetadataStore recovered_store(
+        &recovered_backend);
+    assert(recovered_store.load(&selected, &load_result) ==
+           watch::storage::MetadataStoreError::kOk);
+    assert(load_result.copy_index == 1U);
+    assert(selected.generation == 1U);
+    assert(std::strcmp(selected.design_id, "night") == 0);
 
     return 0;
 }
