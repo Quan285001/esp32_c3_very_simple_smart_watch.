@@ -341,10 +341,21 @@ This commit is a design decision only. No parser implementation, ESP32 memory me
 
 ## Gate D.1 — waveConfig semantic validation (2026-11-29)
 
-- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD IN PROGRESS.**
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PASS.**
 - Firmware now parses the waveConfig object instead of merely skipping it.
 - Allowlist: `lineCount`, `segments`, `updateMs`, `speed`, `amplitude`, `phase`, `color`, `highlightColor`, `animate`. Unknown and duplicate keys are rejected.
 - Numeric boundaries mirror `WfsDeviceCompatibility.errors()`: lineCount 2–12 integer; segments 4–24 integer; updateMs 100–1000 integer; speed 0–4; amplitude 0–2; phase −6.2832..6.2832. Colors must be #RRGGBB; animate must be boolean.
-- Host run [46237877269](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237877269) passed package, manifest, layout and JSON syntax suites, including layout sanitizer execution. The ESP-IDF build for the same validator source snapshot `a4601c041ce5a3ba7876b41d048e23533e86240f` was still running at the time of this update.
+- Host run [46237877269](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237877269) passed package, manifest, layout and JSON syntax suites, including layout sanitizer execution. ESP-IDF build run [46237811998](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237811998) passed for source snapshot `a4601c041ce5a3ba7876b41d048e23533e86240f` (compile/link only).
 - This closes only waveConfig. Nested style/textStyle/handConfig, data-format tokens and renderHints remain open.
 
+
+
+## Gate D.2 — dataBinding format validation (2026-11-29)
+
+- **IMPLEMENTED / HOST STRICT PASS / HOST ASan+UBSan PASS / ESP-IDF BUILD PENDING.**
+- `parse_data_binding()` now retains the optional format string in bounded caller-local storage instead of discarding it.
+- Digital-clock formats are checked against `HH`, `mm`, `ss`; date formats against `YYYY`, `ddd`, `MMM`, `MM`, `DD`. Unknown alphabetic tokens and non-printable/non-ASCII bytes are rejected, matching `WfsDeviceCompatibility.errors()` for these types.
+- Other binding types retain the frontend's current permissive format behavior; weather still requires `source=temperature`. Existing type/source pairing checks remain enforced after the complete object is parsed, independent of JSON property order.
+- Added host cases for valid digital/date formats, unsupported tokens, escaped format content and weather-format compatibility.
+- Host strict + ASan/UBSan run [46238463909](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46238463909) passed all package, manifest, layout and JSON syntax suites.
+- ESP-IDF build run [46238346336](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46238346336) was still running at this update. No target runtime/resource or physical-board result is claimed.
