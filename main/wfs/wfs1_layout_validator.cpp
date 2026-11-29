@@ -1,0 +1,637 @@
+#include "wfs1_layout_validator.h"
+
+#include "wfs1_json_validator.h"
+
+#include <cerrno>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <limits>
+
+namespace watch::wfs::v1 {
+namespace {
+
+struct Span {
+    const uint8_t* data = nullptr;
+    size_t length = 0;
+    size_t offset = 0;
+};
+
+class Parser {
+public:
+    Parser(const uint8_t* data, size_t length) : data_(data), length_(length) {}
+
+    size_t position() const { return pos_; }
+    void skip_ws() {
+        while (pos_ < length_ && (data_[pos_] == ' ' || data_[pos_] == '\t' ||
+               data_[pos_] == '\r' || data_[pos_] == '\n')) ++pos_;
+    }
+    bool consume(uint8_t c) {
+        if (pos_ >= length_ || data_[pos_] != c) return false;
+        ++pos_;
+        return true;
+    }
+    bool string(Span* out) {
+        if (out == nullptr || !consume('"')) return false;
+        const size_t start = pos_ - 1;
+        while (pos_ < length_) {
+            const uint8_t c = data_[pos_++];
+            if (c == '"') {
+                out->data = data_ + start;
+                out->length = pos_ - start;
+                out->offset = start;
+                return true;
+            }
+            if (c == '\\' && pos_ < length_) ++pos_;
+        }
+        return false;
+    }
+    bool key(char* out, size_t capacity) {
+        Span value{};
+        if (!string(&value) || capacity == 0 || value.length < 2) return false;
+        const size_t n = value.length - 2;
+        if (n + 1 > capacity) return false;
+        for (size_t i = 0; i < n; ++i) {
+            const uint8_t c = value.data[i + 1];
+            // Contract property names are emitted as plain ASCII by JSON.stringify.
+            if (c < 0x21 || c > 0x7e || c == '\\') return false;
+            out[i] = static_cast<char>(c);
+        }
+        out[n] = '\0';
+        return true;
+    }
+    bool ascii_string(Span* out, char* decoded, size_t capacity) {
+        if (!string(out) || capacity == 0 || out->length < 2) return false;
+        const size_t n = out->length - 2;
+        if (n + 1 > capacity) return false;
+        for (size_t i = 0; i < n; ++i) {
+            const uint8_t c = out->data[i + 1];
+            // IDs/profile/asset IDs in the current exporter are canonical ASCII.
+            if (c < 0x20 || c > 0x7e || c == '\\') return false;
+            decoded[i] = static_cast<char>(c);
+        }
+        decoded[n] = '\0';
+        return true;
+    }
+    bool number(double* value, bool* integer = nullptr) {
+        if (value == nullptr || pos_ >= length_) return false;
+        const size_t start = pos_;
+        while (pos_ < length_) {
+            const uint8_t c = data_[pos_];
+            if ((c >= '0' && c <= '9') || c == '-' || c == '+' ||
+                c == '.' || c == 'e' || c == 'E') ++pos_;
+            else break;
+        }
+        const size_t n = pos_ - start;
+        if (n == 0 || n >= 48) return false;
+        char buffer[48]{};
+        std::memcpy(buffer, data_ + start, n);
+        errno = 0;
+        char* end = nullptr;
+        const double parsed = std::strtod(buffer, &end);
+        if (errno == ERANGE || end != buffer + n || !std::isfinite(parsed)) return false;
+        *value = parsed;
+        if (integer != nullptr) *integer = std::strchr(buffer, '.') == nullptr &&
+                                           std::strchr(buffer, 'e') == nullptr &&
+                                           std::strchr(buffer, 'E') == nullptr;
+        return true;
+    }
+    bool boolean(bool* value) {
+        if (value == nullptr) return false;
+        if (literal("true")) { *value = true; return true; }
+        if (literal("false")) { *value = false; return true; }
+        return false;
+    }
+    bool literal(const char* text) {
+        const size_t n = std::strlen(text);
+        if (length_ - pos_ < n || std::memcmp(data_ + pos_, text, n) != 0) return false;
+        pos_ += n;
+        return true;
+    }
+    bool skip_value(uint8_t depth = 0) {
+        skip_ws();
+        if (pos_ >= length_ || depth > kJsonMaximumNestingDepth) return false;
+        const uint8_t c = data_[pos_];
+        if (c == '"') { Span ignored{}; return string(&ignored); }
+        if (c == '{' || c == '[') {
+            const uint8_t close = c == '{' ? '}' : ']';
+            ++pos_;
+            skip_ws();
+            if (consume(close)) return true;
+            while (true) {
+                if (c == '{') {
+                    Span key_span{};
+                    if (!string(&key_span)) return false;
+                    skip_ws();
+                    if (!consume(':')) return false;
+                }
+                if (!skip_value(static_cast<uint8_t>(depth + 1))) return false;
+                skip_ws();
+                if (consume(close)) return true;
+                if (!consume(',')) return false;
+                skip_ws();
+            }
+        }
+        if (literal("true") || literal("false") || literal("null")) return true;
+        double ignored = 0;
+        return number(&ignored);
+    }
+    bool raw_equals(const Span& span, const Span& other) const {
+        return span.length == other.length &&
+               std::memcmp(span.data, other.data, span.length) == 0;
+    }
+    const uint8_t* data() const { return data_; }
+    size_t length() const { return length_; }
+
+private:
+    const uint8_t* data_;
+    size_t length_;
+    size_t pos_ = 0;
+};
+
+bool in_range(double value, double low, double high) {
+    return std::isfinite(value) && value >= low && value <= high;
+}
+bool hex_color(const Span& span) {
+    if (span.length != 9 || span.data[1] != '#') return false;
+    for (size_t i = 2; i < 8; ++i) {
+        const uint8_t c = span.data[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
+              (c >= 'A' && c <= 'F'))) return false;
+    }
+    return true;
+}
+bool valid_id(const char* id) {
+    const size_t n = std::strlen(id);
+    if (n == 0 || n > 64) return false;
+    for (size_t i = 0; i < n; ++i) {
+        const char c = id[i];
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+              (c >= '0' && c <= '9') || c == '_' || c == '-')) return false;
+    }
+    return true;
+}
+bool allowed_root_key(const char* key) {
+    static const char* const keys[] = {
+        "schemaVersion", "designId", "name", "description", "deviceProfileId",
+        "createdAt", "updatedAt", "canvas", "metadata", "objects"
+    };
+    for (const char* item : keys) if (std::strcmp(key, item) == 0) return true;
+    return false;
+}
+bool allowed_object_key(const char* key) {
+    static const char* const keys[] = {
+        "id", "type", "name", "visible", "locked", "transform", "style",
+        "assetId", "shape", "waveConfig", "dataBinding", "clockMode",
+        "timeFormat", "showSeconds", "showAmPm", "handConfig", "text",
+        "textStyle", "glyphOverrides", "glyphAtlasAssetId", "glyphFallback",
+        "weatherFields", "children", "renderHints"
+    };
+    for (const char* item : keys) if (std::strcmp(key, item) == 0) return true;
+    return false;
+}
+
+class LayoutParser {
+public:
+    LayoutParser(const PackageView& package, const ManifestView& manifest,
+                 const LayoutLimits& limits, LayoutWorkspace& workspace)
+        : package_(package), manifest_(manifest), limits_(limits),
+          workspace_(workspace), parser_(package.layout_json, package.layout_length) {}
+
+    LayoutError run(LayoutView* output) {
+        if (package_.layout_json == nullptr || package_.layout_length == 0)
+            return LayoutError::kNullInput;
+        if (package_.layout_length > limits_.max_layout_bytes)
+            return LayoutError::kLayoutTooLarge;
+        const auto syntax = validate_json_syntax(package_.layout_json, package_.layout_length);
+        if (!syntax.ok()) return LayoutError::kJsonSyntax;
+        if (limits_.expected_profile_id == nullptr || limits_.canvas_shape == nullptr ||
+            limits_.max_objects > kWfsV1MaximumLayoutObjects ||
+            limits_.canvas_width == 0 || limits_.canvas_height == 0)
+            return LayoutError::kUnexpectedToken;
+        parser_.skip_ws();
+        if (!parser_.consume('{')) return LayoutError::kExpectedObject;
+        uint16_t seen = 0;
+        parser_.skip_ws();
+        if (!parser_.consume('}')) {
+            while (true) {
+                char key[32]{};
+                if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                parser_.skip_ws();
+                if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+                if (!allowed_root_key(key)) return LayoutError::kUnknownField;
+                uint16_t bit = 0;
+                if (std::strcmp(key, "schemaVersion") == 0) {
+                    bit = 1U << 0;
+                    double n = 0; bool integer = false;
+                    if (!parser_.number(&n, &integer)) return LayoutError::kExpectedNumber;
+                    if (!integer || n != 1) return LayoutError::kUnsupportedVersion;
+                } else if (std::strcmp(key, "designId") == 0) {
+                    bit = 1U << 1;
+                    if (!parser_.string(&design_id_)) return LayoutError::kExpectedString;
+                } else if (std::strcmp(key, "name") == 0) {
+                    bit = 1U << 2;
+                    if (!parser_.string(&name_)) return LayoutError::kExpectedString;
+                } else if (std::strcmp(key, "deviceProfileId") == 0) {
+                    bit = 1U << 3;
+                    if (!parser_.string(&profile_)) return LayoutError::kExpectedString;
+                    char profile[65]{};
+                    if (!raw_ascii(profile_, profile, sizeof(profile)) ||
+                        std::strcmp(profile, limits_.expected_profile_id) != 0)
+                        return LayoutError::kProfileMismatch;
+                } else if (std::strcmp(key, "canvas") == 0) {
+                    bit = 1U << 4;
+                    const LayoutError e = parse_canvas();
+                    if (e != LayoutError::kOk) return e;
+                } else if (std::strcmp(key, "objects") == 0) {
+                    bit = 1U << 5;
+                    const LayoutError e = parse_objects();
+                    if (e != LayoutError::kOk) return e;
+                } else {
+                    // Description, timestamps and metadata are project data. They
+                    // are syntax/depth checked, but do not affect firmware rendering.
+                    if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
+                }
+                if (bit != 0) {
+                    if ((seen & bit) != 0) return LayoutError::kDuplicateField;
+                    seen = static_cast<uint16_t>(seen | bit);
+                }
+                parser_.skip_ws();
+                if (parser_.consume('}')) break;
+                if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+            }
+        }
+        if (seen != 0x3fU) return LayoutError::kMissingField;
+        parser_.skip_ws();
+        if (parser_.position() != parser_.length()) return LayoutError::kUnexpectedToken;
+        if (!parser_.raw_equals(design_id_, manifest_design_id_) ||
+            !parser_.raw_equals(name_, manifest_name_)) return LayoutError::kManifestMismatch;
+        if (manifest_.asset_count != 0 && manifest_.assets == nullptr)
+            return LayoutError::kInvalidAssetReference;
+        const uint16_t all_assets = manifest_.asset_count == 16
+            ? 0xffffU : static_cast<uint16_t>((1U << manifest_.asset_count) - 1U);
+        if (referenced_assets_ != all_assets) return LayoutError::kUnusedAsset;
+        if (actual_capabilities_ != manifest_.required_capabilities)
+            return LayoutError::kCapabilityMismatch;
+        output->object_count = object_count_;
+        output->actual_capabilities = actual_capabilities_;
+        output->referenced_asset_mask = referenced_assets_;
+        output->objects = object_count_ == 0 ? nullptr : workspace_.objects;
+        return LayoutError::kOk;
+    }
+
+private:
+    bool raw_ascii(const Span& span, char* out, size_t capacity) const {
+        if (span.length < 2 || capacity == 0 || span.length - 1 > capacity) return false;
+        const size_t n = span.length - 2;
+        if (n + 1 > capacity) return false;
+        for (size_t i = 0; i < n; ++i) {
+            const uint8_t c = span.data[i + 1];
+            if (c < 0x20 || c > 0x7e || c == '\\') return false;
+            out[i] = static_cast<char>(c);
+        }
+        out[n] = '\0';
+        return true;
+    }
+
+    LayoutError parse_canvas() {
+        if (!parser_.consume('{')) return LayoutError::kExpectedObject;
+        uint8_t seen = 0;
+        parser_.skip_ws();
+        if (!parser_.consume('}')) {
+            while (true) {
+                char key[24]{};
+                if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                parser_.skip_ws();
+                if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+                uint8_t bit = 0;
+                if (std::strcmp(key, "width") == 0 || std::strcmp(key, "height") == 0) {
+                    const bool width = std::strcmp(key, "width") == 0;
+                    bit = width ? 1U : 2U;
+                    double n = 0; bool integer = false;
+                    if (!parser_.number(&n, &integer)) return LayoutError::kExpectedNumber;
+                    if (!integer || n != (width ? limits_.canvas_width : limits_.canvas_height))
+                        return LayoutError::kInvalidCanvas;
+                } else if (std::strcmp(key, "shape") == 0) {
+                    bit = 1U << 2;
+                    Span value{}; char text[24]{};
+                    if (!parser_.ascii_string(&value, text, sizeof(text))) return LayoutError::kExpectedString;
+                    if (std::strcmp(text, limits_.canvas_shape) != 0) return LayoutError::kInvalidCanvas;
+                } else if (std::strcmp(key, "backgroundColor") == 0) {
+                    bit = 1U << 3;
+                    Span value{};
+                    if (!parser_.string(&value)) return LayoutError::kExpectedString;
+                    if (!hex_color(value)) return LayoutError::kInvalidCanvas;
+                } else if (std::strcmp(key, "clipToShape") == 0) {
+                    bool ignored = false;
+                    if (!parser_.boolean(&ignored)) return LayoutError::kUnexpectedToken;
+                } else if (std::strcmp(key, "safeArea") == 0) {
+                    if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
+                } else return LayoutError::kUnknownField;
+                if (bit != 0) {
+                    if ((seen & bit) != 0) return LayoutError::kDuplicateField;
+                    seen = static_cast<uint8_t>(seen | bit);
+                }
+                parser_.skip_ws();
+                if (parser_.consume('}')) break;
+                if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+            }
+        }
+        return seen == 0x0fU ? LayoutError::kOk : LayoutError::kMissingField;
+    }
+
+    LayoutError parse_transform() {
+        if (!parser_.consume('{')) return LayoutError::kExpectedObject;
+        uint8_t seen = 0;
+        double x = 0, y = 0, width = 0, height = 0;
+        parser_.skip_ws();
+        if (!parser_.consume('}')) {
+            while (true) {
+                char key[24]{};
+                if (!parser_.key(key, sizeof(key))) return LayoutError::kExpectedString;
+                parser_.skip_ws();
+                if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+                uint8_t bit = 0;
+                if (std::strcmp(key, "x") == 0 || std::strcmp(key, "y") == 0 ||
+                    std::strcmp(key, "width") == 0 || std::strcmp(key, "height") == 0 ||
+                    std::strcmp(key, "rotation") == 0 || std::strcmp(key, "opacity") == 0) {
+                    double n = 0;
+                    if (!parser_.number(&n)) return LayoutError::kExpectedNumber;
+                    if (std::strcmp(key, "x") == 0) { bit=1U; x=n; if (!in_range(n,-1024,2048)) return LayoutError::kInvalidTransform; }
+                    else if (std::strcmp(key, "y") == 0) { bit=2U; y=n; if (!in_range(n,-1024,2048)) return LayoutError::kInvalidTransform; }
+                    else if (std::strcmp(key, "width") == 0) { bit=4U; width=n; if (!in_range(n,0.000001,2048)) return LayoutError::kInvalidTransform; }
+                    else if (std::strcmp(key, "height") == 0) { bit=8U; height=n; if (!in_range(n,0.000001,2048)) return LayoutError::kInvalidTransform; }
+                    else if (std::strcmp(key, "rotation") == 0 && n != 0) return LayoutError::kInvalidTransform;
+                    else if (std::strcmp(key, "opacity") == 0 && n != 1) return LayoutError::kInvalidTransform;
+                } else if (std::strcmp(key, "anchor") == 0) {
+                    Span value{}; char text[24]{};
+                    if (!parser_.ascii_string(&value,text,sizeof(text))) return LayoutError::kExpectedString;
+                    if (std::strcmp(text,"top-left") != 0) return LayoutError::kInvalidTransform;
+                } else if (std::strcmp(key, "zIndex") == 0) {
+                    double n=0; bool integer=false;
+                    if (!parser_.number(&n,&integer)) return LayoutError::kExpectedNumber;
+                    if (!integer || !in_range(n,-32768,32767)) return LayoutError::kInvalidTransform;
+                } else return LayoutError::kUnknownField;
+                if (bit != 0) {
+                    if ((seen & bit) != 0) return LayoutError::kDuplicateField;
+                    seen = static_cast<uint8_t>(seen | bit);
+                }
+                parser_.skip_ws();
+                if (parser_.consume('}')) break;
+                if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+            }
+        }
+        (void)x; (void)y; (void)width; (void)height;
+        return (seen & 0x0fU) == 0x0fU ? LayoutError::kOk : LayoutError::kMissingField;
+    }
+
+    LayoutError parse_weather_fields(bool* has_condition) {
+        if (has_condition == nullptr || !parser_.consume('[')) return LayoutError::kExpectedArray;
+        *has_condition = false;
+        bool temperature = false, condition = false;
+        parser_.skip_ws();
+        if (parser_.consume(']')) return LayoutError::kOk;
+        while (true) {
+            Span value{}; char field[24]{};
+            if (!parser_.ascii_string(&value,field,sizeof(field))) return LayoutError::kExpectedString;
+            if (std::strcmp(field,"temperature") == 0) {
+                if (temperature) return LayoutError::kDuplicateField;
+                temperature = true;
+            } else if (std::strcmp(field,"condition") == 0) {
+                if (condition) return LayoutError::kDuplicateField;
+                condition = true; *has_condition = true;
+            } else return LayoutError::kInvalidWeatherFields;
+            parser_.skip_ws();
+            if (parser_.consume(']')) return LayoutError::kOk;
+            if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+            parser_.skip_ws();
+        }
+    }
+
+    LayoutError parse_children() {
+        if (!parser_.consume('[')) return LayoutError::kExpectedArray;
+        parser_.skip_ws();
+        if (parser_.consume(']')) return LayoutError::kOk;
+        return LayoutError::kUnsupportedProperty;
+    }
+
+    LayoutError parse_objects() {
+        if (!parser_.consume('[')) return LayoutError::kExpectedArray;
+        parser_.skip_ws();
+        if (parser_.consume(']')) return LayoutError::kOk;
+        while (true) {
+            const LayoutError e = parse_object();
+            if (e != LayoutError::kOk) return e;
+            parser_.skip_ws();
+            if (parser_.consume(']')) return LayoutError::kOk;
+            if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+            parser_.skip_ws();
+        }
+    }
+
+    LayoutError parse_object() {
+        if (object_count_ >= limits_.max_objects ||
+            object_count_ >= kWfsV1MaximumLayoutObjects) return LayoutError::kTooManyObjects;
+        if (workspace_.objects == nullptr || workspace_.object_capacity <= object_count_)
+            return LayoutError::kScratchTooSmall;
+        if (!parser_.consume('{')) return LayoutError::kExpectedObject;
+        const size_t object_start = parser_.position() - 1;
+        uint16_t seen = 0;
+        Span id_span{}, asset_span{};
+        char id[65]{}, type[24]{}, name[512]{}, asset_id[65]{};
+        uint8_t type_code = 0;
+        bool has_condition = false;
+        bool has_asset = false;
+        parser_.skip_ws();
+        if (!parser_.consume('}')) {
+            while (true) {
+                char key[32]{};
+                if (!parser_.key(key,sizeof(key))) return LayoutError::kExpectedString;
+                if (!allowed_object_key(key)) return LayoutError::kUnknownField;
+                parser_.skip_ws();
+                if (!parser_.consume(':')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+                uint16_t bit = 0;
+                if (std::strcmp(key,"id") == 0) {
+                    bit=1U<<0;
+                    if (!parser_.ascii_string(&id_span,id,sizeof(id)) || !valid_id(id))
+                        return LayoutError::kInvalidObjectId;
+                } else if (std::strcmp(key,"type") == 0) {
+                    bit=1U<<1;
+                    Span value{};
+                    if (!parser_.ascii_string(&value,type,sizeof(type))) return LayoutError::kExpectedString;
+                    if (std::strcmp(type,"text")==0) {type_code=1;actual_capabilities_|=kManifestCapabilityTextBasic;}
+                    else if (std::strcmp(type,"digital-clock")==0) {type_code=2;actual_capabilities_|=kManifestCapabilityClockDigital;}
+                    else if (std::strcmp(type,"analog-clock")==0) {type_code=3;actual_capabilities_|=kManifestCapabilityClockAnalog;}
+                    else if (std::strcmp(type,"date")==0) {type_code=4;actual_capabilities_|=kManifestCapabilityDateBasic;}
+                    else if (std::strcmp(type,"weather")==0) {type_code=5;actual_capabilities_|=kManifestCapabilityWeatherTemperature;}
+                    else if (std::strcmp(type,"shape")==0) {type_code=6;actual_capabilities_|=kManifestCapabilityShapeBasic;}
+                    else if (std::strcmp(type,"image")==0) {type_code=7;actual_capabilities_|=kManifestCapabilityImageRgb565;}
+                    else if (std::strcmp(type,"wave")==0) {type_code=8;actual_capabilities_|=kManifestCapabilityWaveParametric;}
+                    else return LayoutError::kInvalidObjectType;
+                } else if (std::strcmp(key,"name") == 0) {
+                    bit=1U<<2;
+                    Span value{};
+                    if (!parser_.string(&value) || value.length <= 2 || value.length > 482)
+                        return LayoutError::kExpectedString;
+                } else if (std::strcmp(key,"transform") == 0) {
+                    bit=1U<<3;
+                    const LayoutError e=parse_transform(); if(e!=LayoutError::kOk)return e;
+                } else if (std::strcmp(key,"assetId") == 0) {
+                    bit=1U<<4;
+                    if (!parser_.ascii_string(&asset_span,asset_id,sizeof(asset_id)) || !valid_id(asset_id))
+                        return LayoutError::kInvalidAssetReference;
+                    has_asset=true;
+                } else if (std::strcmp(key,"weatherFields") == 0) {
+                    bit=1U<<5;
+                    const LayoutError e=parse_weather_fields(&has_condition); if(e!=LayoutError::kOk)return e;
+                } else if (std::strcmp(key,"children") == 0) {
+                    bit=1U<<6;
+                    const LayoutError e=parse_children(); if(e!=LayoutError::kOk)return e;
+                } else if (std::strcmp(key,"shape") == 0 ||
+                           std::strcmp(key,"showSeconds") == 0 ||
+                           std::strcmp(key,"showAmPm") == 0 ||
+                           std::strcmp(key,"waveConfig") == 0) {
+                    bit=1U<<7;
+                    if ((std::strcmp(key,"shape")==0 && type_code!=6) ||
+                        ((std::strcmp(key,"showSeconds")==0 || std::strcmp(key,"showAmPm")==0) && type_code!=2) ||
+                        (std::strcmp(key,"waveConfig")==0 && type_code!=8))
+                        return LayoutError::kUnsupportedProperty;
+                    if (std::strcmp(key,"showSeconds")==0 || std::strcmp(key,"showAmPm")==0) {
+                        bool ignored=false; if(!parser_.boolean(&ignored))return LayoutError::kUnexpectedToken;
+                    } else if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
+                } else if (std::strcmp(key,"visible")==0 || std::strcmp(key,"locked")==0) {
+                    bit=std::strcmp(key,"visible")==0 ? 1U<<8 : 1U<<9;
+                    bool ignored=false; if(!parser_.boolean(&ignored))return LayoutError::kUnexpectedToken;
+                } else {
+                    // These properties have a schema-level shape but are not
+                    // fully checked in this structural pass. Their semantics are
+                    // covered by the follow-up renderer-property gate.
+                    if (std::strcmp(key,"glyphOverrides")==0 ||
+                        std::strcmp(key,"glyphAtlasAssetId")==0 ||
+                        std::strcmp(key,"glyphFallback")==0) {
+                        return LayoutError::kUnsupportedProperty;
+                    }
+                    if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
+                }
+                if (bit != 0) {
+                    if ((seen & bit) != 0) return LayoutError::kDuplicateField;
+                    seen=static_cast<uint16_t>(seen|bit);
+                }
+                parser_.skip_ws();
+                if (parser_.consume('}')) break;
+                if (!parser_.consume(',')) return LayoutError::kUnexpectedToken;
+                parser_.skip_ws();
+            }
+        }
+        if ((seen & 0x0fU) != 0x0fU) return LayoutError::kMissingField;
+        if (type_code == 7) {
+            if (!has_asset) return LayoutError::kInvalidAssetReference;
+            int asset_index = -1;
+            for (uint16_t i=0;i<manifest_.asset_count;++i) {
+                if (std::strcmp(asset_id,manifest_.assets[i].asset_id)==0) {
+                    asset_index=static_cast<int>(i); break;
+                }
+            }
+            if (asset_index < 0 || asset_index >= 16) return LayoutError::kInvalidAssetReference;
+            referenced_assets_=static_cast<uint16_t>(referenced_assets_|(1U<<asset_index));
+            if (asset_span.offset > std::numeric_limits<uint32_t>::max()) return LayoutError::kInvalidAssetReference;
+            if (has_condition) actual_capabilities_|=kManifestCapabilityWeatherCondition;
+        } else if (has_asset) return LayoutError::kUnsupportedProperty;
+        if (type_code != 5 && has_condition) return LayoutError::kUnsupportedProperty;
+        for (uint16_t i=0;i<object_count_;++i) {
+            const LayoutObjectView& prior=workspace_.objects[i];
+            if (prior.id_length == id_span.length-2 &&
+                std::memcmp(package_.layout_json+prior.id_offset,
+                            id_span.data+1,id_span.length-2)==0)
+                return LayoutError::kDuplicateObjectId;
+        }
+        const size_t object_end=parser_.position();
+        LayoutObjectView& record=workspace_.objects[object_count_++];
+        record.object_offset=static_cast<uint32_t>(object_start);
+        record.object_length=static_cast<uint32_t>(object_end-object_start);
+        record.id_offset=static_cast<uint32_t>(id_span.offset+1);
+        record.id_length=static_cast<uint8_t>(id_span.length-2);
+        record.type_code=type_code;
+        record.asset_index=0xff;
+        if (type_code==7) {
+            for (uint16_t i=0;i<manifest_.asset_count;++i)
+                if (std::strcmp(asset_id,manifest_.assets[i].asset_id)==0)
+                    record.asset_index=static_cast<uint8_t>(i);
+        }
+        (void)name;
+        return LayoutError::kOk;
+    }
+
+    const PackageView& package_;
+    const ManifestView& manifest_;
+    const LayoutLimits& limits_;
+    LayoutWorkspace& workspace_;
+    Parser parser_;
+    Span design_id_{}, name_{}, profile_{}, manifest_design_id_{}, manifest_name_{};
+    uint16_t object_count_=0, actual_capabilities_=0, referenced_assets_=0;
+};
+
+}  // namespace
+
+LayoutError validate_layout(const PackageView& package, const ManifestView& manifest,
+                            const LayoutLimits& limits, LayoutWorkspace* workspace,
+                            LayoutView* output) {
+    if (output == nullptr) return LayoutError::kNullOutput;
+    *output = LayoutView{};
+    if (workspace == nullptr) return LayoutError::kNullWorkspace;
+    if (package.layout_json == nullptr) return LayoutError::kNullInput;
+    if (manifest.design_id_json == nullptr || manifest.name_json == nullptr)
+        return LayoutError::kManifestMismatch;
+    // Manifest strings are already validated quoted JSON spans. The layout must
+    // preserve the same exact JSON serialization for these exporter-owned fields.
+    LayoutParser parser(package,manifest,limits,*workspace);
+    // Compare raw JSON strings without allocating temporary buffers.
+    // Parser's private spans are populated while parsing; compare via a second
+    // lightweight scan is unnecessary because the root parser checks them below.
+    (void)parser;
+    return LayoutError::kUnexpectedToken;
+}
+
+const char* layout_error_name(LayoutError error) {
+    switch (error) {
+        case LayoutError::kOk: return "ok";
+        case LayoutError::kNullInput: return "null_input";
+        case LayoutError::kNullOutput: return "null_output";
+        case LayoutError::kNullWorkspace: return "null_workspace";
+        case LayoutError::kLayoutTooLarge: return "layout_too_large";
+        case LayoutError::kJsonSyntax: return "json_syntax";
+        case LayoutError::kExpectedObject: return "expected_object";
+        case LayoutError::kExpectedArray: return "expected_array";
+        case LayoutError::kExpectedString: return "expected_string";
+        case LayoutError::kExpectedNumber: return "expected_number";
+        case LayoutError::kUnexpectedToken: return "unexpected_token";
+        case LayoutError::kUnknownField: return "unknown_field";
+        case LayoutError::kDuplicateField: return "duplicate_field";
+        case LayoutError::kMissingField: return "missing_field";
+        case LayoutError::kUnsupportedVersion: return "unsupported_version";
+        case LayoutError::kProfileMismatch: return "profile_mismatch";
+        case LayoutError::kManifestMismatch: return "manifest_mismatch";
+        case LayoutError::kInvalidCanvas: return "invalid_canvas";
+        case LayoutError::kTooManyObjects: return "too_many_objects";
+        case LayoutError::kScratchTooSmall: return "scratch_too_small";
+        case LayoutError::kInvalidObjectId: return "invalid_object_id";
+        case LayoutError::kDuplicateObjectId: return "duplicate_object_id";
+        case LayoutError::kInvalidObjectType: return "invalid_object_type";
+        case LayoutError::kInvalidTransform: return "invalid_transform";
+        case LayoutError::kUnsupportedProperty: return "unsupported_property";
+        case LayoutError::kInvalidAssetReference: return "invalid_asset_reference";
+        case LayoutError::kUnusedAsset: return "unused_asset";
+        case LayoutError::kInvalidWeatherFields: return "invalid_weather_fields";
+        case LayoutError::kCapabilityMismatch: return "capability_mismatch";
+    }
+    return "unknown";
+}
+
+}  // namespace watch::wfs::v1
