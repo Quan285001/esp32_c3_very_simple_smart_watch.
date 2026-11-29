@@ -466,3 +466,10 @@ Host verification: run [46237199584](https://github.com/Quan285001/esp32_c3_very
 5. Wire the ESP-IDF mbedTLS SHA callback, then measure target stack/heap/CPU with maximum negotiated limits. Keep BLE/storage/apply integration blocked until this verifier is complete.
 
 ESP-IDF build integration for the first layout structural pass also passed on run [46237199504](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237199504), source snapshot `e2b3228b0aca2359d044da9decc778c7ec918982`. This does not close the nested-property or target-resource gates.
+
+### 8.7. Wave configuration semantic checks
+
+The firmware layout validator now parses the waveConfig object field-by-field. It rejects unknown/duplicate keys, wrong JSON types, out-of-range values and malformed colors. Ranges and optional defaults mirror the current frontend compatibility gate. Host strict + sanitizer run [46237877269](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46237877269) passed. The ESP-IDF build for source snapshot `a4601c041ce5a3ba7876b41d048e23533e86240f` was still running when this note was written.
+
+Remaining nested-property work: style/textStyle, handConfig, data-format token allowlists and renderHints.
+
