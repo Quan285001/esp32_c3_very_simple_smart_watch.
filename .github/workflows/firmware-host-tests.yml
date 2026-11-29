@@ -184,6 +184,8 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
             -Imain/rendering \
             main/rendering/rendering_core.cpp \
+            tests/firmware/rendering_golden_scene.cpp \
+            tests/firmware/rendering_golden_scene.cpp \
             tests/firmware/rendering_golden_test.cpp \
             -lcrypto -o /tmp/rendering_golden_test
           /tmp/rendering_golden_test
