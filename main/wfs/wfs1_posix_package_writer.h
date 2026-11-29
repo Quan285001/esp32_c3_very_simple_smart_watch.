@@ -22,6 +22,7 @@ enum class PosixPackageWriterError : uint8_t {
     kNotRegularFile,
     kDescriptorFlagsFailure,
     kNotWritable,
+    kAppendModeUnsupported,
     kFileNotEmpty,
     kNullData,
     kZeroLengthChunk,
