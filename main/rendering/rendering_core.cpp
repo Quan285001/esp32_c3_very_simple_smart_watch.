@@ -1,4 +1,5 @@
 #include "rendering_core.h"
+#include "wfs_mono_5x7_v1.h"
 
 #include <cmath>
 #include <limits>
@@ -45,6 +46,14 @@ bool glyph_rows_valid(const uint8_t* rows) {
 }
 
 }  // namespace
+
+const uint8_t* wfs_mono_5x7_v1_glyph_rows() {
+    return kWfsMono5x7V1GlyphRows;
+}
+
+const char* wfs_mono_5x7_v1_sha256() {
+    return kWfsMono5x7V1Sha256;
+}
 
 bool round_half_away_from_zero(double value, int32_t* output) {
     if (output == nullptr || !std::isfinite(value)) return false;
@@ -381,6 +390,9 @@ RenderError render_scene_tile(
     }
 
     size_t visible_count = 0U;
+    const uint8_t* glyph_table_rows = scene.glyph_table_rows != nullptr
+        ? scene.glyph_table_rows
+        : wfs_mono_5x7_v1_glyph_rows();
     uint16_t validation_pixel = 0U;
     const TileView validation_tile{
         &validation_pixel, 0U, 0U, 1U, 1U, 1U};
@@ -421,7 +433,7 @@ RenderError render_scene_tile(
         const TextBox box{
             object.x, object.y, object.width, object.height};
         const RenderError text_result = draw_text_5x7(
-            validation_tile, scene.glyph_table_rows,
+            validation_tile, glyph_table_rows,
             text, length, box, object.text_alignment,
             object.text_scale, object.color_rgb565);
         if (text_result != RenderError::kOk) return text_result;
@@ -476,7 +488,7 @@ RenderError render_scene_tile(
                 ? nullptr
                 : scene.text_bytes + offset;
             result = draw_text_5x7(
-                tile, scene.glyph_table_rows, text, length,
+                tile, glyph_table_rows, text, length,
                 TextBox{object.x, object.y, object.width, object.height},
                 object.text_alignment, object.text_scale,
                 object.color_rgb565);

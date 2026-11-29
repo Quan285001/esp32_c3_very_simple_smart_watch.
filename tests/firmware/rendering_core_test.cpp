@@ -151,6 +151,24 @@ void test_text_layout_and_validation() {
         TextAlign::kLeft, 1U, 0xffffU) == RenderError::kNullGlyphTable);
 }
 
+void test_bundled_wfs_mono_font_asset() {
+    const uint8_t* rows = wfs_mono_5x7_v1_glyph_rows();
+    assert(rows != nullptr);
+    assert(std::strcmp(wfs_mono_5x7_v1_sha256(),
+        "e5d8046aa2059f42632c20175d1adae984a83ff8c48494c0108114025ec3441e") == 0);
+    const uint8_t expected_a[7] = {0x04U, 0x0aU, 0x11U, 0x11U, 0x1fU, 0x11U, 0x11U};
+    const size_t a_offset = static_cast<size_t>('A' - 0x20) * 7U;
+    for (size_t i = 0; i < 7U; ++i) assert(rows[a_offset + i] == expected_a[i]);
+
+    uint16_t pixels[16U * 16U] = {};
+    const TileView tile{pixels, 112U, 112U, 16U, 16U, 16U};
+    assert(initialize_tile(tile, 0U) == RenderError::kOk);
+    assert(draw_text_5x7(
+        tile, rows, "A", 1U, TextBox{120, 120, 16, 16},
+        TextAlign::kLeft, 1U, 0xffffU) == RenderError::kOk);
+    assert(pixels[12U * 16U + 9U] == 0xffffU);
+}
+
 void test_scene_composition_and_validation() {
     uint16_t pixels[16U * 16U] = {};
     const TileView tile{pixels, 112U, 112U, 16U, 16U, 16U};
@@ -260,6 +278,7 @@ int main() {
     test_bitmap_glyph_rasterization();
     test_text_layout_and_validation();
     test_scene_composition_and_validation();
+    test_bundled_wfs_mono_font_asset();
     test_invalid_tiles_and_rectangles();
     return 0;
 }

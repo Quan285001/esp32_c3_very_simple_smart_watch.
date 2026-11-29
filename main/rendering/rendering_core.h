@@ -159,6 +159,10 @@ RenderError render_scene_tile(
     const TileView& tile,
     const RenderSceneView& scene);
 
+// Returns the built-in, versioned WFS Mono 5x7 v1 glyph table.
+const uint8_t* wfs_mono_5x7_v1_glyph_rows();
+const char* wfs_mono_5x7_v1_sha256();
+
 const char* render_error_name(RenderError error);
 
 }  // namespace watch::rendering

@@ -20,15 +20,15 @@ Project-owned deterministic rasterization core for the shared WebAssembly/native
 - validation is completed before drawing text, so malformed input does not leave a partially rendered string;
 - tile bounds, stride and invalid-geometry checks.
 
-The text API accepts a caller-owned 95-glyph × 7-row table. This keeps font storage independent from the rasterizer and allows the same exact bytes to be consumed by native and WebAssembly builds. The actual versioned WFS Mono font table is not yet committed.
+The text API accepts a 95-glyph × 7-row table. The canonical 665-byte binary is stored at `shared/rendering/wfs-mono-5x7-v1.bin`; the firmware header and browser JavaScript table are generated from it. The font asset SHA-256 is `e5d8046aa2059f42632c20175d1adae984a83ff8c48494c0108114025ec3441e`. The source is Adafruit ST7565-LCD's public-domain 5×7 font data; no library dependency is added.
 
 The API writes only to the caller's tile. A host test may use a full 240×240 array, while firmware can pass a scanline or a smaller tile. It does not own SPI/DMA buffers and has no display-driver dependency.
 
 ## Not implemented yet
 
-- the bundled, provenance- and hash-pinned WFS Mono 5x7 v1 glyph table;
+- WebAssembly build/parity and Web Device Preview integration;
 - WFS layout-to-scene adapter and exporter/firmware feature-matrix validation;
-- WebAssembly build and Web Device Preview integration;
+- WFS layout-to-scene adapter and exporter/firmware feature-matrix validation;
 - firmware Design Runtime, GC9A01 adapter and DMA lifecycle;
 - golden 240×240 framebuffer fixtures and measured ESP32-C3 performance.
 

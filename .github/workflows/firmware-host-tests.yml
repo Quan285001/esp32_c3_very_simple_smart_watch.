@@ -31,6 +31,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Verify generated WFS Mono font assets
+        run: python3 scripts/generate_wfs_mono_font.py --check
+
       - name: Install OpenSSL development headers for host SHA-256 tests
         run: |
           sudo apt-get update
