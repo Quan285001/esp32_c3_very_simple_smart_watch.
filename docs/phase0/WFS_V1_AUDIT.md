@@ -111,7 +111,7 @@ Correction in this branch:
 - Without a custom background image, the original animation setting is retained.
 - The source spec object is not mutated.
 
-Regression test: tests/frontend/wave-background.test.cjs covers both branches and confirms the preset configuration is not mutated.
+Regression test: tests/frontend/wave-background.test.cjs verifies the exported WFS wave object with and without an applied custom background and confirms the shared preset is not mutated. The live-preview branch is source-inspected but is not directly asserted by this test.
 
 ## 5. Unverified firmware-side requirements
 
@@ -128,3 +128,74 @@ No C++ firmware source exists yet. Therefore the following remain **NOT VERIFIED
 - VERIFY/APPLY rollback and power-loss recovery semantics.
 
 Do not freeze a new binary protocol or claim end-to-end compatibility until a firmware parser/renderer is implemented and tested against frontend-generated golden packages.
+
+
+## 6. Current source traceability — checked 2026-11-29
+
+This section supersedes older line references and records the exact source snapshot inspected. Line numbers refer to the files at the blob SHAs below; they will move when those files change.
+
+| Source | Blob SHA | Exact location | Finding |
+|---|---|---|---|
+| `web/app.js` | `db1ee50c6cd75544aad67811b855690ed027cd9d` | L27–28 | Fixed WFS export display: 240×240, center (120,120), radius 120; profile ID `esp32-c3-gc9a01-240`. |
+| `web/app.js` | same | L480–485 | BLE UUIDs; CRC16-CCITT-style header check (init `0xffff`, polynomial `0x1021`); CRC32/IEEE (reflected polynomial `0xedb88320`); WF frame encoder/decoder. |
+| `web/app.js` | same | L484–485 | 16-byte WF header. Encoder payload ceiling 224 bytes. Decoder checks magic, protocol major, reserved bytes, exact frame length and header CRC. It returns the sequence but does not enforce receive ordering. |
+| `web/app.js` | same | L488–490 | Control writes capped at 220 payload bytes; data writes at 224. Response waiters are keyed by response type. |
+| `web/app.js` | same | L659–699 | `buildWfsPackage()` clones/serializes, validates schema, checks fixed raster profile, applies capability fallbacks and runs compatibility validation. |
+| `web/app.js` | same | L700–746 | Bottom image compositing, RGB565LE conversion, asset deduplication, manifest/layout/asset assembly, SHA-256 payload digest, 64-byte WFS1 header and header CRC32. |
+| `web/app.js` | same | L748–780 | Stop-and-wait chunk upload; 8-byte transfer/index prefix; up to 3 attempts; 8-second ACK wait; validates transfer ID, chunk index, status and cumulative byte count; then VERIFY and APPLY. |
+| `web/device-compatibility.js` | `67eb89ad3b3f44dd773f68214f386c7ba53811b6` | L8–27, L54–59 | Eight accepted element types and chunk-size integer range 1–216. |
+| `web/device-compatibility.js` | same | L61–114 | Default compatibility limits: 16 objects and 16,384 UTF-8 design JSON bytes; capability values can override these. |
+| `web/device-compatibility.js` | same | L127–209 | Element/property validation, finite transforms, x/y range -1024..2048, width/height (0,2048], rotation 0, opacity 1, top-left anchor, image capability and source-asset checks. |
+| `web/device-compatibility.js` | same | L211–343 | Font/style/data-binding/shape/glyph/wave compatibility rules. |
+| `web/device-profile.js` | `8acf471d51df20b9d5c5a147fa19c878ec077db0` | L4–5, L13–34 | Default 240×240 circular GC9A01 RGB565 profile; validates imported dimensions (1..1024), shape, rotation, safe area and center. |
+| `web/app.js` | same | L48 | Device-profile JSON import is rejected above 65,536 bytes. |
+| `web/template-studio.js` | `b5fcf4e64a64e1d41d6e075da3b082be68402e8d` | L82–87, L99 | Applied custom background is passed to `createObjects()`; selected background file limit is 8 MiB. |
+| `web/watch-face-catalog.js` | `924085fa498b9eb46789391079092fea470fb172` | L2718–2740, L2792–2821, L2902–2936 | Wave preview and export paths both freeze animation when the applied custom background image is active. |
+| `shared/schemas/watch-face.schema.json` | `98e4ce878b63869b6c887b7b97f3aaf7c2fba732` | L17–37, L47–115, L380 onward | Version-1 design schema, 128 root objects, broad object-property schema and nested limits. |
+| `tests/frontend/wave-background.test.cjs` | `cf70ed6276088c1f31eca574adfd61c09d565ce6` | whole file | Tests exported wave config with/without custom background and verifies preset immutability. It does not directly exercise canvas live-preview pixels. |
+| `tests/frontend/wfs-chunk-size.test.cjs` | `aee136269ef248a0d4a100f3d1360275b89588f1` | whole file | Accepts 1, 131, 158, 216; rejects zero, negative, >216, fractional, string and non-finite values. |
+
+### Important distinction: schema-valid is not firmware-compatible
+
+The JSON Schema permits a broader editor/document model than the current upload compatibility validator:
+
+- Schema object enum includes `background`, `moon`, `sunrise-sunset`, `gauge`, `progress-ring`, `group` and other types. The compatibility validator currently accepts only `text`, `digital-clock`, `analog-clock`, `date`, `weather`, `shape`, `image` and `wave`.
+- Schema permits `shape: "arc"`; compatibility currently accepts only `rect`, `circle`, `rounded-rect` and `line`.
+- Schema permits transform opacity 0..1, broad rotation and multiple anchors; upload compatibility currently requires opacity 1, rotation 0 and anchor `top-left` when these fields are supplied.
+- Schema permits more font weights and glyph styling than the upload validator accepts. Compatibility currently permits font weights 400/600, safe font names `system-ui`, `sans-serif`, `inherit`, and rejects non-empty per-glyph overrides and custom glyph atlases.
+- Schema permits up to 128 objects, while upload defaults to 16 unless the connected device advertises another integer limit. A device-advertised limit is runtime input, not a measured firmware guarantee in this repository.
+
+These differences are intentional compatibility gates unless proven otherwise. A document can be valid and editable in the Web app while being rejected for upload.
+
+### Current frontend limits and package accounting
+
+- Root schema: `objects.maxItems = 128`; object `text.maxLength = 256`; `glyphOverrides.maxItems = 128`; `children.maxItems = 128`. These are document-schema limits, not firmware capacities.
+- Upload fallback: `obj = 16`, `assets = 16`, `json = 16,384` bytes. The asset count is applied to the deduplicated image assets assembled by the package builder.
+- The 16,384-byte JSON check is applied to serialized layout JSON. Manifest bytes and image bytes are additional package payload; all are included in the staging-space check.
+- Staging check is `manifest + layout + image bytes + 64-byte header <= caps.stage`. A missing/non-positive `caps.stage` blocks package creation.
+- Bitmap conversion is bounded by the smaller of the 240×240 encoder dimensions and advertised bitmap width/height; RGB565 payload must fit width × height × 2 bytes.
+- Template Studio image import (8 MiB) and device-profile import (65,536 bytes) are browser file-input limits only. They do not describe the compressed/uncompressed image memory footprint or firmware storage limits.
+- A data chunk is at most 216 bytes, preceded by an 8-byte transfer ID/chunk-index prefix, producing a maximum 224-byte WF frame payload and 240-byte complete frame. The actual chunk size is taken from the device's RESERVE response and validated in 1..216.
+- The browser encodes one sequence counter across control and data frames. A chunk retry reuses the already encoded frame and sequence. Incoming sequence ordering is not enforced by the browser.
+- The browser's chunk ACK parser requires at least 14 payload bytes; it checks transfer ID, chunk index, status byte 12 and cumulative byte count at offset 8. The meaning of any additional ACK bytes is not defined by this source.
+
+### Compatibility-validator caveat
+
+The compatibility module contains comments describing its rules as mirroring a firmware parser, but this repository currently has no C++ WFS parser or renderer. Treat these rules as the **frontend's intended compatibility contract**, not proof of an implemented or verified firmware contract. Do not copy these assumptions into firmware without implementing and testing the corresponding parser behavior.
+
+### Protocol checksum reference values
+
+These standard check values are useful for independent C++ implementation tests:
+
+- CRC16-CCITT-FALSE, init `0xffff`, polynomial `0x1021`, no reflection, xor-out `0x0000`: ASCII `123456789` → `0x29B1`.
+- CRC32/IEEE, reflected polynomial `0xedb88320`, init `0xffffffff`, xor-out `0xffffffff`: ASCII `123456789` → `0xCBF43926`.
+
+These are algorithm sanity checks, not a complete WFS package golden fixture.
+
+### P0-D remaining work
+
+1. Extract one deterministic package from the current browser exporter and preserve the exact 64-byte header, manifest, layout and payload bytes as a golden fixture.
+2. Add host-side tests that independently verify header fields, CRC16/CRC32, SHA-256, manifest/layout lengths, asset offsets and RGB565 byte order.
+3. Implement the firmware decoder only after the fixture is frozen; run the same fixture through the C++ parser and compare parsed values.
+4. Add malformed fixtures: truncated header, wrong magic/version/header length, inconsistent payload lengths, bad header CRC, bad payload SHA, invalid manifest/layout lengths, overlapping/out-of-range asset offsets and unsupported element/property combinations.
+5. Keep firmware acceptance, storage durability, rollback and runtime rendering marked NOT VERIFIED until corresponding firmware and hardware tests exist.
