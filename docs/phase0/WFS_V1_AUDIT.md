@@ -588,3 +588,29 @@ Added `wfs1_posix_package_writer.h/.cpp`. The caller opens an empty writable reg
 Host strict + ASan/UBSan run [46246004946](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46246004946) passed writer state/bounds/error cases and an end-to-end staged-file test: write a golden multi-image WFS package in simulated 216-byte chunks → fsync → close → reopen read-only → streaming Verify. ESP-IDF build [46245814209](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46245814209) passed with the writer and LittleFS dependency compiled/linked.
 
 Still open: physical LittleFS write/fsync/close/read behavior, timing and flash wear, interrupted-transfer cleanup, inactive-slot commit/rename behavior, and BLE Stop-and-Wait integration. The runtime does not yet send ACKs or write staging files.
+
+
+## 7. Rendering parity audit — 2026-11-29
+
+This audit is separate from WFS package correctness. A valid WFS1 package does not prove that the firmware can render it or reproduce the Web preview.
+
+### Web preview implementation observed
+
+- `web/app.js:renderCanvas()` builds watch-face objects as DOM elements and applies CSS positioning, transforms, opacity, font and style properties.
+- Analog clock and shape preview paths construct SVG.
+- Wave preview uses Canvas 2D.
+- Text relies on browser font/layout facilities; the preview is not currently rasterized by a shared deterministic engine.
+- `buildWfsPackage()` serializes the declarative design into WFS1; it does not make the Web preview's browser rasterization rules portable to firmware.
+
+### Firmware implementation observed
+
+- `main/wfs/` contains WFS1 reader, JSON/manifest/layout validators, streaming package source/verify and SHA adapter.
+- `main/storage/` contains LittleFS, metadata and face staging components.
+- Current `main/CMakeLists.txt` registers these components but no scene renderer, design-to-render adapter or GC9A01 display drawing component.
+- No shared font reader or Web/native golden-framebuffer test suite was found.
+
+### Status correction
+
+WFS v1 package parsing and semantic validation are implemented to the recorded gates. Rendering the validated layout is **NOT IMPLEMENTED**. BLE transfer/apply and hardware rendering remain separate pending integration tasks. Do not describe the package pipeline as end-to-end watch-face synchronization.
+
+The visual parity requirement, preferred shared C/C++ core prototype, fallback conformance approach, test strategy and revised gates are defined in `docs/RENDERING_PARITY_PLAN.md`.
