@@ -24,17 +24,17 @@
 
 ## 0.1. Đọc theo thứ tự
 
-1. `README.md` — mục tiêu, build system và cách chạy cơ bản.
-2. File này — ngữ cảnh tổng thể, hiện trạng, mục tiêu, vấn đề và kế hoạch.
-3. `docs/handbook/index.html` — Project Technical Handbook: bản đồ kiến trúc, cấu trúc repository, luồng dữ liệu, trạng thái và hướng dẫn reviewer.
-4. `docs/handbook/RENDERING.md` — Rendering Specification & Engineering Plan chi tiết, gồm parity contract và roadmap R0–R6.
+1. `README.md` — mục tiêu, build system và điểm truy cập tài liệu.
+2. `docs/handbook/index.html` — Project Technical Handbook: bản đồ kiến trúc, cấu trúc repository, luồng dữ liệu, trạng thái và hướng dẫn reviewer.
+3. `docs/handbook/RENDERING.md` — Rendering Specification & Engineering Plan chi tiết, gồm parity contract và roadmap R0–R6.
+4. File này — snapshot bàn giao về hiện trạng, mục tiêu, vấn đề, bằng chứng và kế hoạch.
 5. `docs/phase0/PHASE0_STATUS.md` — trạng thái Phase 0 và bằng chứng CI.
 6. `docs/phase0/WFS_V1_AUDIT.md` — hợp đồng WFS v1 được soi từ frontend.
 7. `docs/phase0/WFS_JSON_PARSER_DECISION.md` — quyết định thử nghiệm parser manifest.
 8. `docs/phase0/STORAGE_DESIGN.md` — hợp đồng thiết kế staging, A/B slot, metadata và phục hồi (chưa phải code triển khai).
 9. `docs/phase0/DISPLAY_BENCHMARK.md` — kế hoạch chọn driver, buffer và benchmark màn hình.
 10. `docs/phase0/BOARD_CONFIGURATION.md`, `HARDWARE_PREFLIGHT.md`, `HARDWARE_BOOT_CHECKLIST.md` — cấu hình và kiểm tra phần cứng.
-10. Đọc source thực tế trước khi sửa: đặc biệt `main/app_main.cpp`, `main/wfs/wfs1_package_reader.*`, `web/app.js`, `web/device-compatibility.js`.
+11. Đọc source thực tế trước khi sửa: đặc biệt `main/app_main.cpp`, `main/wfs/wfs1_package_reader.*`, `web/app.js`, `web/device-compatibility.js`.
 
 Không chỉ đọc hồ sơ rồi tự triển khai. Hãy kiểm tra branch và commit hiện tại trước khi thay đổi code.
 
