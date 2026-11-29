@@ -267,12 +267,7 @@ public:
                     if ((std::strcmp(key,"metadata")==0 && !parser_.next_is('{')) ||
                         ((std::strcmp(key,"description")==0 || std::strcmp(key,"createdAt")==0 || std::strcmp(key,"updatedAt")==0) && !parser_.next_is('"')))
                         return LayoutError::kUnexpectedToken;
-                    if (std::strcmp(key,"text")==0) {
-                        if (!parser_.next_is('"')) return LayoutError::kExpectedString;
-                        Span text_value{};
-                        if (!parser_.string(&text_value)) return LayoutError::kExpectedString;
-                        has_text=true;
-                    } else if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
+                    if (!parser_.skip_value()) return LayoutError::kUnexpectedToken;
                 }
                 if (bit != 0) {
                     if ((seen & bit) != 0) return LayoutError::kDuplicateField;
@@ -627,6 +622,11 @@ private:
                     if (!parser_.ascii_string(&value,fallback,sizeof(fallback))) return LayoutError::kExpectedString;
                     if (fallback[0] != '\0' && std::strcmp(fallback,"compatibility-error")!=0)
                         return LayoutError::kUnsupportedProperty;
+                } else if (std::strcmp(key,"text")==0) {
+                    if (!parser_.next_is('"')) return LayoutError::kExpectedString;
+                    Span text_value{};
+                    if (!parser_.string(&text_value)) return LayoutError::kExpectedString;
+                    has_text=true;
                 } else {
                     // Remaining schema-shaped nested properties are syntax checked
                     // here; their renderer-specific ranges are a follow-up gate.
