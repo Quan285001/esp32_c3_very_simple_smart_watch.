@@ -5,8 +5,9 @@
 
 typedef int32_t esp_err_t;
 typedef uint32_t nvs_handle_t;
-typedef enum { NVS_READONLY = 0, NVS_READWRITE = 1 } nvs_open_mode_t;
+typedef int32_t nvs_open_mode_t;
 
+#define NVS_READONLY ((nvs_open_mode_t)0)
 #define NVS_READWRITE ((nvs_open_mode_t)1)
 
 #define ESP_OK ((esp_err_t)0)
