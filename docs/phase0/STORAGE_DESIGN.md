@@ -1,6 +1,6 @@
 # Storage design — WFS package staging and face slots
 
-Status: **MOUNT ADAPTER IMPLEMENTED / METADATA CODEC IMPLEMENTED / HOST TESTS + ASan/UBSan PASS / ESP-IDF BUILD PASS / PARTITION + TARGET RUNTIME BLOCKED**
+Status: **MOUNT ADAPTER + METADATA CODEC + TWO-COPY STORE + NVS BACKEND IMPLEMENTED / HOST CI + ESP-IDF BUILD PENDING FOR NVS BACKEND / PARTITION + TARGET RUNTIME BLOCKED**
 
 Repository: `Quan285001/esp32_c3_very_simple_smart_watch.`  
 Branch: `firmware/phase0-foundation`  
@@ -16,7 +16,7 @@ Do not add credentials or private keys to this record. Any future feature that i
 
 ## 2A. Two-copy active-face metadata store — host-tested state machine
 
-The portable state machine is implemented in `main/storage/active_face_metadata_store.h/.cpp`. Its backend interface maps copy indexes 0 and 1 to two independent persistent keys; the ESP-IDF NVS adapter is a separate follow-up and is not yet implemented.
+The portable state machine is implemented in `main/storage/active_face_metadata_store.h/.cpp`. Its backend interface maps copy indexes 0 and 1 to two independent persistent keys. The ESP-IDF adapter is implemented in `main/storage/nvs_active_face_metadata_backend.h/.cpp`; CI is required before treating it as build-verified.
 
 - Both keys missing means an empty store. A backend read error is never treated as a missing key.
 - Existing records are decoded independently. One valid copy is usable even if the other is missing or corrupt.
@@ -29,6 +29,20 @@ The portable state machine is implemented in `main/storage/active_face_metadata_
 The host fake backend models writes as pending until commit and tests empty initialization, alternating copies, recovery from one invalid copy, both-invalid handling, backend read/write/commit failures, readback corruption and generation wrap. This is a portable state-machine test, not evidence of NVS power-loss guarantees.
 
 The NVS adapter must use a dedicated namespace and two short keys, must not initialize or erase the global NVS partition itself, and must preserve the distinction between `ESP_ERR_NVS_NOT_FOUND` and actual read errors. Use `nvs_set_blob()`, `nvs_commit()`, and read-back verification. Espressif documents that set operations are not guaranteed persistent until commit; a successful commit is the required success boundary. No two-key atomicity guarantee is assumed. See the ESP-IDF 5.3.2 NVS API reference: https://docs.espressif.com/projects/esp-idf/en/v5.3.2/esp32/api-reference/storage/nvs_flash.html.
+
+## 2B. ESP-IDF NVS metadata backend
+
+Added `main/storage/nvs_active_face_metadata_backend.h/.cpp` and registered it with the firmware component.
+
+- The adapter maps copy 0 and copy 1 to independent NVS keys `face0` and `face1` in the dedicated `watch_face` namespace. Both names fit the ESP-IDF NVS name limits.
+- The application remains responsible for `nvs_flash_init()`, handling initialization errors, opening the namespace with `nvs_open(..., NVS_READWRITE, ...)`, and closing the handle. The adapter neither initializes nor erases NVS and does not own the handle.
+- `read_blob()` first calls `nvs_get_blob()` with a null output to obtain the required length. If the value is larger than the caller's buffer, it reports the actual length without copying. `ESP_ERR_NVS_NOT_FOUND` is the only result mapped to a missing key; all other NVS errors remain backend errors.
+- `write_blob()` accepts only the canonical 308-byte metadata record and calls `nvs_set_blob()`. `commit()` calls `nvs_commit()`. The two-copy store then performs its existing read-back and decode verification.
+- A write or commit error poisons that adapter instance. The owner must close the handle, reopen the namespace, and construct a fresh backend/store before retrying. This is deliberately conservative: an NVS error is not treated as proof that no update reached flash. The fresh handle lets recovery inspect the actual records.
+- The adapter does not claim that two NVS keys are updated atomically. The safety property is that the state machine writes the non-selected copy and preserves the previously selected record as the recovery source.
+- Host tests use a small NVS API stub to exercise key separation, missing-key mapping, exact read-back, oversized values, error propagation and uncertain commit recovery. These tests do not emulate flash wear, NVS page reclaim or power-cut behavior.
+
+The API contract is pinned to ESP-IDF 5.3.2: `nvs_get_blob()` supports a null output for size discovery; `nvs_set_blob()` changes are not guaranteed persistent until `nvs_commit()`. See the [ESP-IDF 5.3.2 ESP32-C3 NVS API reference](https://docs.espressif.com/projects/esp-idf/en/v5.3.2/esp32c3/api-reference/storage/nvs_flash.html).
 
 ## 1. Decisions already supported by the repository
 
