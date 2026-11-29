@@ -334,6 +334,7 @@ int main() {
     test_capability_and_type_specific_fields();
     test_wave_config_ranges_and_types();
     test_required_type_properties();
+    test_data_binding_format_tokens();
     test_duplicate_keys_and_type_order();
     test_asset_dedup_and_unsupported_combinations();
     test_failure_clears_output();
