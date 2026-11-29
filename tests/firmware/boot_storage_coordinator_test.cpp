@@ -103,6 +103,17 @@ int main() {
     assert_fallback(selection);
     assert(backend.file_calls == 0U);
 
+    // A backend must provide a terminated design ID even when its length
+    // is within the nominal capacity.
+    backend = FakeBackend{};
+    backend.metadata.design_id_length = 4U;
+    std::memcpy(backend.metadata.design_id, "test", 4U);
+    backend.metadata.design_id[4] = 'x';
+    assert(select_boot_face(&backend, &selection) ==
+           BootSelectionReason::kMetadataInvalid);
+    assert_fallback(selection);
+    assert(backend.file_calls == 0U);
+
     // A valid record is insufficient until the referenced face file validates.
     backend = FakeBackend{};
     backend.metadata.active_slot = 1U;
