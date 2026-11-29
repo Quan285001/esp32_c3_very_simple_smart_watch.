@@ -162,6 +162,40 @@ bool hex_color(const Span& span) {
     }
     return true;
 }
+bool valid_printable_ascii_json_string(const Span& span, size_t max_characters) {
+    if (span.data == nullptr || span.length < 2 ||
+        span.data[0] != '"' || span.data[span.length - 1] != '"') return false;
+    size_t decoded_characters = 0;
+    for (size_t i = 1; i + 1 < span.length;) {
+        uint32_t codepoint = span.data[i++];
+        if (codepoint == '\\') {
+            if (i + 1 > span.length) return false;
+            const uint8_t escaped = span.data[i++];
+            if (escaped == '"' || escaped == '\\' || escaped == '/') {
+                codepoint = escaped;
+            } else if (escaped == 'u') {
+                if (i + 4 > span.length - 1) return false;
+                codepoint = 0;
+                for (size_t digit = 0; digit < 4; ++digit) {
+                    const uint8_t c = span.data[i++];
+                    uint8_t value = 0;
+                    if (c >= '0' && c <= '9') value = static_cast<uint8_t>(c - '0');
+                    else if (c >= 'a' && c <= 'f') value = static_cast<uint8_t>(c - 'a' + 10);
+                    else if (c >= 'A' && c <= 'F') value = static_cast<uint8_t>(c - 'A' + 10);
+                    else return false;
+                    codepoint = (codepoint << 4) | value;
+                }
+            } else {
+                // JSON control escapes decode below printable ASCII.
+                return false;
+            }
+        }
+        if (codepoint < 0x20 || codepoint > 0x7e) return false;
+        if (++decoded_characters > max_characters) return false;
+    }
+    return true;
+}
+
 bool valid_id(const char* id) {
     const size_t n = std::strlen(id);
     if (n == 0 || n > 64) return false;
@@ -965,6 +999,11 @@ private:
         uint16_t style_corner_radius = 0;
         bool text_style_has_fill = false;
         bool hand_config_nonempty = false;
+        bool has_clock_mode = false;
+        bool has_time_format = false;
+        bool show_am_pm = false;
+        char clock_mode[16]{};
+        char time_format[8]{};
         char shape_name[24]{};
         char binding_source[32]{};
         char binding_format[65]{};
@@ -1029,11 +1068,31 @@ private:
                     if (std::strcmp(shape_name,"rect")!=0 && std::strcmp(shape_name,"circle")!=0 &&
                         std::strcmp(shape_name,"rounded-rect")!=0 && std::strcmp(shape_name,"line")!=0)
                         return LayoutError::kUnsupportedProperty;
+                } else if (std::strcmp(key,"clockMode") == 0) {
+                    bit=0;  // all_seen already rejects duplicate keys beyond the compact mask.
+                    Span value{};
+                    if (!parser_.ascii_string(&value,clock_mode,sizeof(clock_mode)))
+                        return LayoutError::kExpectedString;
+                    if (std::strcmp(clock_mode,"analog")!=0 &&
+                        std::strcmp(clock_mode,"digital")!=0 &&
+                        std::strcmp(clock_mode,"hybrid")!=0)
+                        return LayoutError::kUnsupportedProperty;
+                    has_clock_mode=true;
+                } else if (std::strcmp(key,"timeFormat") == 0) {
+                    bit=0;
+                    Span value{};
+                    if (!parser_.ascii_string(&value,time_format,sizeof(time_format)))
+                        return LayoutError::kExpectedString;
+                    if (std::strcmp(time_format,"12h")!=0 &&
+                        std::strcmp(time_format,"24h")!=0)
+                        return LayoutError::kUnsupportedProperty;
+                    has_time_format=true;
                 } else if (std::strcmp(key,"showSeconds") == 0 || std::strcmp(key,"showAmPm") == 0) {
                     bit=std::strcmp(key,"showSeconds")==0 ? 1U<<10 : 1U<<15;
-                    bool ignored=false; if(!parser_.boolean(&ignored))return LayoutError::kUnexpectedToken;
+                    bool enabled=false;
+                    if(!parser_.boolean(&enabled))return LayoutError::kUnexpectedToken;
                     if (std::strcmp(key,"showSeconds")==0) has_show_seconds=true;
-                    else has_show_am_pm=true;
+                    else { has_show_am_pm=true; show_am_pm=enabled; }
                 } else if (std::strcmp(key,"waveConfig") == 0) {
                     bit=1U<<11; has_wave_config=true;
                     const LayoutError wave_error = parse_wave_config();
@@ -1061,6 +1120,8 @@ private:
                     if (!parser_.next_is('"')) return LayoutError::kExpectedString;
                     Span text_value{};
                     if (!parser_.string(&text_value)) return LayoutError::kExpectedString;
+                    if (!valid_printable_ascii_json_string(text_value,256))
+                        return LayoutError::kUnsupportedProperty;
                     has_text=true;
                 } else if (std::strcmp(key,"textStyle")==0) {
                     // all_seen tracks this key; the compact uint16_t renderer
@@ -1097,6 +1158,17 @@ private:
         }
         if ((seen & 0x0fU) != 0x0fU) return LayoutError::kMissingField;
         if (hand_config_nonempty && type_code != 3)
+            return LayoutError::kUnsupportedProperty;
+        if (has_clock_mode &&
+            ((type_code == 3 && std::strcmp(clock_mode,"analog")!=0) ||
+             (type_code == 2 && std::strcmp(clock_mode,"digital")!=0) ||
+             (type_code != 2 && type_code != 3)))
+            return LayoutError::kUnsupportedProperty;
+        if ((has_show_seconds || has_show_am_pm) && type_code != 2)
+            return LayoutError::kUnsupportedProperty;
+        if (has_show_am_pm &&
+            ((show_am_pm && (!has_time_format || std::strcmp(time_format,"12h")!=0)) ||
+             (!show_am_pm && has_time_format && std::strcmp(time_format,"12h")==0)))
             return LayoutError::kUnsupportedProperty;
         if (style_has_stroke && type_code != 6)
             return LayoutError::kUnsupportedProperty;
