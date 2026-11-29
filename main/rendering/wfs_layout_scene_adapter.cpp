@@ -11,7 +11,7 @@ wfs::v1::LayoutError adapt_wfs_layout_to_scene(
     if (output == nullptr) return wfs::v1::LayoutError::kNullOutput;
     *output = RenderSceneView{};
     if (package.layout_json == nullptr) return wfs::v1::LayoutError::kNullInput;
-    if (layout.object_count > 0U && layout.objects == nullptr) {
+    if (layout.object_count > 0U && layout.r1_objects == nullptr) {
         return wfs::v1::LayoutError::kNullInput;
     }
     if (layout.object_count > output_capacity ||
@@ -20,7 +20,7 @@ wfs::v1::LayoutError adapt_wfs_layout_to_scene(
     }
 
     for (uint16_t i = 0U; i < layout.object_count; ++i) {
-        const wfs::v1::LayoutObjectView& source = layout.objects[i];
+        const wfs::v1::R1LayoutObjectView& source = layout.r1_objects[i];
         if (!source.r1_renderable) {
             return wfs::v1::LayoutError::kUnsupportedProperty;
         }

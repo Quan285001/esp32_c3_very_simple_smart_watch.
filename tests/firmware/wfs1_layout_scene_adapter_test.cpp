@@ -40,7 +40,8 @@ struct ValidatedLayout {
     PackageView package{};
     ManifestView manifest{};
     LayoutObjectView object_records[8]{};
-    LayoutWorkspace workspace{object_records, 8U};
+    R1LayoutObjectView r1_records[8]{};
+    LayoutWorkspace workspace{object_records, 8U, r1_records, 8U};
     LayoutView view{};
     std::string json;
 };

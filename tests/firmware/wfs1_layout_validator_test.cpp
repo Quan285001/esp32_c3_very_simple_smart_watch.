@@ -598,14 +598,14 @@ void test_r1_normalized_scene_fields() {
     assert(view.background_rgb565 == 0x0842U);
     assert(view.object_count == 2U && view.objects != nullptr);
 
-    const LayoutObjectView& shape_view = view.objects[0];
+    const R1LayoutObjectView& shape_view = view.r1_objects[0];
     assert(shape_view.type_code == 6U && shape_view.shape_code == 1U);
     assert(shape_view.x == 111 && shape_view.y == 110);
     assert(shape_view.width == 10 && shape_view.height == 10);
     assert(shape_view.z_index == -2 && shape_view.visible);
     assert(shape_view.color_rgb565 == 0xf800U && shape_view.r1_renderable);
 
-    const LayoutObjectView& text_view = view.objects[1];
+    const R1LayoutObjectView& text_view = view.r1_objects[1];
     assert(text_view.type_code == 1U && text_view.r1_renderable);
     assert(text_view.x == 121 && text_view.y == 101);
     assert(text_view.width == 21 && text_view.height == 17);
@@ -624,13 +624,13 @@ void test_r1_subset_marks_non_matching_objects() {
     assert(validate(base("[" + system_font + "]"), kManifestCapabilityTextBasic,
                     nullptr, 0, 128, 128, &view) == LayoutError::kOk);
     assert(view.object_count == 1U);
-    assert(!view.objects[0].r1_renderable);
+    assert(!view.r1_objects[0].r1_renderable);
 
     std::string escaped_text = text_object();
     escaped_text.replace(escaped_text.find("\"Hello\""), 7, "\"A\\\\u0042\"");
     assert(validate(base("[" + escaped_text + "]"), kManifestCapabilityTextBasic,
                     nullptr, 0, 128, 128, &view) == LayoutError::kOk);
-    assert(!view.objects[0].r1_renderable);
+    assert(!view.r1_objects[0].r1_renderable);
 }
 
 void test_r1_capture_does_not_narrow_general_layout_acceptance() {

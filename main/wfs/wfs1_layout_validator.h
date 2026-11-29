@@ -59,6 +59,13 @@ struct LayoutObjectView {
     uint8_t id_length = 0;
     uint8_t type_code = 0;
     uint8_t asset_index = 0xff;
+};
+
+// Optional normalized R1 projection. Callers that need R1 rendering
+// provide this separate workspace; generic WFS verification does not pay
+// the per-object RAM cost.
+struct R1LayoutObjectView {
+    uint8_t type_code = 0U;
     int16_t x = 0;
     int16_t y = 0;
     int16_t width = 0;
@@ -67,9 +74,9 @@ struct LayoutObjectView {
     uint16_t color_rgb565 = 0U;
     uint32_t text_offset = 0U;
     uint16_t text_length = 0U;
-    uint8_t shape_code = 0U;  // 1=rect, 2=circle, 0=not an R1 shape.
+    uint8_t shape_code = 0U;
     uint8_t text_scale = 1U;
-    uint8_t text_alignment = 0U;  // 0=left, 1=center, 2=right.
+    uint8_t text_alignment = 0U;
     bool visible = true;
     bool r1_renderable = false;
 };
@@ -77,6 +84,8 @@ struct LayoutObjectView {
 struct LayoutWorkspace {
     LayoutObjectView* objects = nullptr;
     size_t object_capacity = 0;
+    R1LayoutObjectView* r1_objects = nullptr;
+    size_t r1_object_capacity = 0;
 };
 
 struct LayoutView {
@@ -85,6 +94,7 @@ struct LayoutView {
     uint16_t referenced_asset_mask = 0;
     uint16_t background_rgb565 = 0U;
     const LayoutObjectView* objects = nullptr;
+    const R1LayoutObjectView* r1_objects = nullptr;
 };
 
 // Structural WFS v1 validation. Checks the fixed root/canvas contract,

@@ -1330,45 +1330,54 @@ private:
         record.id_length=static_cast<uint8_t>(id_span.length-2);
         record.type_code=type_code;
         record.asset_index=0xff;
-        record.x = current_transform_.x;
-        record.y = current_transform_.y;
-        record.width = current_transform_.width;
-        record.height = current_transform_.height;
-        record.z_index = current_transform_.z_index;
-        record.visible = object_visible;
-        record.shape_code = shape_code;
-        record.text_scale = current_text_style_.scale;
-        record.text_alignment = current_text_style_.alignment;
-        record.color_rgb565 = type_code == 1
-            ? current_text_style_.fill_rgb565
-            : current_style_.fill_rgb565;
-        if (has_text && text_span.length >= 2U) {
-            record.text_offset = static_cast<uint32_t>(text_span.offset + 1U);
-            record.text_length = static_cast<uint16_t>(text_span.length - 2U);
-        }
-        bool text_is_raw_ascii = has_text && text_span.length >= 2U;
-        if (text_is_raw_ascii) {
-            for (size_t i = 1U; i + 1U < text_span.length; ++i) {
-                const uint8_t c = text_span.data[i];
-                if (c < 0x20U || c > 0x7eU || c == '\\') {
-                    text_is_raw_ascii = false;
-                    break;
+
+        if (workspace_.r1_objects != nullptr) {
+            R1LayoutObjectView& r1_record =
+                workspace_.r1_objects[object_count_];
+            r1_record = R1LayoutObjectView{};
+            r1_record.type_code = type_code;
+            r1_record.x = current_transform_.x;
+            r1_record.y = current_transform_.y;
+            r1_record.width = current_transform_.width;
+            r1_record.height = current_transform_.height;
+            r1_record.z_index = current_transform_.z_index;
+            r1_record.visible = object_visible;
+            r1_record.shape_code = shape_code;
+            r1_record.text_scale = current_text_style_.scale;
+            r1_record.text_alignment = current_text_style_.alignment;
+            r1_record.color_rgb565 = type_code == 1
+                ? current_text_style_.fill_rgb565
+                : current_style_.fill_rgb565;
+            if (has_text && text_span.length >= 2U) {
+                r1_record.text_offset =
+                    static_cast<uint32_t>(text_span.offset + 1U);
+                r1_record.text_length =
+                    static_cast<uint16_t>(text_span.length - 2U);
+            }
+            bool text_is_raw_ascii = has_text && text_span.length >= 2U;
+            if (text_is_raw_ascii) {
+                for (size_t i = 1U; i + 1U < text_span.length; ++i) {
+                    const uint8_t c = text_span.data[i];
+                    if (c < 0x20U || c > 0x7eU || c == '\\') {
+                        text_is_raw_ascii = false;
+                        break;
+                    }
                 }
             }
+            const bool text_r1 = type_code == 1 && text_is_raw_ascii &&
+                text_style_has_fill && current_text_style_.has_fill &&
+                current_text_style_.wfs_mono_font &&
+                current_text_style_.supported_font_size &&
+                current_text_style_.supported_font_weight &&
+                current_text_style_.identity_scale;
+            const bool shape_r1 = type_code == 6 &&
+                (shape_code == 1U || shape_code == 2U) &&
+                style_has_fill && current_style_.has_fill &&
+                !style_has_stroke && !current_style_.has_stroke &&
+                (!style_has_corner_radius || style_corner_radius == 0U);
+            r1_record.r1_renderable = current_transform_.valid &&
+                (text_r1 || shape_r1);
         }
-        const bool text_r1 = type_code == 1 && text_is_raw_ascii &&
-            text_style_has_fill && current_text_style_.has_fill &&
-            current_text_style_.wfs_mono_font &&
-            current_text_style_.supported_font_size &&
-            current_text_style_.supported_font_weight &&
-            current_text_style_.identity_scale;
-        const bool shape_r1 = type_code == 6 &&
-            (shape_code == 1U || shape_code == 2U) &&
-            style_has_fill && current_style_.has_fill &&
-            !style_has_stroke && !current_style_.has_stroke &&
-            (!style_has_corner_radius || style_corner_radius == 0U);
-        record.r1_renderable = current_transform_.valid &&
-            (text_r1 || shape_r1);
         if (type_code==7) {
             for (uint16_t i=0;i<manifest_.asset_count;++i)
                 if (std::strcmp(asset_id,manifest_.assets[i].asset_id)==0)
