@@ -139,6 +139,21 @@ void test_uses_one_valid_copy_and_overwrites_invalid_copy() {
     assert(backend.writes[0] == 1);
 }
 
+void test_wrong_sized_copy_is_replaced_when_other_copy_is_valid() {
+    FakeBackend backend;
+    backend.put(0, make_record(3, 0, "face-a"));
+    backend.exists[1] = true;
+    backend.lengths[1] = 12;
+    ActiveFaceMetadataStore store(&backend);
+    auto next = make_record(4, 1, "face-b");
+    assert(store.save(&next) == MetadataStoreError::kOk);
+    assert(backend.writes[0] == 1);
+    ActiveFaceMetadata loaded{};
+    MetadataLoadResult result{};
+    assert(store.load(&loaded, &result) == MetadataStoreError::kOk);
+    assert(result.copy_index == 1 && loaded.generation == 4);
+}
+
 void test_backend_failures_and_readback_failure() {
     FakeBackend backend;
     ActiveFaceMetadataStore store(&backend);
@@ -179,6 +194,7 @@ int main() {
     test_alternating_write_preserves_previous_copy();
     test_rejects_bad_generations_and_corrupt_pair();
     test_uses_one_valid_copy_and_overwrites_invalid_copy();
+    test_wrong_sized_copy_is_replaced_when_other_copy_is_valid();
     test_backend_failures_and_readback_failure();
     test_read_failure_is_not_treated_as_empty();
     test_generation_wrap();
