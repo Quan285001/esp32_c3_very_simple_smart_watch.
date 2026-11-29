@@ -20,8 +20,8 @@ enum class PosixFdSourceError : uint8_t {
 // Wraps an already-open regular VFS file descriptor (including a LittleFS
 // VFS file) as a random-access PackageSource. Does not take ownership of fd.
 // The context and descriptor must remain alive/open while the source is used.
-// No other task may read/write through this fd, and no writer may modify the
-// backing file until the returned PackageVerifyView is no longer used.
+// pread() does not change the shared file position, so concurrent readers are
+// supported. No writer may modify the backing file while a returned view is used.
 PosixFdSourceError init_posix_fd_package_source(
     int fd,
     PosixFdPackageSourceContext* context,
