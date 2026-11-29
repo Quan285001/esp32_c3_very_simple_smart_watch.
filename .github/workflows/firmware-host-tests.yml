@@ -128,7 +128,6 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
             -Imain/wfs \
             main/wfs/wfs1_package_source.cpp \
-            main/wfs/wfs1_package_source.cpp \
             main/wfs/wfs1_package_reader.cpp \
             main/wfs/wfs1_json_validator.cpp \
             main/wfs/wfs1_manifest_validator.cpp \
@@ -145,7 +144,6 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
             -fsanitize=address,undefined -fno-omit-frame-pointer \
             -Imain/wfs \
-            main/wfs/wfs1_package_source.cpp \
             main/wfs/wfs1_package_source.cpp \
             main/wfs/wfs1_package_reader.cpp \
             main/wfs/wfs1_json_validator.cpp \
