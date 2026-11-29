@@ -69,6 +69,20 @@ Không được đổi “CI build pass” thành “đã chạy trên ESP32”.
   `esptool --chip esp32c3 -p PORT flash-id`
   để xác định dung lượng Flash thực tế. Người dùng hiện chưa có board sẵn để làm việc này.
 
+## 0.5. Cập nhật mới nhất — NVS active-face metadata
+
+Snapshot cập nhật ngày 2026-11-29:
+
+- Portable two-copy state machine đã có trong `main/storage/active_face_metadata_store.*`: đọc hai bản, chọn generation hợp lệ mới nhất, ghi bản không được chọn, commit, đọc lại và giải mã xác minh.
+- Codec metadata cố định 308 byte đã được kiểm thử host; không ghi trực tiếp C++ struct vào NVS.
+- Adapter ESP-IDF nằm tại `main/storage/nvs_active_face_metadata_backend.*`. Namespace/key dự kiến dùng là `watch_face` / `face0` / `face1`.
+- Adapter chỉ nhận handle do application mở sẵn; không tự gọi `nvs_flash_init()`, không tự erase NVS và không tự đóng handle.
+- Đọc blob dùng truy vấn kích thước trước; chỉ `ESP_ERR_NVS_NOT_FOUND` được xem là key chưa tồn tại. Ghi giới hạn đúng 308 byte, gọi `nvs_set_blob()` rồi `nvs_commit()`; state machine thực hiện read-back verification.
+- Nếu thao tác ghi hoặc commit lỗi, adapter instance bị khóa để tránh tiếp tục dùng trạng thái không chắc chắn. Application phải đóng handle, mở lại namespace và tạo backend/store mới trước khi retry.
+- Host test mới có NVS stub để kiểm tra ánh xạ hai key, missing key, oversized blob không bị copy, lỗi đọc/ghi/commit và trường hợp commit báo lỗi nhưng dữ liệu có thể đã tồn tại sau khi mở handle mới.
+- Tại thời điểm cập nhật mục này, host strict/sanitizer CI và ESP-IDF 5.3.2 build cho adapter đang chạy. Chỉ đổi trạng thái thành PASS sau khi kiểm tra kết quả workflow mới nhất.
+- Chưa có NVS initialization trong bootstrap, chưa có kiểm thử flash vật lý, mất điện, wear/fragmentation hoặc phần cứng. Không được coi đây là bằng chứng power-loss safety của NVS.
+
 ## 0.4. Cách đọc các phần tương lai
 
 Các mục “Planned”, “Candidate”, “Future” trong hồ sơ không phải lệnh phải triển khai ngay. Phase 0 vẫn là ưu tiên hiện tại. Ý tưởng dài hạn chỉ được đưa vào roadmap sau khi xem xét lợi ích, độ khó, RAM, Flash, CPU, điện năng, rủi ro và điều kiện tiên quyết.
