@@ -609,7 +609,7 @@ The C++ raster core now provides caller-owned tile initialization, circular-aper
 - The verifier callback contract requires read-only complete WFS1 verification and comparison of the verified package identity/digest with the NVS metadata. The adapter does not claim a file is valid merely because it exists.
 - Registered the adapter in the ESP-IDF component build.
 
-**Not yet complete:** `app_main()` still uses the Phase 0 smoke path and does not instantiate this backend or call `select_boot_face()`. A concrete WFS verifier callback, configured partition label/path, stale `.part` cleanup policy, and fallback-face rendering are still outstanding. No CI result is available yet for this increment; do not treat it as build-verified. Hardware mount/persistence remains blocked until the board is available and flash capacity is read with `esptool --chip esp32c3 -p PORT flash-id`.
+**At the time of this initial backend commit:** `app_main()` still used the Phase 0 smoke path. This limitation was superseded by the 2026-11-30 configurable boot-selection wiring documented below. The partition label/path remain empty by default; stale `.part` cleanup, storage transaction recovery, fallback-face rendering and physical mount/persistence are still outstanding. The initial backend commit itself had no CI evidence.
 
 
 ### Follow-up: bounded WFS1 verifier callback
@@ -621,7 +621,7 @@ The C++ raster core now provides caller-owned tile initialization, circular-aper
 - Compares the canonical raw manifest design ID with NVS metadata and independently computes SHA-256 over the **entire package file** before comparing it with `package_sha256`. The WFS1 envelope's payload digest remains separately checked by the package verifier.
 - Registered the verifier source in the ESP-IDF component.
 
-**Verification status:** source inspection only. ESP-IDF compile/link, host tests, and hardware execution have not yet been run for these new files. `app_main()` remains intentionally unwired because the actual LittleFS partition label/table and flash capacity are not yet established; the adapter and verifier are now ready to be connected once those inputs are known. The callback's static workspace adds approximately 28.5 KiB of BSS, which must be included in later target RAM measurements.
+**Verification status at the time of verifier introduction:** source inspection only; ESP-IDF compile/link, host tests, and hardware execution had not yet been run. The verifier is now conditionally wired into `app_main()` through explicit Kconfig values, which remain empty by default until the actual partition label/table and flash capacity are established. The callback's static workspace adds approximately 28.5 KiB of BSS, which must be included in later target RAM measurements.
 
 
 ### 2026-11-30 — shared boot verifier concurrency hardening
