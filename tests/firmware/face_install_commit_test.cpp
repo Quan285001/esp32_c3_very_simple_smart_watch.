@@ -226,6 +226,8 @@ int main() {
     NvsMetadataSession uncertain_session;
     assert(uncertain_session.begin() == NvsMetadataSessionError::kOk);
     assert(seed_session_to_generation_7(uncertain_session, &store_error));
+    assert(make_face_install_plan(newest, candidates, &plan) ==
+           FaceInstallPlanError::kOk);
     g_fail_commit = true;
     assert(commit_published_face_metadata(
                &uncertain_session, newest, plan, verified, &commit) ==
