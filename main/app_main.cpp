@@ -48,8 +48,8 @@ void initialize_active_face_metadata() {
 
 #if defined(CONFIG_WATCH_LITTLEFS_PARTITION_LABEL) && \
     defined(CONFIG_WATCH_LITTLEFS_MOUNT_PATH)
-    if (CONFIG_WATCH_LITTLEFS_PARTITION_LABEL[0] != '\\0' &&
-        CONFIG_WATCH_LITTLEFS_MOUNT_PATH[0] != '\\0') {
+    if (CONFIG_WATCH_LITTLEFS_PARTITION_LABEL[0] != '\0' &&
+        CONFIG_WATCH_LITTLEFS_MOUNT_PATH[0] != '\0') {
         LittleFsBootStorageBackend backend(
             &g_nvs_metadata_session,
             CONFIG_WATCH_LITTLEFS_PARTITION_LABEL,
