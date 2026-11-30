@@ -15,6 +15,7 @@ enum class FaceInstallCoordinatorError : uint8_t {
     kNullArgument,
     kAlreadyActive,
     kNotReceiving,
+    kNotVerified,
     kSessionNotReady,
     kPlanRejected,
     kTargetSlotMismatch,
@@ -27,6 +28,7 @@ struct FaceInstallCoordinatorResult {
     FaceInstallPlanError plan_error = FaceInstallPlanError::kOk;
     FacePackageStagerError stager_error = FacePackageStagerError::kOk;
     FaceInstallCommitResult commit{};
+    bool package_verified = false;
     bool package_published = false;
 };
 
@@ -51,20 +53,30 @@ public:
     FaceInstallCoordinatorResult write_chunk(
         uint64_t offset, const uint8_t* data, size_t length);
 
+    // VERIFY validates the .part package and captures its identity without
+    // publishing it. APPLY publishes the verified package and commits metadata.
+    FaceInstallCoordinatorResult verify(
+        FacePackageMetadataVerifyCallback verify,
+        void* verify_context);
+    FaceInstallCoordinatorResult apply();
+
+    // Convenience operation for non-protocol callers: VERIFY followed by APPLY.
     FaceInstallCoordinatorResult finish(
         FacePackageMetadataVerifyCallback verify,
         void* verify_context);
 
     void abort();
     bool is_receiving() const;
+    bool is_verified() const;
 
 private:
-    enum class State : uint8_t { kIdle, kReceiving };
+    enum class State : uint8_t { kIdle, kReceiving, kVerified };
     State state_ = State::kIdle;
     FacePackageInstallPort* stager_ = nullptr;
     NvsMetadataSession* session_ = nullptr;
     BootFaceSelection boot_selection_{};
     FaceInstallPlan plan_{};
+    ActiveFaceMetadata verified_metadata_{};
 
     static bool verify_and_capture(
         const wfs::v1::PackageSource& source, void* context);
