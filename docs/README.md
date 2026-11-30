@@ -407,7 +407,7 @@ Các quy tắc trên là protocol contract/planning; chưa chứng minh BLE runt
 
 - GC9A01 RGB565 wire serializer: host test + ASan/UBSan PASS.
 - Partition-table firmware build: ESP-IDF 5.3.2 CI PASS cho cấu hình đã chạy.
-- GC9A01 adapter + app_main diagnostic integration: ESP-IDF build đang chờ kết quả CI; chưa có hardware visual test.
+- GC9A01 adapter + app_main diagnostic integration: default ESP-IDF 5.3.2 build/link PASS (run `46374955797`); configured LittleFS variant is still in progress; chưa có hardware visual test.
 - LittleFS mount/provisioning, panel orientation/color/inversion và power policy: BLOCKED/NOT TESTED trên board.
 
 ### Phân loại bằng chứng
