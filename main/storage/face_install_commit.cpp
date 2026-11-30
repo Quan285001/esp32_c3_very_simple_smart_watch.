@@ -1,0 +1,149 @@
+#include "face_install_commit.h"
+
+#include "active_face_metadata.h"
+
+#include <cstring>
+
+namespace watch::storage {
+namespace {
+
+bool same_selected_record(const ActiveFaceMetadata& candidate,
+                          const BootFaceSelection& selection) {
+    return candidate.generation == selection.generation &&
+        candidate.active_slot == selection.active_slot &&
+        candidate.design_id_length == selection.design_id_length &&
+        candidate.design_id_length <= kMetadataDesignIdCapacity &&
+        std::memcmp(candidate.design_id, selection.design_id,
+                    candidate.design_id_length) == 0;
+}
+
+}  // namespace
+
+FaceInstallPlanError make_face_install_plan(
+    const BootFaceSelection& boot_selection,
+    const MetadataCandidateSet& candidates,
+    FaceInstallPlan* output) {
+    if (output == nullptr) return FaceInstallPlanError::kNullOutput;
+    *output = {};
+
+    if (!boot_selection.filesystem_ready) {
+        return FaceInstallPlanError::kFilesystemNotReady;
+    }
+
+    if (candidates.state == MetadataLoadState::kEmpty) {
+        if (candidates.count != 0U ||
+            boot_selection.source != BootFaceSource::kBuiltInFallback ||
+            boot_selection.reason != BootSelectionReason::kMetadataEmpty) {
+            return FaceInstallPlanError::kMetadataInvalid;
+        }
+        output->next_generation = 0U;
+        output->target_slot = 0U;
+        return FaceInstallPlanError::kOk;
+    }
+
+    if (candidates.state != MetadataLoadState::kFound ||
+        candidates.count == 0U || candidates.count > 2U) {
+        return FaceInstallPlanError::kMetadataInvalid;
+    }
+
+    const ActiveFaceMetadata& newest = candidates.records[0];
+    if (newest.active_slot > 1U ||
+        newest.design_id_length == 0U ||
+        newest.design_id_length > kMetadataDesignIdCapacity ||
+        newest.design_id[newest.design_id_length] != '\0') {
+        return FaceInstallPlanError::kMetadataInvalid;
+    }
+
+    uint8_t protected_slot = newest.active_slot;
+    if (boot_selection.source == BootFaceSource::kCustomSlotA ||
+        boot_selection.source == BootFaceSource::kCustomSlotB) {
+        if (boot_selection.reason != BootSelectionReason::kCustomFaceReady &&
+            boot_selection.reason !=
+                BootSelectionReason::kPreviousGenerationReady) {
+            return FaceInstallPlanError::kBootStateUncertain;
+        }
+        if (boot_selection.active_slot > 1U ||
+            boot_selection.source !=
+                (boot_selection.active_slot == 0U
+                    ? BootFaceSource::kCustomSlotA
+                    : BootFaceSource::kCustomSlotB)) {
+            return FaceInstallPlanError::kSelectionMismatch;
+        }
+
+        bool selection_matches_metadata = false;
+        for (uint8_t i = 0U; i < candidates.count; ++i) {
+            if (same_selected_record(candidates.records[i], boot_selection)) {
+                selection_matches_metadata = true;
+                break;
+            }
+        }
+        if (!selection_matches_metadata) {
+            return FaceInstallPlanError::kSelectionMismatch;
+        }
+        // Protect the face actually booted. In the rollback case this can be
+        // the older generation, while NVS still requires the next generation
+        // after the newest metadata record.
+        protected_slot = boot_selection.active_slot;
+    } else {
+        if (boot_selection.reason == BootSelectionReason::kFaceFileIoError ||
+            boot_selection.reason ==
+                BootSelectionReason::kFilesystemUnavailable ||
+            boot_selection.reason ==
+                BootSelectionReason::kMetadataUnavailable ||
+            boot_selection.reason == BootSelectionReason::kMetadataInvalid ||
+            (boot_selection.reason != BootSelectionReason::kFaceFileMissing &&
+             boot_selection.reason != BootSelectionReason::kFaceFileInvalid)) {
+            return FaceInstallPlanError::kBootStateUncertain;
+        }
+    }
+
+    output->next_generation = newest.generation + 1U;
+    output->target_slot = static_cast<uint8_t>(1U - protected_slot);
+    return FaceInstallPlanError::kOk;
+}
+
+FaceInstallCommitError commit_published_face_metadata(
+    NvsMetadataSession* session,
+    const FaceInstallPlan& plan,
+    const ActiveFaceMetadata& verified_package,
+    FaceInstallCommitResult* output) {
+    if (output == nullptr) return FaceInstallCommitError::kNullArgument;
+    *output = {};
+    if (session == nullptr) {
+        output->error = FaceInstallCommitError::kNullArgument;
+        return output->error;
+    }
+    if (plan.target_slot > 1U || !session->is_open()) {
+        output->error = plan.target_slot > 1U
+            ? FaceInstallCommitError::kPlanInvalid
+            : FaceInstallCommitError::kMetadataSessionFailed;
+        output->session_error = NvsMetadataSessionError::kNotStarted;
+        return output->error;
+    }
+
+    ActiveFaceMetadata next = verified_package;
+    next.generation = plan.next_generation;
+    next.active_slot = plan.target_slot;
+
+    uint8_t encoded[kMetadataRecordEncodedSize]{};
+    if (encode_active_face_metadata(&next, encoded, sizeof(encoded)) !=
+        MetadataCodecError::kOk) {
+        output->error = FaceInstallCommitError::kPackageMetadataInvalid;
+        return output->error;
+    }
+
+    output->committed_metadata = next;
+    output->session_error = session->save(&next, &output->store_error);
+    if (output->session_error != NvsMetadataSessionError::kOk) {
+        // Do not remove or roll back the published package here. A failed
+        // NVS commit/readback can be ambiguous; boot-time dual-copy recovery
+        // decides whether the new metadata record became durable.
+        output->error = FaceInstallCommitError::kMetadataSessionFailed;
+        return output->error;
+    }
+
+    output->error = FaceInstallCommitError::kOk;
+    return output->error;
+}
+
+}  // namespace watch::storage
