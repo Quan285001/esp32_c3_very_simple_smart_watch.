@@ -4,6 +4,7 @@ idf_component_register(
         "rendering/rendering_core.cpp"
         "rendering/wfs_layout_scene_adapter.cpp"
         "storage/littlefs_volume.cpp"
+        "storage/littlefs_boot_storage_backend.cpp"
         "storage/boot_storage_coordinator.cpp"
         "storage/active_face_metadata.cpp"
         "storage/active_face_metadata_store.cpp"
