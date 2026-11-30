@@ -23,6 +23,10 @@ The firmware now has a GC9A01 panel adapter built on Espressif's maintained
 - The adapter owns one 2,048-byte, 4-byte-aligned transfer buffer. It does not
   allocate a 240×240 framebuffer (115,200 bytes). The renderer's source tile
   remains unchanged.
+- Color transfers are queued by ESP-IDF and complete asynchronously. The
+  adapter waits on the panel IO completion callback before returning from
+  `write_tile()`, preventing the next tile from overwriting a buffer still
+  being read by DMA.
 - Driver calls are intended to be serialized by one display-owning task.
   Initialization, transfer and teardown return ESP-IDF error codes; failures
   do not trigger storage formatting or flash erasure.
