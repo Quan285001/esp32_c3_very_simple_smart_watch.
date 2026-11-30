@@ -37,11 +37,16 @@ inline Rgb565SerializationError serialize_rgb565_tile_msb_first(
         tile.height > kRgb565WireTileMaximumHeight) {
         return Rgb565SerializationError::kInvalidDimensions;
     }
-    if (tile.stride < tile.width ||
-        (tile.height > 1U &&
-         tile.stride > std::numeric_limits<size_t>::max() /
-                           static_cast<size_t>(tile.height - 1U))) {
+    if (tile.stride < tile.width) {
         return Rgb565SerializationError::kInvalidStride;
+    }
+    if (tile.height > 1U) {
+        const size_t row_count = static_cast<size_t>(tile.height - 1U);
+        const size_t last_column = static_cast<size_t>(tile.width - 1U);
+        const size_t maximum_offset = std::numeric_limits<size_t>::max();
+        if (tile.stride > (maximum_offset - last_column) / row_count) {
+            return Rgb565SerializationError::kInvalidStride;
+        }
     }
 
     const size_t required_bytes =
