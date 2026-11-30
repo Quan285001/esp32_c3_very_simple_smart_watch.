@@ -8,6 +8,7 @@
 #include "esp_nimble_hci.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "host/ble_hs.h"
 #include "host/ble_uuid.h"
@@ -141,9 +142,8 @@ esp_err_t WfsBleGattServer::start(
         return ESP_ERR_NO_MEM;
     }
 
-    if (xTaskCreate(
-            worker_task, "wfs_ble_worker", kWorkerStackBytes,
-            this, 5U, reinterpret_cast<TaskHandle_t*>(&worker_task_)) != pdPASS) {
+    worker_stopped_ = xSemaphoreCreateBinary();
+    if (worker_stopped_ == nullptr) {
         vQueueDelete(static_cast<QueueHandle_t>(request_queue_));
         request_queue_ = nullptr;
         instance_ = nullptr;
@@ -151,6 +151,21 @@ esp_err_t WfsBleGattServer::start(
         context_ = nullptr;
         return ESP_ERR_NO_MEM;
     }
+
+    TaskHandle_t worker_handle = nullptr;
+    if (xTaskCreate(
+            worker_task, "wfs_ble_worker", kWorkerStackBytes,
+            this, 5U, &worker_handle) != pdPASS) {
+        vSemaphoreDelete(static_cast<SemaphoreHandle_t>(worker_stopped_));
+        worker_stopped_ = nullptr;
+        vQueueDelete(static_cast<QueueHandle_t>(request_queue_));
+        request_queue_ = nullptr;
+        instance_ = nullptr;
+        handler_ = nullptr;
+        context_ = nullptr;
+        return ESP_ERR_NO_MEM;
+    }
+    worker_task_ = worker_handle;
 
     esp_err_t result = nimble_port_init();
     if (result != ESP_OK) {
@@ -166,7 +181,7 @@ esp_err_t WfsBleGattServer::start(
 
     ble_svc_gap_init();
     ble_svc_gatt_init();
-    result = ble_svc_gap_device_name_set(kWfsDeviceNamePrefix);
+    result = ble_svc_gap_device_name_set("ESP32_Watch_C3");
     if (result != 0) {
         (void)nimble_port_stop();
         nimble_port_deinit();
@@ -218,17 +233,31 @@ esp_err_t WfsBleGattServer::stop() {
     }
     (void)ble_gap_adv_stop();
 
+    // Drain any in-flight package verification before shutting down NimBLE.
+    // The worker acknowledges the sentinel only after its current callback ends.
+    if (worker_task_ != nullptr && request_queue_ != nullptr) {
+        QueuedRequest shutdown_request{};
+        if (xQueueSend(
+                static_cast<QueueHandle_t>(request_queue_),
+                &shutdown_request, portMAX_DELAY) == pdTRUE) {
+            (void)xSemaphoreTake(
+                static_cast<SemaphoreHandle_t>(worker_stopped_), portMAX_DELAY);
+        }
+        vTaskDelete(static_cast<TaskHandle_t>(worker_task_));
+        worker_task_ = nullptr;
+    }
+
     const esp_err_t stop_result = nimble_port_stop();
     nimble_port_deinit();
     const esp_err_t controller_result = esp_nimble_hci_and_controller_deinit();
 
-    if (worker_task_ != nullptr) {
-        vTaskDelete(static_cast<TaskHandle_t>(worker_task_));
-        worker_task_ = nullptr;
-    }
     if (request_queue_ != nullptr) {
         vQueueDelete(static_cast<QueueHandle_t>(request_queue_));
         request_queue_ = nullptr;
+    }
+    if (worker_stopped_ != nullptr) {
+        vSemaphoreDelete(static_cast<SemaphoreHandle_t>(worker_stopped_));
+        worker_stopped_ = nullptr;
     }
     handler_ = nullptr;
     context_ = nullptr;
@@ -256,6 +285,11 @@ void WfsBleGattServer::worker_task(void* argument) {
 
     for (;;) {
         if (xQueueReceive(queue, &request, portMAX_DELAY) != pdTRUE) continue;
+        if (request.length == 0U) {
+            xSemaphoreGive(static_cast<SemaphoreHandle_t>(self->worker_stopped_));
+            vTaskSuspend(nullptr);
+            continue;
+        }
         if (!self->running_ || self->handler_ == nullptr) continue;
 
         size_t response_length = 0U;
@@ -298,8 +332,7 @@ int WfsBleGattServer::access_callback(
     }
 
     if (context->op == BLE_GATT_ACCESS_OP_READ_CHR) {
-        return os_mbuf_append(context->om, nullptr, 0U) == 0
-            ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+        return 0;
     }
     if (context->op != BLE_GATT_ACCESS_OP_WRITE_CHR) {
         return BLE_ATT_ERR_UNLIKELY;
