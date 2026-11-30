@@ -7,6 +7,7 @@
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
+#include <limits>
 #include <unistd.h>
 
 namespace watch::storage {
@@ -103,6 +104,8 @@ bool verify_littlefs_boot_face(
 
     uint8_t package_sha256[kMetadataDigestSize]{};
     const bool package_hash_valid = package_valid &&
+        source.length <= static_cast<uint64_t>(
+            std::numeric_limits<size_t>::max()) &&
         wfs::v1::espidf_sha256_range(
             source, 0U, static_cast<size_t>(source.length),
             package_sha256, g_storage.io, sizeof(g_storage.io), nullptr) ==
