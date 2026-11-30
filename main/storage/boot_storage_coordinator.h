@@ -54,6 +54,7 @@ struct BootFaceSelection {
     uint8_t active_slot = 0;
     uint16_t design_id_length = 0;
     char design_id[kMetadataDesignIdCapacity + 1] = {};
+    uint8_t package_sha256[kMetadataDigestSize] = {};
 };
 
 // Narrow read-only boundary for boot selection. Implementations must not format
