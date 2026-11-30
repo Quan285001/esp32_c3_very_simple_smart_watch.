@@ -1,0 +1,19 @@
+menu "Watch storage"
+
+config WATCH_LITTLEFS_PARTITION_LABEL
+    string "LittleFS partition label"
+    default ""
+    help
+        Exact partition label from the project's partition table.
+        Leave empty to keep custom-face boot selection disabled.
+        Do not guess this value; configure it only after the partition table
+        and the board's physical flash capacity have been verified.
+
+config WATCH_LITTLEFS_MOUNT_PATH
+    string "LittleFS VFS mount path"
+    default ""
+    help
+        Absolute VFS mount path for the configured LittleFS partition.
+        Leave empty to keep custom-face boot selection disabled.
+
+endmenu
