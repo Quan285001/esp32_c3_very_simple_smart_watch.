@@ -90,7 +90,7 @@ Firmware mới được phát triển từ đầu trong repository này. Reposit
 | --- | --- | --- |
 | MCU | ESP32-C3, single-core RISC-V, tối đa 160 MHz, internal SRAM; không giả định có PSRAM. | Target |
 | Board | ESP32-C3 DevKitM-1 | Target, cần xác minh board revision |
-| Display | GC9A01, round 240×240, RGB565, SPI | Driver/runtime chưa tích hợp vào nhánh chính |
+| Display | GC9A01, round 240×240, RGB565, SPI | Espressif panel driver + bounded tile adapter được tích hợp vào startup diagnostic; visual hardware check pending |
 | SPI pins | SCLK GPIO4 · MOSI GPIO6 · CS GPIO7 · DC GPIO2 · RST GPIO3 | Provisional; kiểm tra strap/reset trên board |
 | BOOT | GPIO9 | Phải giữ đúng hành vi boot/reset |
 | MISO | Không dùng cho panel hiện tại | Optional / unused |
@@ -105,7 +105,7 @@ Firmware mới được phát triển từ đầu trong repository này. Reposit
 
 - Clock SPI 20 MHz là mức bring-up ban đầu được ghi trong board configuration; chưa phải kết quả benchmark tối ưu.
 
-**Chưa chốt flash/partition.** Trước khi flash hoặc quyết định partition cuối cùng, đọc dung lượng flash thực tế bằng `esptool --chip esp32c3 -p PORT flash-id`. Không suy luận dung lượng board từ cấu hình mặc định của CI.
+**Partition source đã được cấu hình cho flash 4 MiB:** factory app 1 MiB và LittleFS dùng phần còn lại. Board đã báo dung lượng flash 4 MiB trong phiên phát hiện trước; vẫn cần lưu lại full `flash-id` output và kiểm tra sdkconfig/partition table đã resolve trên máy trước khi flash. LittleFS chưa được provision/format và không tự format khi mount lỗi.
 
 [Board configuration](phase0/BOARD_CONFIGURATION.md) · [Hardware preflight](phase0/HARDWARE_PREFLIGHT.md) · [Boot checklist](phase0/HARDWARE_BOOT_CHECKLIST.md)
 
@@ -124,6 +124,8 @@ Bản đồ dưới đây mô tả các khu vực chính. Luôn đối chiếu c
 ├── main/                     # ESP-IDF firmware component
 │   ├── app_main.cpp          # Application entry / current smoke path
 │   ├── include/              # Board configuration and public headers
+│   ├── display/              # GC9A01 SPI adapter + bounded RGB565 tile serialization
+│   ├── rendering/            # R1 tile raster core + WFS layout scene adapter
 │   ├── runtime/              # Application lifecycle coordinator
 │   ├── wfs/                  # WFS1 parsing, validation, verification, source adapters
 │   └── storage/              # LittleFS, metadata, NVS session, staging primitives
@@ -192,7 +194,7 @@ R1 primitive rasterizer exists; complete layout-driven Design Runtime is not imp
 ↓
 
 **GC9A01 display adapter**
-Not implemented in active path
+Implemented and started by app_main for static diagnostic scene; full active-face WFS runtime pending
 
 Sơ đồ mô tả pipeline sản phẩm dự kiến; các node có nhãn planned/not implemented không được hiểu là code đã tồn tại.
 
@@ -206,7 +208,7 @@ Sơ đồ mô tả pipeline sản phẩm dự kiến; các node có nhãn planne
 
 - **Storage layer:** LittleFS/VFS adapter, NVS metadata session, read-only boot selection, staging writer/recovery và face-install metadata commit primitives đã có; end-to-end A/B transfer/apply/rollback vẫn chưa hoàn chỉnh.
 
-- **Rendering layer:** R1 tile rasterizer và WFS layout-to-scene adapter đã có trong main build; Design Runtime đầy đủ và GC9A01 SPI/DMA display adapter vẫn chưa được tích hợp.
+- **Rendering layer:** R1 tile rasterizer, WFS layout-to-scene adapter và GC9A01 SPI/DMA adapter đã có trong main build. `app_main()` gửi một static diagnostic scene qua tile pipeline; active-face WFS package-to-scene runtime, dynamic updates và visual hardware validation vẫn pending.
 
 - **Connectivity:** BLE transfer/session tích hợp còn chờ; BLE phải tắt ngoài phiên do người dùng chủ động yêu cầu.
 
@@ -220,7 +222,7 @@ Renderer không sở hữu BLE, NVS, LittleFS hay vòng đời driver. Display a
 
 ### Hiện trạng startup
 
-Nhánh hiện tại vẫn là Phase 0 framework/storage/WFS foundation. `app_main()` khởi tạo Arduino, mở NVS read-only và khi có cấu hình LittleFS tường minh thì chạy boot face selection cùng stale-staging cleanup. Kết quả được báo cho `RuntimeCoordinator`. Vì GC9A01 adapter chưa được tích hợp, startup hiện báo `display=unavailable`, vào `RUNNING_DEGRADED`, giữ BLE OFF và vẫn suspend theo hành vi smoke-test tạm thời. Đây chưa phải runtime smartwatch hoàn chỉnh.
+Nhánh hiện tại vẫn là Phase 0 framework/storage/WFS foundation. `app_main()` khởi tạo Arduino, mở NVS read-only và khi có cấu hình LittleFS hợp lệ thì chạy boot face selection cùng stale-staging cleanup; sau đó khởi tạo GC9A01 và gửi static diagnostic scene `12:00 / WFS R1` qua 32×32 tiles. `RuntimeCoordinator` nhận kết quả storage/display, BLE vẫn OFF và app_main vẫn suspend theo hành vi smoke-test tạm thời. `display=ready` chỉ xác nhận panel init + SPI transfers trả success, không chứng minh panel thật hiển thị; storage có thể degraded nếu LittleFS chưa được provision. Đây chưa phải runtime smartwatch hoàn chỉnh.
 
 ### Luồng sản phẩm mục tiêu (chưa tích hợp)
 
@@ -320,7 +322,7 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 ### Phân chia dữ liệu
 
-- **LittleFS:** dự kiến lưu package/face files; mount adapter có policy không auto-format.
+- **LittleFS:** partition `littlefs` được cấu hình trong custom 4 MiB partition table để lưu package/face files; mount adapter có policy không auto-format. Physical mount/read/write và provisioning chưa được xác minh.
 
 - **NVS:** lưu metadata nhỏ, dùng namespace `watch_face` và hai key độc lập cho hai bản metadata.
 
@@ -348,13 +350,13 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 - Power-cut recovery trên board và flash wear/timing.
 
-- Partition layout cuối cùng sau khi biết flash capacity.
+- Custom partition table source đã xác định: NVS/PHY/factory offsets cũ được giữ nguyên; factory app 1 MiB; LittleFS chiếm phần còn lại của 4 MiB flash. CI build pass, nhưng phải xác nhận resolved local sdkconfig/partition table trước flash và chưa có target mount/persistence test.
 
 ### Chính sách khi LittleFS mount thất bại
 
 Mục tiêu runtime là không reboot loop và tuyệt đối không tự format/erase. Coordinator phải chuyển sang degraded mode: giữ nguyên dữ liệu, không truy cập custom-face slots, tắt chức năng nhận/cập nhật face và dùng built-in fallback face nằm độc lập với LittleFS. Chỉ phục hồi storage qua quy trình chủ động, có kiểm tra.
 
-**Ranh giới hiện tại:** LittleFS adapter đã cấu hình format_if_mount_failed=false và grow_on_mount=false. app_main đã tạo concrete LittleFS boot backend khi có Kconfig partition label/mount path hợp lệ, thực hiện read-only NVS + boot face selection và cleanup stale .part sau mount thành công. Runtime Coordinator hiện được nối vào app_main để báo storage/display readiness; host tests xác minh degraded-state policy. Chưa có built-in fallback renderer, GC9A01 adapter hoặc hardware proof cho degraded boot.
+**Ranh giới hiện tại:** LittleFS adapter có `format_if_mount_failed=false` và `grow_on_mount=false`. app_main tạo concrete LittleFS boot backend khi Kconfig partition label/mount path hợp lệ, thực hiện read-only NVS + boot face selection và cleanup stale `.part` sau mount thành công. Runtime Coordinator được nối vào app_main để báo storage/display readiness; host tests xác minh degraded-state policy. GC9A01 adapter đã khởi tạo ở startup và gửi diagnostic scene, nhưng active-face WFS renderer, sleep/backlight policy và hardware visual proof còn pending.
 
 [Storage design](phase0/STORAGE_DESIGN.md) · [Security design](security/SECURITY_DESIGN.md)
 
@@ -385,6 +387,7 @@ Các quy tắc trên là protocol contract/planning; chưa chứng minh BLE runt
 - ESP32-C3 không có PSRAM theo cấu hình mục tiêu; mọi buffer cần bounded và có ngân sách.
 
 - Ngân sách scratch tối đa của WFS streaming được tính tại compile-time là 28.480 bytes theo ABI ESP32-C3 (32-bit pointer): manifest 8.192 + layout 16.384 + I/O 512 + asset/object records 3.392 bytes. Đây là tổng dung lượng mảng caller-owned tính từ sizeof và được khóa bằng static_assert, **không phải số RAM đã đo khi chạy**. Không gồm backing package/source, descriptor, view descriptor hoặc task stack.
+- GC9A01 driver giữ 2 KiB render tile + 2 KiB DMA wire buffer (4 KiB static object workspace), thay vì framebuffer 115.200 byte; DMA completion callback ngăn tái sử dụng buffer trước khi SPI hoàn tất.
 
 - Ưu tiên tile/scanline rendering, không dùng full framebuffer 240×240 mặc định nếu chưa có benchmark chứng minh phù hợp.
 
@@ -399,6 +402,13 @@ Các quy tắc trên là protocol contract/planning; chưa chứng minh BLE runt
 **CHƯƠNG 12**
 
 ## Kiểm thử và bằng chứng
+
+### Trạng thái kiểm tra mới nhất
+
+- GC9A01 RGB565 wire serializer: host test + ASan/UBSan PASS.
+- Partition-table firmware build: ESP-IDF 5.3.2 CI PASS cho cấu hình đã chạy.
+- GC9A01 adapter + app_main diagnostic integration: ESP-IDF build đang chờ kết quả CI; chưa có hardware visual test.
+- LittleFS mount/provisioning, panel orientation/color/inversion và power policy: BLOCKED/NOT TESTED trên board.
 
 ### Phân loại bằng chứng
 
@@ -529,4 +539,5 @@ Project Technical Handbook · ESP32-C3 Smart Watch
 - [Project Handoff Report](PROJECT_HANDOFF_REPORT.md) — concise current implementation/status snapshot.
 - [Archived Handoff History](archive/PROJECT_HANDOFF_HISTORY_2026-11-29.md) — chronological historical notes; not authoritative for current status.
 - [Phase 0 Status](phase0/PHASE0_STATUS.md) — current phase gates and CI evidence.
+- [GC9A01 Display Driver Design](phase0/DISPLAY_DRIVER_DESIGN.md) — SPI/DMA adapter, tile memory budget, diagnostic boot integration and hardware test gates.
 - [WFS v1 Audit](phase0/WFS_V1_AUDIT.md) — frontend protocol and package contract audit.
