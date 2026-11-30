@@ -640,3 +640,14 @@ The C++ raster core now provides caller-owned tile initialization, circular-aper
 - When the newest face is known missing/invalid but validation of the previous-generation candidate encounters an I/O error, the coordinator now reports `kFaceFileIoError`. The old behavior incorrectly surfaced only the newest candidate's earlier failure reason, hiding the uncertainty encountered during rollback.
 - The coordinator still selects built-in fallback and does not promote either candidate when an I/O error occurs. A host regression assertion covers the exact two-candidate sequence.
 - This is a diagnostic correctness fix; it does not change the rollback acceptance policy or write to storage.
+
+
+### 2026-11-30 — configurable boot-selection wiring in app_main
+
+**SOURCE IMPLEMENTED / ESP-IDF BUILD PENDING / PARTITION CONFIGURATION EMPTY BY DEFAULT / HARDWARE BLOCKED.**
+
+- Added `main/Kconfig.projbuild` with explicit LittleFS partition-label and VFS mount-path settings. Both default to empty; the firmware does not guess a partition name, mount path, flash size, or partition layout.
+- `app_main()` now opens the NVS metadata session once and, only when both settings are explicitly provided, constructs `LittleFsBootStorageBackend`, supplies `verify_littlefs_boot_face()`, and calls `select_boot_face()`.
+- When either setting is empty, custom-face selection remains disabled. The startup path reads the ordered metadata candidates for diagnostics only; it does not mount LittleFS or infer a storage location.
+- The selected face is currently logged, not rendered. Built-in fallback rendering, custom face activation, runtime ownership and BLE/display startup are not implemented by this slice. The temporary Phase 0 task suspend remains.
+- CI must compile both the default (empty configuration) path and, ideally, a configured compile variant before this integration is marked build-verified. Physical partition/mount testing still requires verified flash capacity and a real board.
