@@ -27,5 +27,5 @@ idf_component_register(
         "wfs/wfs1_package_verify.cpp"
         "wfs/wfs1_espidf_sha256.cpp"
     INCLUDE_DIRS "." "include" "wfs"
-    REQUIRES arduino-esp32 driver esp_lcd esp_lcd_gc9a01 mbedtls littlefs nvs_flash
+    REQUIRES arduino-esp32 bt driver esp_lcd esp_lcd_gc9a01 mbedtls littlefs nvs_flash
 )
