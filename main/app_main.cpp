@@ -141,7 +141,7 @@ bool initialize_active_face_metadata() {
 bool initialize_display() {
     using namespace watch::rendering;
 
-    static constexpr char kBootText[] = "12:00\\nWFS R1";
+    static constexpr char kBootText[] = "12:00\nWFS R1";
     static constexpr RenderObject kBootObjects[] = {
         {0, RenderObjectType::kCircle, kRenderObjectVisible, 0x39e7U,
          8, 8, 224, 224},
