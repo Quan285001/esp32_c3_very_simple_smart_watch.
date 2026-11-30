@@ -1,6 +1,7 @@
 idf_component_register(
     SRCS
         "app_main.cpp"
+        "display/gc9a01_display.cpp"
         "runtime/runtime_coordinator.cpp"
         "rendering/rendering_core.cpp"
         "rendering/wfs_layout_scene_adapter.cpp"
@@ -24,5 +25,5 @@ idf_component_register(
         "wfs/wfs1_package_verify.cpp"
         "wfs/wfs1_espidf_sha256.cpp"
     INCLUDE_DIRS "." "include" "wfs"
-    REQUIRES arduino-esp32 mbedtls littlefs nvs_flash
+    REQUIRES arduino-esp32 driver esp_lcd esp_lcd_gc9a01 mbedtls littlefs nvs_flash
 )
