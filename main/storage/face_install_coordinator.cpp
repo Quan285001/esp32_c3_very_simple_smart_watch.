@@ -100,20 +100,20 @@ bool FaceInstallCoordinator::verify_and_capture(
             MetadataCodecError::kOk;
 }
 
-FaceInstallCoordinatorResult FaceInstallCoordinator::finish(
-    FacePackageMetadataVerifyCallback verify,
+FaceInstallCoordinatorResult FaceInstallCoordinator::verify(
+    FacePackageMetadataVerifyCallback verify_callback,
     void* verify_context) {
     FaceInstallCoordinatorResult result{};
     if (state_ != State::kReceiving || stager_ == nullptr ||
-        session_ == nullptr || verify == nullptr) {
+        session_ == nullptr || verify_callback == nullptr) {
         result.error = FaceInstallCoordinatorError::kNotReceiving;
         return result;
     }
 
     VerifyContext capture{};
-    capture.callback = verify;
+    capture.callback = verify_callback;
     capture.user_context = verify_context;
-    result.stager_error = stager_->verify_and_publish(
+    result.stager_error = stager_->verify_staged(
         verify_and_capture, &capture);
     if (result.stager_error != FacePackageStagerError::kOk ||
         !capture.callback_invoked) {
@@ -122,9 +122,34 @@ FaceInstallCoordinatorResult FaceInstallCoordinator::finish(
         return result;
     }
 
+    verified_metadata_ = capture.metadata;
+    state_ = State::kVerified;
+    result.package_verified = true;
+    result.error = FaceInstallCoordinatorError::kOk;
+    return result;
+}
+
+FaceInstallCoordinatorResult FaceInstallCoordinator::apply() {
+    FaceInstallCoordinatorResult result{};
+    if (state_ != State::kVerified || stager_ == nullptr ||
+        session_ == nullptr) {
+        result.error = state_ == State::kReceiving
+            ? FaceInstallCoordinatorError::kNotVerified
+            : FaceInstallCoordinatorError::kNotReceiving;
+        return result;
+    }
+
+    result.package_verified = true;
+    result.stager_error = stager_->publish_verified();
+    if (result.stager_error != FacePackageStagerError::kOk) {
+        result.error = FaceInstallCoordinatorError::kStagerFailed;
+        reset();
+        return result;
+    }
+
     result.package_published = true;
     result.commit.error = commit_published_face_metadata(
-        session_, boot_selection_, plan_, capture.metadata, &result.commit);
+        session_, boot_selection_, plan_, verified_metadata_, &result.commit);
     if (result.commit.error != FaceInstallCommitError::kOk) {
         result.error = FaceInstallCoordinatorError::kMetadataCommitFailed;
         reset();
@@ -136,8 +161,17 @@ FaceInstallCoordinatorResult FaceInstallCoordinator::finish(
     return result;
 }
 
+FaceInstallCoordinatorResult FaceInstallCoordinator::finish(
+    FacePackageMetadataVerifyCallback verify_callback,
+    void* verify_context) {
+    FaceInstallCoordinatorResult verified = verify(
+        verify_callback, verify_context);
+    if (verified.error != FaceInstallCoordinatorError::kOk) return verified;
+    return apply();
+}
+
 void FaceInstallCoordinator::abort() {
-    if (state_ == State::kReceiving && stager_ != nullptr) {
+    if (state_ != State::kIdle && stager_ != nullptr) {
         stager_->abort();
     }
     reset();
@@ -147,12 +181,17 @@ bool FaceInstallCoordinator::is_receiving() const {
     return state_ == State::kReceiving;
 }
 
+bool FaceInstallCoordinator::is_verified() const {
+    return state_ == State::kVerified;
+}
+
 void FaceInstallCoordinator::reset() {
     state_ = State::kIdle;
     stager_ = nullptr;
     session_ = nullptr;
     boot_selection_ = {};
     plan_ = {};
+    verified_metadata_ = {};
 }
 
 const char* face_install_coordinator_error_name(
@@ -162,6 +201,7 @@ const char* face_install_coordinator_error_name(
         case FaceInstallCoordinatorError::kNullArgument: return "null_argument";
         case FaceInstallCoordinatorError::kAlreadyActive: return "already_active";
         case FaceInstallCoordinatorError::kNotReceiving: return "not_receiving";
+        case FaceInstallCoordinatorError::kNotVerified: return "not_verified";
         case FaceInstallCoordinatorError::kSessionNotReady: return "session_not_ready";
         case FaceInstallCoordinatorError::kPlanRejected: return "plan_rejected";
         case FaceInstallCoordinatorError::kTargetSlotMismatch: return "target_slot_mismatch";
