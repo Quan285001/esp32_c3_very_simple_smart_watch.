@@ -65,6 +65,21 @@ using FacePackageVerifyCallback = bool (*)(
     const wfs::v1::PackageSource& source,
     void* context);
 
+// Narrow port keeps the transaction coordinator independent of filesystem
+// details and allows host tests to inject deterministic staging failures.
+class FacePackageInstallPort {
+public:
+    virtual ~FacePackageInstallPort() = default;
+    virtual FacePackageStagerError begin(
+        const FaceSlotPaths& paths, uint64_t expected_length) = 0;
+    virtual FacePackageStagerError write_chunk(
+        uint64_t offset, const uint8_t* data, size_t length) = 0;
+    virtual FacePackageStagerError verify_and_publish(
+        FacePackageVerifyCallback verify, void* verify_context) = 0;
+    virtual void abort() = 0;
+    virtual bool is_receiving() const = 0;
+};
+
 // Owns only the temporary staging descriptor. The caller serializes access.
 // The verification callback is synchronous: it must finish consuming source and
 // any derived non-owning views before returning. It must not retain PackageSource,
@@ -81,7 +96,7 @@ public:
 
     FacePackageStagerError begin(
         const FaceSlotPaths& paths,
-        uint64_t expected_length);
+        uint64_t expected_length) override;
 
     FacePackageStagerError write_chunk(
         uint64_t offset,
