@@ -147,6 +147,27 @@ FaceSlotPathError resolve_face_slot_paths(
     return FaceSlotPathError::kOk;
 }
 
+FaceStagingRecoveryError recover_stale_face_staging_files(
+    const char* mount_path) {
+    if (!valid_mount_path(mount_path)) {
+        return FaceStagingRecoveryError::kInvalidMountPath;
+    }
+
+    char path_a[kFaceSlotPathCapacity]{};
+    char path_b[kFaceSlotPathCapacity]{};
+    if (!format_path(path_a, mount_path, "A.part") ||
+        !format_path(path_b, mount_path, "B.part")) {
+        return FaceStagingRecoveryError::kPathTooLong;
+    }
+
+    // Transfers are deliberately non-resumable. A .part file left after reset
+    // is never eligible for boot selection and can be safely discarded.
+    if (!remove_if_present(path_a) || !remove_if_present(path_b)) {
+        return FaceStagingRecoveryError::kRemoveFailed;
+    }
+    return FaceStagingRecoveryError::kOk;
+}
+
 FacePackageStager::FacePackageStager() = default;
 
 FacePackageStager::~FacePackageStager() {
