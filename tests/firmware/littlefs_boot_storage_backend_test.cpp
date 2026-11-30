@@ -147,13 +147,14 @@ int main() {
     using namespace watch::storage;
     reset_fake_nvs();
     TempDirectory temp;
+    char expected_content[] = "valid";
     NvsMetadataSession session;
     assert(session.begin() == NvsMetadataSessionError::kOk);
 
     // Empty NVS is reported as empty, and invalid backend configuration
     // cannot mount or inspect a path.
     LittleFsBootStorageBackend invalid(
-        &session, "faces", "relative", validate_file, "valid");
+        &session, "faces", "relative", validate_file, expected_content);
     assert(!invalid.is_configured());
     assert(!invalid.mount_filesystem_without_format());
 
