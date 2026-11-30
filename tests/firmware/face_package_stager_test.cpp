@@ -91,6 +91,32 @@ void test_path_resolution() {
            FaceSlotPathError::kNullArgument);
 }
 
+void test_stale_staging_recovery_preserves_published_slots() {
+    using namespace watch::storage;
+    TempDirectory temp;
+    const std::string a = std::string(temp.path) + "/A.wfs";
+    const std::string b = std::string(temp.path) + "/B.wfs";
+    const std::string ap = std::string(temp.path) + "/A.part";
+    const std::string bp = std::string(temp.path) + "/B.part";
+    { std::ofstream file(a); file << "active-A"; }
+    { std::ofstream file(b); file << "published-B"; }
+    { std::ofstream file(ap); file << "interrupted-A"; }
+    { std::ofstream file(bp); file << "interrupted-B"; }
+
+    assert(recover_stale_face_staging_files(temp.path) ==
+           FaceStagingRecoveryError::kOk);
+    assert(access(ap.c_str(), F_OK) != 0);
+    assert(access(bp.c_str(), F_OK) != 0);
+    assert(read_file_equals(a.c_str(), "active-A"));
+    assert(read_file_equals(b.c_str(), "published-B"));
+
+    // Repeated recovery is idempotent, including when no .part files remain.
+    assert(recover_stale_face_staging_files(temp.path) ==
+           FaceStagingRecoveryError::kOk);
+    assert(recover_stale_face_staging_files("relative") ==
+           FaceStagingRecoveryError::kInvalidMountPath);
+}
+
 void test_forged_slot_paths_are_rejected() {
     using namespace watch::storage;
     TempDirectory temp;
@@ -206,6 +232,7 @@ void test_abort_removes_only_staging_file() {
 int main() {
     test_path_resolution();
     test_forged_slot_paths_are_rejected();
+    test_stale_staging_recovery_preserves_published_slots();
     test_successful_staging_and_publish();
     test_incomplete_transfer_does_not_publish();
     test_verification_failure_does_not_publish();
