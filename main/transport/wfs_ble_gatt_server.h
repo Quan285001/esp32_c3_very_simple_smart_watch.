@@ -55,6 +55,7 @@ private:
     uint16_t negotiated_mtu_ = 23U;
     void* request_queue_ = nullptr;
     void* worker_task_ = nullptr;
+    void* worker_stopped_ = nullptr;
 
     static WfsBleGattServer* instance_;
     static void host_task(void* argument);
