@@ -38,6 +38,10 @@ public:
     // Calls must be serialized by the single display-owning task.
     esp_err_t write_tile(const rendering::TileView& tile);
 
+    // Renders and transfers a complete R1 scene in 32x32 tiles. This is an
+    // explicit full-screen operation; it does not schedule periodic redraws.
+    esp_err_t render_scene(const rendering::RenderSceneView& scene);
+
     // Turns the panel off and releases panel, IO and SPI bus resources.
     esp_err_t end();
 
@@ -54,6 +58,7 @@ private:
     esp_lcd_panel_handle_t panel_ = nullptr;
     bool spi_bus_owned_ = false;
     SemaphoreHandle_t transfer_done_ = nullptr;
+    alignas(4) uint16_t render_buffer_[kGc9a01TilePixelCapacity]{};
     alignas(4) uint8_t transfer_buffer_[kGc9a01TransferBufferBytes]{};
 };
 
