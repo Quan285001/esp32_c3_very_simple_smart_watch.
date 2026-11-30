@@ -133,6 +133,13 @@ public:
     bool aborted = false;
 };
 
+bool reject_fake_package(
+    const watch::wfs::v1::PackageSource&,
+    ActiveFaceMetadata*,
+    void*) {
+    return false;
+}
+
 bool verify_fake_package(
     const watch::wfs::v1::PackageSource&,
     ActiveFaceMetadata* output,
@@ -351,6 +358,28 @@ int main() {
            FaceInstallCoordinatorError::kTargetSlotMismatch);
     assert(!mismatch_stager.receiving);
     mismatch_session.end();
+
+    // A package rejected by the verifier must never be published or activated.
+    reset_fake();
+    NvsMetadataSession rejected_session;
+    assert(rejected_session.begin() == NvsMetadataSessionError::kOk);
+    assert(seed_session_to_generation_7(rejected_session, &store_error));
+    paths.target_slot = 1U;
+    FakeStager rejected_stager;
+    FaceInstallCoordinator rejected_coordinator;
+    coordinated = rejected_coordinator.begin(
+        &rejected_stager, &rejected_session, paths, 1024U, newest, candidates);
+    assert(coordinated.error == FaceInstallCoordinatorError::kOk);
+    coordinated = rejected_coordinator.finish(reject_fake_package, nullptr);
+    assert(coordinated.error == FaceInstallCoordinatorError::kStagerFailed);
+    assert(coordinated.stager_error == FacePackageStagerError::kVerifyFailed);
+    assert(!coordinated.package_published && !rejected_stager.published);
+    MetadataCandidateSet unchanged{};
+    assert(rejected_session.load_candidates(&unchanged, &store_error) ==
+           NvsMetadataSessionError::kOk);
+    assert(unchanged.records[0].generation == 7U);
+    assert(unchanged.records[0].active_slot == 0U);
+    rejected_session.end();
 
     std::puts("face_install_commit_test: PASS");
     return 0;
