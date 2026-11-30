@@ -337,7 +337,7 @@ The board's previously observed flash identification reports 4 MiB. Based on tha
 | NVS | `0x9000` | `0x6000` (24 KiB) | Preserve existing metadata namespace |
 | PHY init | `0xF000` | `0x1000` (4 KiB) | ESP-IDF RF calibration data |
 | Factory app | `0x10000` | `0x100000` (1 MiB) | Firmware image |
-| LittleFS | `0x110000` | `0x2F0000` (2,944 KiB) | WFS package slots and staging |
+| LittleFS | `0x110000` | `0x2F0000` (3,008 KiB) | WFS package slots and staging |
 
 The table ends at `0x400000`, exactly the 4 MiB address-space boundary. Existing NVS, PHY and factory-app offsets/sizes are preserved. The image flash-size default is set to 4 MiB, the custom partition table is selected in `sdkconfig.defaults`, and the application Kconfig defaults now select partition label `littlefs` mounted at `/littlefs`.
 
