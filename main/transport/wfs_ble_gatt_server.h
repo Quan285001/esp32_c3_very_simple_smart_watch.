@@ -5,6 +5,9 @@
 
 #include "esp_err.h"
 
+struct ble_gatt_access_ctxt;
+struct ble_gap_event;
+
 namespace watch::transport {
 
 enum class WfsBleChannel : uint8_t {
@@ -43,7 +46,7 @@ public:
     static int access_callback(
         uint16_t connection_handle,
         uint16_t attribute_handle,
-        struct ble_gatt_access_ctxt* context,
+        ::ble_gatt_access_ctxt* context,
         void* argument);
 
 private:
@@ -60,7 +63,7 @@ private:
     static WfsBleGattServer* instance_;
     static void host_task(void* argument);
     static void worker_task(void* argument);
-    static int gap_event(struct ble_gap_event* event, void* argument);
+    static int gap_event(::ble_gap_event* event, void* argument);
     static void on_host_sync();
     int start_advertising();
 };
