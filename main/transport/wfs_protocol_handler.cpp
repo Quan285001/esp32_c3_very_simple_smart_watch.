@@ -70,7 +70,7 @@ bool bounded_json_depth(const uint8_t* payload, size_t length) {
         if (in_string) {
             if (escaped) {
                 escaped = false;
-            } else if (ch == '\\\\') {
+            } else if (ch == '\\') {
                 escaped = true;
             } else if (ch == '"') {
                 in_string = false;
