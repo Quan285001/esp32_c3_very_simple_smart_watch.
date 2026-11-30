@@ -33,6 +33,9 @@ static_assert(
 BootVerifierStorage g_storage;
 wfs::v1::R1LayoutObjectView g_r1_objects[wfs::v1::kWfsV1MaximumLayoutObjects]{};
 rendering::RenderObject g_render_objects[rendering::kMaximumSceneObjects]{};
+static_assert(
+    sizeof(g_r1_objects) + sizeof(g_render_objects) <= 8U * 1024U,
+    "R1 scene projection scratch must stay within the 8 KiB budget");
 std::atomic_flag g_in_use = ATOMIC_FLAG_INIT;
 
 bool matches_metadata(
