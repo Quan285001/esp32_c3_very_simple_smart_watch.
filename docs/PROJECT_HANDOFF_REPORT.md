@@ -1,9 +1,9 @@
 # Project Handoff Snapshot — ESP32-C3 Smart Watch
 
 > **Branch:** firmware/phase0-foundation  
-> **Latest implementation commit:** `ec3abf6168de90e31815e77d577a1bb8610a7531`  
-> **Latest ESP-IDF build:** PASS — [run 46292361535](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46292361535)  
-> **Latest host + ASan/UBSan suite:** PASS — [run 46292818126](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46292818126).  
+> **Latest implementation commit:** `1e04cc5e1c8518175388827064a01446aaf27164`  
+> **Latest ESP-IDF build:** PASS — [run 46340695795](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46340695795)  
+> **Latest host + ASan/UBSan suite:** PASS — [run 46340955095](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46340955095).  
 > **Latest frontend regression suite:** PASS — [run 46292988594](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46292988594).  
 > **Snapshot date:** 2026-11-30  
 > **Purpose:** concise transfer status and verification index; not a second architecture handbook.
@@ -20,21 +20,22 @@ Older chronological implementation notes were preserved in [Archived Handoff His
 | Firmware foundation | PHASE 0 | ESP-IDF 5.3.2 + Arduino-ESP32 3.1.2 managed component; not a complete watch firmware. |
 | WFS1 validation | IMPLEMENTED IN SOURCE | Envelope, bounded JSON, manifest/assets, layout and package verification layers exist. |
 | Streaming source / hash | IMPLEMENTED IN SOURCE | POSIX/VFS descriptor source and incremental mbedTLS SHA-256 adapter exist. |
-| Storage primitives | PARTIAL SOURCE IMPLEMENTATION | LittleFS mount adapter, two-copy metadata store/NVS session, ordered metadata candidates, previous-generation face fallback policy and face-package staging exist; concrete boot wiring, stale-part recovery and apply/rollback integration are pending. |
-| BLE transfer / apply | NOT IMPLEMENTED END-TO-END | No active transfer manager, runtime ACK path or metadata-coupled apply/rollback. |
-| Renderer / GC9A01 runtime | PARTIAL R1 CORE | Tile raster primitives, RGB565, rectangle/circle, multiline text layout, bundled WFS Mono font, bounded z-ordered scene composer and native golden framebuffer are implemented and host-tested. Native/Emscripten builds produce byte-identical production-font RGB565 golden output. WFS layout adapter, feature-matrix enforcement, Web preview integration, ESP32-C3 resource measurements and GC9A01 adapter remain incomplete. |
+| Storage primitives | PARTIAL SOURCE IMPLEMENTATION | LittleFS/NVS read-only boot selection is wired in app_main when explicit partition config is supplied; stale .part cleanup and face-install metadata commit planning exist. Physical persistence and full transfer/apply/rollback remain pending. |
+| BLE transfer / apply | NOT IMPLEMENTED END-TO-END | Runtime policy gate exists, but no BLE controller/transport session, ACK path or end-to-end apply/rollback integration exists. |
+| Renderer / GC9A01 runtime | PARTIAL R1 CORE | Tile raster primitives, WFS layout-to-scene adapter, RGB565, rectangle/circle, multiline text layout, bundled WFS Mono font and bounded z-ordered scene composer are implemented and host-tested. Native/Emscripten golden output matches byte-for-byte for the narrow R1 fixture. Active Template Studio integration, complete Design Runtime, GC9A01 adapter and target resource measurements remain incomplete. |
 | Physical board | BLOCKED | Boot, flash capacity, strapping, panel, BLE, NVS/LittleFS persistence and performance remain unverified. |
 
 ## Current source inventory
 
-main/CMakeLists.txt registers the application entry point plus the wfs/ and storage/ foundations. The implemented source groups include:
+main/CMakeLists.txt registers the application entry point plus runtime/, wfs/, storage/ and rendering/ foundations. The implemented source groups include:
 
 - main/wfs/: WFS1 package reader, JSON syntax validator, manifest validator, layout validator, package verification orchestrator, generic and POSIX/VFS package sources, POSIX package writer, ESP-IDF mbedTLS SHA-256 adapter.
-- main/storage/: LittleFS volume ownership adapter, read-only boot face-selection coordinator, active-face metadata codec, portable two-copy metadata store, ESP-IDF NVS backend/session and FacePackageStager.
+- main/storage/: LittleFS volume ownership adapter, read-only boot face-selection coordinator, active-face metadata codec, portable two-copy metadata store, ESP-IDF NVS backend/session, FacePackageStager and face-install metadata commit planning.
+- main/runtime/: portable lifecycle coordinator with strict state transitions, degraded-state handling and BLE transfer gating.
 - main/rendering/: bounded caller-owned tile raster core, text layout, scene composer and generated WFS Mono 5×7 font table. The canonical font bytes are `shared/rendering/wfs-mono-5x7-v1.bin`; the browser representation is `web/rendering-assets.js`.
 - tests/firmware/: host suites for validators, package verification/source/writer, metadata/NVS, LittleFS mount ownership, boot selection policy and staging. Exact workflow coverage is defined in `.github/workflows/firmware-host-tests.yml`, `.github/workflows/face-staging-tests.yml` and `.github/workflows/rendering-wasm.yml`.
 
-Source presence is not proof of target runtime. app_main.cpp currently initializes Arduino, runs SHA/memory smoke checks, opens NVS metadata read-only and suspends the temporary smoke-test task. It does not mount LittleFS, render a face, initialize the panel or run BLE.
+Source presence is not proof of target runtime. app_main.cpp initializes Arduino, runs SHA/memory checkpoints, and opens NVS metadata read-only. When explicit LittleFS partition-label/mount-path Kconfig values are present, it constructs the concrete boot backend, selects a validated face/fallback and cleans stale staging files after a successful mount. RuntimeCoordinator receives platform/storage/display outcomes. Because the GC9A01 adapter is not integrated, app_main reports display unavailable, enters RUNNING_DEGRADED, keeps the BLE session OFF and suspends the temporary Phase 0 smoke task.
 
 ## Rendering progress and evidence
 
@@ -48,29 +49,30 @@ Source presence is not proof of target runtime. app_main.cpp currently initializ
 
 - PackageView, ManifestView, LayoutView and PackageVerifyView are non-owning. The original package/backing source, source context/file descriptor, and caller-owned workspace arrays must remain alive and immutable until all returned views are no longer used. Reusing the workspace invalidates previous views.
 - The compile-time WFS streaming scratch budget is 28,480 bytes on the asserted 32-bit ESP32-C3 ABI: manifest buffer 8,192 + layout buffer 16,384 + I/O buffer 512 + asset/object record arrays 3,392. This is a sizeof-derived capacity budget with a compile-time assertion, not a runtime heap/stack measurement. It excludes source storage, descriptors, view descriptors and task stack.
-- The LittleFS adapter sets format_if_mount_failed=false and grow_on_mount=false. Its host stub test simulates registration failure and verifies the module does not claim ownership. The boot coordinator now accepts up to two metadata candidates ordered newest-first and tries the previous generation when the newest face is missing or invalid. It is still not wired to concrete LittleFS/NVS adapters or app_main(); no physical filesystem test exists yet.
+- The LittleFS adapter sets format_if_mount_failed=false and grow_on_mount=false. Its host stub test simulates registration failure and verifies the module does not claim ownership. The boot coordinator accepts up to two metadata candidates ordered newest-first and tries the previous generation when the newest face is missing or invalid. app_main now wires this policy to the concrete LittleFS/NVS backend when explicit Kconfig mount settings are provided. Physical LittleFS persistence remains untested.
 - The intended mount-failure policy is degraded operation, not reboot or auto-format: preserve the built-in fallback face independently of LittleFS, disable custom-face access and transfer until storage recovery. The read-only selection policy is now host-testable; actual degraded boot and visible fallback rendering remain unimplemented.
-- FacePackageStager is a staging/publication primitive only. It does not commit active-face metadata or implement full slot recovery.
+- FacePackageStager is a staging/publication primitive. FaceInstallPlan and metadata commit primitives now exist, but full transfer-to-apply orchestration and power-cut recovery are not yet integrated.
 - BLE pairing/bonding is not decided. The transport is not implemented. Revisit the minimum acceptable connection authorization when selecting/integrating the BLE stack; do not assume CRC/SHA-256 provides peer authentication.
 
 ## Verification status for this snapshot
 
 | Check | Status |
 |---|---|
-| Firmware host tests + ASan/UBSan | PASS — [run 46287528361](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287528361), including the new tile raster and bitmap-glyph tests plus all existing WFS/storage suites |
-| ESP-IDF 5.3.2 compile/link | PENDING — [run 46287519906](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46287519906); compile/link only when completed |
+| Firmware host tests + ASan/UBSan | PASS — [run 46340955095](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46340955095), including Runtime Coordinator normal/degraded/transfer/shutdown tests and the existing WFS/storage/rendering suites |
+| ESP-IDF 5.3.2 compile/link | PASS — [run 46340695795](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46340695795), including default and separately configured LittleFS boot-selection builds |
 | Face staging strict host tests + ASan/UBSan | PASS — [run 46283322346](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322346); this run predates the latest metadata-candidate changes, which do not modify staging |
 | Physical board / LittleFS / NVS persistence | BLOCKED — board unavailable; no hardware behavior is claimed |
-| Full boot integration / display renderer / BLE transfer | INCOMPLETE — coordinator is portable policy code, not yet wired to app_main or a concrete boot backend |
+| Runtime lifecycle | PARTIAL IMPLEMENTATION — RuntimeCoordinator is integrated into Phase 0 app_main boot diagnostics; actual display, BLE and full runtime task loop remain incomplete |
 
 
 ## Immediate next work
 
-1. Continue storage application integration, but do not finalize the LittleFS partition label/size or wire a mount path until the board flash capacity is read with flash-id.
-2. Define stale staging-file recovery and the complete inactive-slot → metadata commit → apply/rollback lifecycle; preserve the active face on every failure.
-3. Finish R1: add/hash-pin the font glyph table, deterministic text layout and scene composition, enforce the shared device feature matrix in exporter/firmware validation, and add golden framebuffer fixtures. Then begin the bounded native/WASM feasibility prototype.
-4. Implement BLE Stop-and-Wait only after storage ACK/durability semantics and renderer input contracts are clear.
-5. When the board is available, run flash-id before final partition sizing, then perform hardware boot, NVS/LittleFS, panel and resource measurements.
+1. Before flashing on the physical board, run esptool chip-id and flash-id, record the detected Flash capacity, and compare it with the resolved build/partition configuration. Follow the [2026-11-30 hardware test session](phase0/HARDWARE_TEST_SESSION_2026-11-30.md).
+2. Complete physical boot/NVS checks and repeated cold boots; record serial logs and board revision. Physical LittleFS persistence remains a separate gate.
+3. Implement and host-test a real GC9A01 adapter, then verify GPIO strap/reset behavior and panel output on the board.
+4. Integrate the WFS Design Runtime with the R1 renderer and active Template Studio feature constraints; expand only through versioned, measured feature gates.
+5. Add explicit user transfer control and BLE Stop-and-Wait only after storage ACK/durability semantics are settled; keep BLE off outside the transfer session.
+6. Add power management and target performance measurements after the display/runtime workload is real.
 
 ## Related technical records
 
