@@ -80,6 +80,8 @@ Source presence is not proof of target runtime. app_main.cpp initializes Arduino
 - [WFS v1 frontend/protocol audit](phase0/WFS_V1_AUDIT.md)
 - [Storage design and recovery contract](phase0/STORAGE_DESIGN.md)
 - [Board configuration and hardware preflight](phase0/BOARD_CONFIGURATION.md)
+- [2026-11-30 hardware test session](phase0/HARDWARE_TEST_SESSION_2026-11-30.md)
+- [Runtime Coordinator lifecycle contract](phase0/RUNTIME_COORDINATOR.md)
 
 ## Evidence and handoff rules
 
