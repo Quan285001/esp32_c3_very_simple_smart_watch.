@@ -124,6 +124,7 @@ Bản đồ dưới đây mô tả các khu vực chính. Luôn đối chiếu c
 ├── main/                     # ESP-IDF firmware component
 │   ├── app_main.cpp          # Application entry / current smoke path
 │   ├── include/              # Board configuration and public headers
+│   ├── runtime/              # Application lifecycle coordinator
 │   ├── wfs/                  # WFS1 parsing, validation, verification, source adapters
 │   └── storage/              # LittleFS, metadata, NVS session, staging primitives
 ├── tests/firmware/           # Host-side C++ tests
@@ -197,7 +198,9 @@ Sơ đồ mô tả pipeline sản phẩm dự kiến; các node có nhãn planne
 
 ### Firmware boundaries
 
-- **Application:** điều phối startup và vòng đời các subsystem.
+- **Application / Runtime Coordinator:** điều phối startup, lifecycle, degraded state và quyền bắt đầu transfer; không trực tiếp thực hiện thao tác phần cứng hoặc giao thức.
+
+- **Runtime Coordinator:** state machine portable đã có host tests; app_main Phase 0 đã tích hợp các transition boot/platform/storage/display. Xem [Runtime Coordinator contract](phase0/RUNTIME_COORDINATOR.md).
 
 - **WFS package layer:** đọc envelope, kiểm tra manifest/layout, xác minh hash; không vẽ màn hình.
 
@@ -217,7 +220,7 @@ Renderer không sở hữu BLE, NVS, LittleFS hay vòng đời driver. Display a
 
 ### Hiện trạng startup
 
-Nhánh hiện tại là Phase 0 framework/storage/WFS foundation. `app_main()` khởi tạo Arduino component theo cấu hình ESP-IDF, thực hiện smoke checks và metadata session read-only. Luồng smoke test hiện tại không phải runtime của smartwatch hoàn chỉnh; task smoke có hành vi suspend tạm thời theo tài liệu Phase 0.
+Nhánh hiện tại vẫn là Phase 0 framework/storage/WFS foundation. `app_main()` khởi tạo Arduino, chạy boot metadata selection read-only và báo kết quả cho `RuntimeCoordinator`. Vì GC9A01 adapter chưa được tích hợp, startup hiện báo `display=unavailable`, vào `RUNNING_DEGRADED`, giữ BLE OFF và vẫn suspend theo hành vi smoke-test tạm thời. Đây chưa phải runtime smartwatch hoàn chỉnh.
 
 ### Luồng sản phẩm mục tiêu (chưa tích hợp)
 
@@ -291,7 +294,7 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 - Web preview dùng DOM/CSS, SVG cho analog/shape, Canvas 2D cho wave và browser font/layout cho text.
 
-- Firmware có WFS parsing/validation, storage primitives và R1 raster core gồm tile fill, RGB565, rectangle/circle, text layout, bundled WFS Mono font và z-ordered scene composer. Chưa có WFS layout-to-scene adapter, Design Runtime, GC9A01 path hoặc Web Device Preview integration.
+- Firmware có WFS parsing/validation, storage primitives, WFS layout-to-scene adapter và R1 raster core gồm tile fill, RGB565, rectangle/circle, text layout, bundled WFS Mono font và z-ordered scene composer. Design Runtime hoàn chỉnh, GC9A01 path và Web Device Preview integration vẫn chưa có.
 
 - Do đó rendering parity hiện là NOT IMPLEMENTED.
 
@@ -359,7 +362,7 @@ Mục tiêu runtime là không reboot loop và tuyệt đối không tự format
 
 ## Kết nối và truyền dữ liệu
 
-BLE là transport dự kiến cho WFS transfer, nhưng chưa được tích hợp end-to-end trong runtime hiện tại. BLE phải OFF sau khi boot hoàn tất và chỉ được bật trong phiên transfer do người dùng chủ động bắt đầu.
+BLE là transport dự kiến cho WFS transfer, nhưng chưa được tích hợp end-to-end. Runtime Coordinator đã có policy gate: BLE chỉ được xem là bật trong state `TRANSFERRING`, sau khi adapter báo session start thành công; khi boot, khi transfer chưa bắt đầu hoặc sau khi kết thúc session, BLE phải OFF. Hiện chưa có BLE adapter/controller runtime.
 
 ### Protocol direction
 
@@ -391,7 +394,7 @@ Các quy tắc trên là protocol contract/planning; chưa chứng minh BLE runt
 
 - BLE OFF ngoài transfer session; sleep policy chỉ chốt sau khi có runtime và đo phần cứng.
 
-[Display benchmark](phase0/DISPLAY_BENCHMARK.md) · [Phase 0 measurements and gates](phase0/PHASE0_STATUS.md)
+[Display benchmark](phase0/DISPLAY_BENCHMARK.md) · [Runtime Coordinator](phase0/RUNTIME_COORDINATOR.md) · [Phase 0 measurements and gates](phase0/PHASE0_STATUS.md)
 
 **CHƯƠNG 12**
 
