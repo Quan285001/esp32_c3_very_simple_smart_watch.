@@ -70,7 +70,8 @@ bool verify_staged_wfs_package(
     const wfs::v1::PackageSource& source,
     ActiveFaceMetadata* output,
     void* context) {
-    (void)context;
+    const auto* expected =
+        static_cast<const WfsStagedPackageExpectedIdentity*>(context);
     if (output == nullptr) return false;
     *output = {};
     if (g_in_use.test_and_set(std::memory_order_acquire)) return false;
@@ -120,6 +121,16 @@ bool verify_staged_wfs_package(
                     output->package_sha256, g_storage.io,
                     sizeof(g_storage.io), nullptr) ==
                     wfs::v1::PackageRangeHashError::kOk;
+            if (metadata_valid && expected != nullptr) {
+                metadata_valid = expected->design_id != nullptr &&
+                    expected->payload_sha256 != nullptr &&
+                    expected->design_id_length == output->design_id_length &&
+                    std::memcmp(expected->design_id, output->design_id,
+                                output->design_id_length) == 0 &&
+                    std::memcmp(expected->payload_sha256,
+                                verified.package.payload_sha256,
+                                kMetadataDigestSize) == 0;
+            }
             if (metadata_valid) {
                 uint8_t encoded[kMetadataRecordEncodedSize]{};
                 metadata_valid = encode_active_face_metadata(
