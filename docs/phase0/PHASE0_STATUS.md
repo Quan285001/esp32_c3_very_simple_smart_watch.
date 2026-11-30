@@ -749,4 +749,4 @@ The current firmware is suitable for the Phase 0 MCU/boot smoke test only after 
 - Added verify_staged_wfs_package(), a concrete FaceInstallCoordinator-compatible callback that validates the complete WFS1 package from a read-only PackageSource, extracts its canonical design ID, and calculates the full package SHA-256.
 - Reuses the existing bounded static verifier workspace and serialization guard; no duplicate 28,480-byte workspace is introduced.
 - Generation and slot are deliberately not taken from the package. The install transaction assigns them from the boot-selected state and rechecked NVS metadata.
-- ESP-IDF build and host regression workflows for this change are running. BLE integration and physical LittleFS verification remain open.
+- Host regression run 46379865374 PASS, including the added negative test proving a rejected package does not publish or advance NVS metadata. ESP-IDF build run 46379669927 is still running. BLE integration and physical LittleFS verification remain open.
