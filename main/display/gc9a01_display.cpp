@@ -2,6 +2,7 @@
 
 #include "board_config.h"
 #include "esp_lcd_gc9a01.h"
+#include "esp_lcd_io_spi.h"
 #include "esp_log.h"
 
 
@@ -59,7 +60,7 @@ esp_err_t Gc9a01Display::begin() {
     };
 
     result = esp_lcd_new_panel_io_spi(
-        reinterpret_cast<esp_lcd_spi_bus_handle_t>(static_cast<uintptr_t>(kSpiHost)),
+        reinterpret_cast<esp_lcd_spi_bus_handle_t>(static_cast<std::uintptr_t>(kSpiHost)),
         &io_config,
         &io_);
     if (result != ESP_OK) {
