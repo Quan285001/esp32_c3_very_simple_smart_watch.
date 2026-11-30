@@ -16,6 +16,7 @@ idf_component_register(
         "storage/face_package_stager.cpp"
         "storage/face_install_commit.cpp"
         "storage/face_install_coordinator.cpp"
+        "transport/wfs_ble_protocol.cpp"
         "wfs/wfs1_package_source.cpp"
         "wfs/wfs1_posix_package_source.cpp"
         "wfs/wfs1_posix_package_writer.cpp"
