@@ -46,6 +46,27 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libssl-dev
 
+      - name: Compile and run WFS v1 BLE frame and stop-and-wait tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain \
+            main/transport/wfs_ble_protocol.cpp \
+            tests/firmware/wfs_ble_protocol_test.cpp \
+            -o /tmp/wfs_ble_protocol_test
+          /tmp/wfs_ble_protocol_test
+
+      - name: Run WFS v1 BLE protocol tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Imain \
+            main/transport/wfs_ble_protocol.cpp \
+            tests/firmware/wfs_ble_protocol_test.cpp \
+            -o /tmp/wfs_ble_protocol_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/wfs_ble_protocol_sanitized
+
       - name: Compile active face metadata codec tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
