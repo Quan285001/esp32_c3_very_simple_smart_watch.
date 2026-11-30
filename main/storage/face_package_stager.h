@@ -101,16 +101,16 @@ public:
     FacePackageStagerError write_chunk(
         uint64_t offset,
         const uint8_t* data,
-        size_t length);
+        size_t length) override;
 
     FacePackageStagerError verify_and_publish(
         FacePackageVerifyCallback verify,
-        void* verify_context);
+        void* verify_context) override;
 
     // Closes any open descriptor and removes only the .part file.
-    void abort();
+    void abort() override;
 
-    bool is_receiving() const;
+    bool is_receiving() const override;
 
 private:
     FaceSlotPaths paths_{};
