@@ -97,13 +97,13 @@ bool WfsFaceInstallStorage::verify_callback(
     void* context) {
     auto* self = static_cast<WfsFaceInstallStorage*>(context);
     if (self == nullptr) return false;
-    const storage::WfsStagedPackageExpectedIdentity expected{
+    storage::WfsStagedPackageExpectedIdentity expected{
         self->expected_design_id_,
         self->expected_design_id_length_,
         self->expected_payload_sha256_,
     };
     return storage::verify_staged_wfs_package(source, output,
-                                               const_cast<storage::WfsStagedPackageExpectedIdentity*>(&expected));
+                                               &expected);
 }
 
 WfsTransferStorageResult WfsFaceInstallStorage::verify(
