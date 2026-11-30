@@ -33,6 +33,18 @@ FaceSlotPathError resolve_face_slot_paths(
     uint8_t active_slot,
     FaceSlotPaths* output);
 
+// Removes only non-resumable A.part/B.part files after a successful mount.
+// Published A.wfs/B.wfs files and metadata are never touched.
+enum class FaceStagingRecoveryError : uint8_t {
+    kOk,
+    kInvalidMountPath,
+    kPathTooLong,
+    kRemoveFailed,
+};
+
+FaceStagingRecoveryError recover_stale_face_staging_files(
+    const char* mount_path);
+
 enum class FacePackageStagerError : uint8_t {
     kOk,
     kInvalidState,
