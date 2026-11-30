@@ -108,7 +108,7 @@ public:
         return receiving ? FacePackageStagerError::kOk
                          : FacePackageStagerError::kInvalidState;
     }
-    FacePackageStagerError verify_and_publish(
+    FacePackageStagerError verify_staged(
         FacePackageVerifyCallback verify, void* context) override {
         if (!receiving || verify == nullptr) {
             return FacePackageStagerError::kInvalidState;
@@ -116,9 +116,16 @@ public:
         const watch::wfs::v1::PackageSource source{};
         if (!verify(source, context)) {
             receiving = false;
+            verified = false;
             return FacePackageStagerError::kVerifyFailed;
         }
         receiving = false;
+        verified = true;
+        return FacePackageStagerError::kOk;
+    }
+    FacePackageStagerError publish_verified() override {
+        if (!verified) return FacePackageStagerError::kInvalidState;
+        verified = false;
         published = true;
         return FacePackageStagerError::kOk;
     }
@@ -127,8 +134,10 @@ public:
         aborted = true;
     }
     bool is_receiving() const override { return receiving; }
+    bool is_verified() const override { return verified; }
 
     bool receiving = false;
+    bool verified = false;
     bool published = false;
     bool aborted = false;
 };
@@ -335,10 +344,19 @@ int main() {
     const uint8_t chunk[] = {0x57U, 0x46U, 0x53U};
     assert(coordinator.write_chunk(0U, chunk, sizeof(chunk)).error ==
            FaceInstallCoordinatorError::kOk);
-    coordinated = coordinator.finish(verify_fake_package, nullptr);
+    coordinated = coordinator.verify(verify_fake_package, nullptr);
     assert(coordinated.error == FaceInstallCoordinatorError::kOk);
-    assert(coordinated.package_published && fake_stager.published);
-    assert(!coordinator.is_receiving());
+    assert(coordinated.package_verified && !coordinated.package_published);
+    assert(coordinator.is_verified() && fake_stager.verified);
+    assert(!fake_stager.published);
+    MetadataCandidateSet before_apply{};
+    assert(coordinated_session.load_candidates(&before_apply, &store_error) ==
+           NvsMetadataSessionError::kOk);
+    assert(before_apply.records[0].generation == 7U);
+    coordinated = coordinator.apply();
+    assert(coordinated.error == FaceInstallCoordinatorError::kOk);
+    assert(coordinated.package_verified && coordinated.package_published);
+    assert(fake_stager.published && !coordinator.is_verified());
     assert(coordinated.commit.committed_metadata.generation == 8U);
     assert(coordinated.commit.committed_metadata.active_slot == 1U);
     coordinated_session.end();
