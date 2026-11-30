@@ -38,6 +38,19 @@ static_assert(
     "R1 scene projection scratch must stay within the 8 KiB budget");
 std::atomic_flag g_in_use = ATOMIC_FLAG_INIT;
 
+bool layout_is_r1_renderable(const wfs::v1::LayoutView& layout) {
+    if (layout.object_count > wfs::v1::kWfsV1MaximumLayoutObjects) {
+        return false;
+    }
+    if (layout.object_count > 0U && layout.r1_objects == nullptr) {
+        return false;
+    }
+    for (uint16_t i = 0U; i < layout.object_count; ++i) {
+        if (!layout.r1_objects[i].r1_renderable) return false;
+    }
+    return true;
+}
+
 bool matches_metadata(
     const wfs::v1::PackageVerifyView& verified,
     const ActiveFaceMetadata& metadata,
@@ -81,6 +94,10 @@ bool verify_staged_wfs_package(
     workspace.manifest.asset_capacity = wfs::v1::kWfsV1MaximumAssets;
     workspace.layout.objects = g_storage.objects;
     workspace.layout.object_capacity = wfs::v1::kWfsV1MaximumLayoutObjects;
+    workspace.layout.r1_objects = g_r1_objects;
+    workspace.layout.r1_object_capacity = wfs::v1::kWfsV1MaximumLayoutObjects;
+    workspace.layout.r1_objects = g_r1_objects;
+    workspace.layout.r1_object_capacity = wfs::v1::kWfsV1MaximumLayoutObjects;
     workspace.stream.manifest_buffer = g_storage.manifest;
     workspace.stream.manifest_capacity = sizeof(g_storage.manifest);
     workspace.stream.layout_buffer = g_storage.layout;
@@ -96,7 +113,8 @@ bool verify_staged_wfs_package(
             source, manifest_limits, layout_limits,
             wfs::v1::espidf_sha256_range, nullptr,
             &workspace, &verified, nullptr) ==
-                wfs::v1::PackageVerifyError::kOk;
+                wfs::v1::PackageVerifyError::kOk &&
+        layout_is_r1_renderable(verified.layout);
 
     bool metadata_valid = false;
     if (package_valid &&
@@ -189,7 +207,8 @@ bool verify_littlefs_boot_face(
         wfs::v1::verify_package_source(
             source, manifest_limits, layout_limits,
             wfs::v1::espidf_sha256_range, nullptr,
-            &workspace, &verified, &diagnostics) == wfs::v1::PackageVerifyError::kOk;
+            &workspace, &verified, &diagnostics) == wfs::v1::PackageVerifyError::kOk &&
+        layout_is_r1_renderable(verified.layout);
 
     uint8_t package_sha256[kMetadataDigestSize]{};
     const bool package_hash_valid = package_valid &&
