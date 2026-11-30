@@ -177,7 +177,7 @@ FacePackageStager::~FacePackageStager() {
 FacePackageStagerError FacePackageStager::begin(
     const FaceSlotPaths& paths,
     uint64_t expected_length) {
-    if (receiving_ || write_fd_ >= 0) {
+    if (receiving_ || verified_ || write_fd_ >= 0) {
         return FacePackageStagerError::kInvalidState;
     }
     if (!valid_resolved_paths(paths)) {
@@ -201,6 +201,7 @@ FacePackageStagerError FacePackageStager::begin(
     paths_ = paths;
     write_fd_ = fd;
     receiving_ = true;
+    verified_ = false;
     return FacePackageStagerError::kOk;
 }
 
@@ -227,7 +228,7 @@ void FacePackageStager::close_write_descriptor() {
     receiving_ = false;
 }
 
-FacePackageStagerError FacePackageStager::verify_and_publish(
+FacePackageStagerError FacePackageStager::verify_staged(
     FacePackageVerifyCallback verify,
     void* verify_context) {
     if (!receiving_ || write_fd_ < 0 || verify == nullptr) {
@@ -245,13 +246,13 @@ FacePackageStagerError FacePackageStager::verify_and_publish(
     write_fd_ = -1;
     receiving_ = false;
     if (close(descriptor) != 0) {
-        (void)unlink(paths_.staging_path);
+        abort();
         return FacePackageStagerError::kCloseFailed;
     }
 
     const int read_fd = open(paths_.staging_path, O_RDONLY);
     if (read_fd < 0) {
-        (void)unlink(paths_.staging_path);
+        abort();
         return FacePackageStagerError::kReopenFailed;
     }
 
@@ -261,35 +262,55 @@ FacePackageStagerError FacePackageStager::verify_and_publish(
         wfs::v1::init_posix_fd_package_source(read_fd, &source_context, &source);
     if (source_result != wfs::v1::PosixFdSourceError::kOk) {
         (void)close(read_fd);
-        (void)unlink(paths_.staging_path);
+        abort();
         return FacePackageStagerError::kSourceInitFailed;
     }
 
     const bool verified = verify(source, verify_context);
     const int close_result = close(read_fd);
     if (!verified) {
-        (void)unlink(paths_.staging_path);
+        abort();
         return FacePackageStagerError::kVerifyFailed;
     }
     if (close_result != 0) {
-        (void)unlink(paths_.staging_path);
+        abort();
         return FacePackageStagerError::kCloseFailed;
+    }
+
+    writer_ = wfs::v1::PosixFdPackageWriter{};
+    verified_ = true;
+    return FacePackageStagerError::kOk;
+}
+
+FacePackageStagerError FacePackageStager::publish_verified() {
+    if (!verified_ || receiving_ || write_fd_ >= 0) {
+        return FacePackageStagerError::kInvalidState;
     }
 
     // The active slot is never this destination. Removing a stale inactive
     // image first avoids relying on replace-existing rename semantics in VFS.
     if (!remove_if_present(paths_.inactive_path)) {
-        (void)unlink(paths_.staging_path);
+        abort();
         return FacePackageStagerError::kRemoveFailed;
     }
     if (rename(paths_.staging_path, paths_.inactive_path) != 0) {
-        (void)unlink(paths_.staging_path);
+        abort();
         return FacePackageStagerError::kPublishFailed;
     }
 
     paths_ = FaceSlotPaths{};
     writer_ = wfs::v1::PosixFdPackageWriter{};
+    verified_ = false;
     return FacePackageStagerError::kOk;
+}
+
+FacePackageStagerError FacePackageStager::verify_and_publish(
+    FacePackageVerifyCallback verify,
+    void* verify_context) {
+    const FacePackageStagerError verify_result =
+        verify_staged(verify, verify_context);
+    if (verify_result != FacePackageStagerError::kOk) return verify_result;
+    return publish_verified();
 }
 
 void FacePackageStager::abort() {
@@ -299,10 +320,15 @@ void FacePackageStager::abort() {
     }
     paths_ = FaceSlotPaths{};
     writer_ = wfs::v1::PosixFdPackageWriter{};
+    verified_ = false;
 }
 
 bool FacePackageStager::is_receiving() const {
     return receiving_;
+}
+
+bool FacePackageStager::is_verified() const {
+    return verified_;
 }
 
 const char* face_slot_path_error_name(FaceSlotPathError error) {
