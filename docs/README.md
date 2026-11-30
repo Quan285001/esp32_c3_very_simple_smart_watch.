@@ -342,7 +342,7 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 - Physical LittleFS mount/read/write và flash persistence.
 
-- Full slot manager/commit/apply lifecycle và power-cut recovery trên board.
+- Full slot manager/commit/apply lifecycle.
 
 - Stale .part cleanup đã được triển khai và gọi sau khi filesystem mount thành công; persistence vật lý và hành vi khi mất nguồn vẫn chưa xác minh.
 
