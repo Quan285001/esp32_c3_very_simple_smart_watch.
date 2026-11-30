@@ -220,7 +220,7 @@ Renderer không sở hữu BLE, NVS, LittleFS hay vòng đời driver. Display a
 
 ### Hiện trạng startup
 
-Nhánh hiện tại vẫn là Phase 0 framework/storage/WFS foundation. `app_main()` khởi tạo Arduino, chạy boot metadata selection read-only và báo kết quả cho `RuntimeCoordinator`. Vì GC9A01 adapter chưa được tích hợp, startup hiện báo `display=unavailable`, vào `RUNNING_DEGRADED`, giữ BLE OFF và vẫn suspend theo hành vi smoke-test tạm thời. Đây chưa phải runtime smartwatch hoàn chỉnh.
+Nhánh hiện tại vẫn là Phase 0 framework/storage/WFS foundation. `app_main()` khởi tạo Arduino, mở NVS read-only và khi có cấu hình LittleFS tường minh thì chạy boot face selection cùng stale-staging cleanup. Kết quả được báo cho `RuntimeCoordinator`. Vì GC9A01 adapter chưa được tích hợp, startup hiện báo `display=unavailable`, vào `RUNNING_DEGRADED`, giữ BLE OFF và vẫn suspend theo hành vi smoke-test tạm thời. Đây chưa phải runtime smartwatch hoàn chỉnh.
 
 ### Luồng sản phẩm mục tiêu (chưa tích hợp)
 
