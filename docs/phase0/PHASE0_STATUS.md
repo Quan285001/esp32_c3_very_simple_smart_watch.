@@ -617,6 +617,7 @@ The C++ raster core now provides caller-owned tile initialization, circular-aper
 - Added `verify_littlefs_boot_face()`: opens the selected slot read-only, wraps it as a random-access POSIX package source, runs the complete streaming WFS1 envelope + manifest + layout validation pipeline, and closes the descriptor before returning.
 - Uses static caller-owned bounded buffers (no heap allocation and no large app_main stack allocation). Access to the shared workspace is guarded by `std::atomic_flag`, so concurrent callers fail fast rather than racing on the buffers; the lock is released on both open failure and normal completion.
 - The verifier computes the full-file digest in a second bounded streaming pass after WFS1 envelope/manifest/layout validation. The `espidf_sha256_range()` declaration and `PackageRangeHashError::kOk` contract were checked against `wfs1_espidf_sha256.h` and `wfs1_package_source.h`.
+- Boot coordinator diagnostics now preserve `kFaceFileIoError` when the previous-generation candidate itself encounters an I/O error; they no longer mask that uncertainty with the newest candidate's earlier missing/invalid status. A regression case was added to `boot_storage_coordinator_test.cpp`.
 - Compares the canonical raw manifest design ID with NVS metadata and independently computes SHA-256 over the **entire package file** before comparing it with `package_sha256`. The WFS1 envelope's payload digest remains separately checked by the package verifier.
 - Registered the verifier source in the ESP-IDF component.
 
@@ -630,3 +631,12 @@ The C++ raster core now provides caller-owned tile initialization, circular-aper
 - Replaced the non-atomic `g_in_use` flag with `std::atomic_flag` acquire/release synchronization. This prevents concurrent boot-verifier calls from corrupting the shared static WFS workspace; a second caller returns `false` while the workspace is occupied.
 - Removed the now-unneeded `<cerrno>` include. No package format, metadata, or storage behavior changed.
 - The current ESP-IDF build and host test workflows must run against this commit before this change is marked build/test verified. Physical LittleFS access remains blocked.
+
+
+### 2026-11-30 — boot rollback diagnostic correction
+
+**SOURCE + REGRESSION TEST UPDATED / CI PENDING / HARDWARE BLOCKED.**
+
+- When the newest face is known missing/invalid but validation of the previous-generation candidate encounters an I/O error, the coordinator now reports `kFaceFileIoError`. The old behavior incorrectly surfaced only the newest candidate's earlier failure reason, hiding the uncertainty encountered during rollback.
+- The coordinator still selects built-in fallback and does not promote either candidate when an I/O error occurs. A host regression assertion covers the exact two-candidate sequence.
+- This is a diagnostic correctness fix; it does not change the rollback acceptance policy or write to storage.
