@@ -183,8 +183,7 @@ bool WfsProtocolHandler::handle(
 
     if (frame.type == static_cast<uint8_t>(WfsMessageType::kHello)) {
         if (request_channel != WfsBleChannel::kControl ||
-            frame.sequence != 0U || frame.session_id != 0U ||
-            session_id_ != 0U) {
+            frame.sequence != 0U || frame.session_id != 0U) {
             return send_error("invalid_hello", response, response_capacity,
                               response_length, response_channel);
         }
@@ -207,11 +206,20 @@ bool WfsProtocolHandler::handle(
                               response_length, response_channel);
         }
 
+        // A fresh HELLO marks a new BLE connection. Abandon only an
+        // unfinished staging transaction; a completed APPLY remains visible
+        // so the client can recover from a lost acknowledgement after reconnect.
+        if (transfer_.state() == WfsTransferState::kReceiving ||
+            transfer_.state() == WfsTransferState::kVerified) {
+            transfer_.abort();
+        }
+        sequence_guard_.reset();
+        session_id_ = 0U;
+        transmit_sequence_ = 0U;
         do {
             session_id_ = esp_random();
         } while (session_id_ == 0U);
         sequence_guard_.begin(session_id_, 1U);
-        transmit_sequence_ = 0U;
 
         cJSON* reply = cJSON_CreateObject();
         if (reply == nullptr || !add_number(reply, "major", 1U) ||
