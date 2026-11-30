@@ -5,3 +5,4 @@ dependencies:
   idf: ">=5.3"
   espressif/arduino-esp32: "3.1.2"
   joltwallet/littlefs: "1.23.3"
+  espressif/esp_lcd_gc9a01: "2.0.4"
