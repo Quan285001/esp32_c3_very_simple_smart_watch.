@@ -18,6 +18,20 @@ Gc9a01Display::~Gc9a01Display() {
     (void)end();
 }
 
+bool Gc9a01Display::on_color_transfer_done(
+    esp_lcd_panel_io_handle_t panel_io,
+    esp_lcd_panel_io_event_data_t* event_data,
+    void* user_context) {
+    (void)panel_io;
+    (void)event_data;
+    auto* self = static_cast<Gc9a01Display*>(user_context);
+    if (self == nullptr || self->transfer_done_ == nullptr) return false;
+    BaseType_t higher_priority_task_woken = pdFALSE;
+    (void)xSemaphoreGiveFromISR(
+        self->transfer_done_, &higher_priority_task_woken);
+    return higher_priority_task_woken == pdTRUE;
+}
+
 esp_err_t Gc9a01Display::cleanup_after_failure(esp_err_t cause) {
     (void)end();
     return cause;
@@ -43,6 +57,11 @@ esp_err_t Gc9a01Display::begin() {
         return result;
     }
     spi_bus_owned_ = true;
+
+    transfer_done_ = xSemaphoreCreateBinary();
+    if (transfer_done_ == nullptr) {
+        return cleanup_after_failure(ESP_ERR_NO_MEM);
+    }
 
     // Do not use GC9A01_PANEL_IO_SPI_CONFIG here: its convenience macro
     // hard-codes 80 MHz. Keep the board's reviewed 20 MHz bring-up clock.
@@ -167,7 +186,7 @@ esp_err_t Gc9a01Display::end() {
         io_ = nullptr;
     }
 
-    if (spi_bus_owned_) {
+    if (transfer_done_ != nullptr) {\n        vSemaphoreDelete(transfer_done_);\n        transfer_done_ = nullptr;\n    }\n\n    if (spi_bus_owned_) {
         const esp_err_t result = spi_bus_free(kSpiHost);
         if (result != ESP_OK && first_error == ESP_OK) first_error = result;
         if (result == ESP_OK) spi_bus_owned_ = false;
