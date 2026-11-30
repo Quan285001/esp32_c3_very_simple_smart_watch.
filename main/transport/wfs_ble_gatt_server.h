@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -52,10 +53,10 @@ public:
 private:
     WfsBleRequestHandler handler_ = nullptr;
     void* context_ = nullptr;
-    bool running_ = false;
-    bool connected_ = false;
-    uint16_t connection_handle_ = 0xFFFFU;
-    uint16_t negotiated_mtu_ = 23U;
+    std::atomic<bool> running_{false};
+    std::atomic<bool> connected_{false};
+    std::atomic<uint16_t> connection_handle_{0xFFFFU};
+    std::atomic<uint16_t> negotiated_mtu_{23U};
     void* request_queue_ = nullptr;
     void* worker_task_ = nullptr;
     void* worker_stopped_ = nullptr;
