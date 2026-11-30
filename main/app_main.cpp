@@ -8,6 +8,9 @@
 #include "display/gc9a01_display.h"
 #include "rendering/rendering_core.h"
 #include "runtime/runtime_coordinator.h"
+#include "transport/wfs_ble_control.h"
+#include "transport/wfs_ble_service.h"
+#include "transport/wfs_face_install_storage.h"
 #include "storage/boot_storage_coordinator.h"
 #include "storage/face_package_stager.h"
 #include "storage/littlefs_boot_storage_backend.h"
@@ -29,6 +32,7 @@ constexpr char kTag[] = "watch_boot";
 watch::storage::NvsMetadataSession g_nvs_metadata_session;
 watch::runtime::RuntimeCoordinator g_runtime_coordinator;
 watch::display::Gc9a01Display g_gc9a01_display;
+watch::transport::WfsBleService* g_wfs_ble_service = nullptr;
 
 static_assert(sizeof(void*) == 4, "ESP32-C3 target must use 32-bit pointers");
 static_assert(
@@ -386,6 +390,17 @@ extern "C" void app_main(void) {
             ESP_LOGW(kTag, "Custom face unavailable to R1 renderer; diagnostic fallback remains visible.");
         }
     }
+
+#if defined(CONFIG_WATCH_LITTLEFS_MOUNT_PATH)
+    // Static lifetime is required because the transfer worker can outlive this
+    // startup frame. The constructor is inert; no BLE radio is started here.
+    static watch::transport::WfsFaceInstallStorage g_face_install_storage(
+        &g_nvs_metadata_session, boot_selection,
+        CONFIG_WATCH_LITTLEFS_MOUNT_PATH);
+    static watch::transport::WfsBleService g_wfs_service(
+        &g_face_install_storage, display_ready);
+    g_wfs_ble_service = &g_wfs_service;
+#endif
     const watch::runtime::RuntimeError display_result =
         g_runtime_coordinator.mark_display_result(display_ready);
     log_memory_snapshot("M3_AFTER_DISPLAY_INIT");
@@ -431,3 +446,38 @@ extern "C" void app_main(void) {
     // not the planned Phase 1 runtime architecture.
     vTaskSuspend(nullptr);
 }
+
+namespace watch::transport {
+
+esp_err_t start_watch_ble() {
+    if (g_wfs_ble_service == nullptr) return ESP_ERR_INVALID_STATE;
+    const runtime::RuntimeError request = g_runtime_coordinator.request_transfer();
+    if (request != runtime::RuntimeError::kOk) return ESP_ERR_INVALID_STATE;
+
+    const esp_err_t result = g_wfs_ble_service->start();
+    const runtime::RuntimeError transition =
+        g_runtime_coordinator.mark_transfer_started(result == ESP_OK);
+    if (transition != runtime::RuntimeError::kOk) {
+        if (result == ESP_OK) (void)g_wfs_ble_service->stop();
+        return ESP_FAIL;
+    }
+    return result;
+}
+
+esp_err_t stop_watch_ble() {
+    if (g_wfs_ble_service == nullptr ||
+        !g_wfs_ble_service->is_running()) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    const esp_err_t result = g_wfs_ble_service->stop();
+    if (result != ESP_OK) return result;
+    return g_runtime_coordinator.finish_transfer() ==
+        runtime::RuntimeError::kOk ? ESP_OK : ESP_FAIL;
+}
+
+bool watch_ble_is_running() {
+    return g_wfs_ble_service != nullptr &&
+        g_wfs_ble_service->is_running();
+}
+
+}  // namespace watch::transport
