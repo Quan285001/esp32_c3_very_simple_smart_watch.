@@ -20,6 +20,7 @@ idf_component_register(
         "transport/wfs_transfer_session.cpp"
         "transport/wfs_face_install_storage.cpp"
         "transport/wfs_ble_gatt_server.cpp"
+        "transport/wfs_protocol_handler.cpp"
         "wfs/wfs1_package_source.cpp"
         "wfs/wfs1_posix_package_source.cpp"
         "wfs/wfs1_posix_package_writer.cpp"
@@ -30,5 +31,5 @@ idf_component_register(
         "wfs/wfs1_package_verify.cpp"
         "wfs/wfs1_espidf_sha256.cpp"
     INCLUDE_DIRS "." "include" "wfs"
-    REQUIRES arduino-esp32 bt driver esp_lcd esp_lcd_gc9a01 mbedtls littlefs nvs_flash
+    REQUIRES arduino-esp32 bt driver esp_lcd esp_lcd_gc9a01 json mbedtls littlefs nvs_flash
 )
