@@ -12,7 +12,9 @@ esp_err_t WfsBleService::start() {
 
 esp_err_t WfsBleService::stop() {
     const esp_err_t result = gatt_.stop();
-    if (result == ESP_OK) protocol_.abort_incomplete_transfer();
+    // The GATT worker is drained before stop() returns, including teardown
+    // errors, so the protocol/storage state is now safe to abort.
+    protocol_.abort_incomplete_transfer();
     return result;
 }
 
