@@ -1,0 +1,112 @@
+#include "wfs1_boot_face_validator.h"
+
+#include "wfs1_espidf_sha256.h"
+#include "wfs1_posix_package_source.h"
+#include "wfs1_package_verify.h"
+
+#include <cerrno>
+#include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
+
+namespace watch::storage {
+namespace {
+
+// This bounded workspace is static, not allocated on app_main's stack.
+// The package source is read-only and its descriptor remains open until all
+// non-owning PackageVerifyView references have been checked and discarded.
+struct BootVerifierStorage {
+    wfs::v1::ManifestAssetView assets[wfs::v1::kWfsV1MaximumAssets]{};
+    wfs::v1::LayoutObjectView objects[wfs::v1::kWfsV1MaximumLayoutObjects]{};
+    uint8_t manifest[wfs::v1::kWfsV1ManifestBufferBytes]{};
+    uint8_t layout[wfs::v1::kWfsV1LayoutBufferBytes]{};
+    uint8_t io[wfs::v1::kWfsV1PackageIoChunkBytes]{};
+};
+
+BootVerifierStorage g_storage;
+bool g_in_use = false;
+
+bool matches_metadata(
+    const wfs::v1::PackageVerifyView& verified,
+    const ActiveFaceMetadata& metadata) {
+    // Metadata stores the decoded design ID. For this boot comparison we
+    // require the manifest's canonical raw JSON string to be exactly that ID
+    // surrounded by quotes; escaped/non-canonical forms are not accepted.
+    const size_t expected_json_length =
+        static_cast<size_t>(metadata.design_id_length) + 2U;
+    if (verified.manifest.design_id_json == nullptr ||
+        verified.manifest.design_id_json_length != expected_json_length ||
+        verified.package.payload_sha256 == nullptr) {
+        return false;
+    }
+    const uint8_t* id = verified.manifest.design_id_json;
+    if (id[0] != '"' || id[expected_json_length - 1U] != '"') {
+        return false;
+    }
+    if (metadata.design_id_length != 0U &&
+        std::memcmp(id + 1U, metadata.design_id,
+                    metadata.design_id_length) != 0) {
+        return false;
+    }
+    return std::memcmp(
+        verified.package.payload_sha256,
+        metadata.package_sha256,
+        wfs::v1::kMetadataDigestSize) == 0;
+}
+
+}  // namespace
+
+bool verify_littlefs_boot_face(
+    const char* path,
+    const ActiveFaceMetadata& metadata,
+    void* context) {
+    (void)context;
+    if (path == nullptr || path[0] == '\0' ||
+        metadata.design_id_length > kMetadataDesignIdCapacity ||
+        metadata.design_id[metadata.design_id_length] != '\0' ||
+        g_in_use) {
+        return false;
+    }
+
+    g_in_use = true;
+    const int fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        g_in_use = false;
+        return false;
+    }
+
+    wfs::v1::PosixFdPackageSourceContext source_context{};
+    wfs::v1::PackageSource source{};
+    const auto source_result =
+        wfs::v1::init_posix_fd_package_source(fd, &source_context, &source);
+
+    wfs::v1::PackageVerifyWorkspace workspace{};
+    workspace.manifest.assets = g_storage.assets;
+    workspace.manifest.asset_capacity = wfs::v1::kWfsV1MaximumAssets;
+    workspace.layout.objects = g_storage.objects;
+    workspace.layout.object_capacity = wfs::v1::kWfsV1MaximumLayoutObjects;
+    workspace.stream.manifest_buffer = g_storage.manifest;
+    workspace.stream.manifest_capacity = sizeof(g_storage.manifest);
+    workspace.stream.layout_buffer = g_storage.layout;
+    workspace.stream.layout_capacity = sizeof(g_storage.layout);
+    workspace.stream.io_buffer = g_storage.io;
+    workspace.stream.io_capacity = sizeof(g_storage.io);
+
+    wfs::v1::PackageVerifyView verified{};
+    wfs::v1::PackageVerifyDiagnostics diagnostics{};
+    const wfs::v1::ManifestLimits manifest_limits{};
+    const wfs::v1::LayoutLimits layout_limits{};
+    const bool valid =
+        source_result == wfs::v1::PosixFdSourceError::kOk &&
+        wfs::v1::verify_package_source(
+            source, manifest_limits, layout_limits,
+            wfs::v1::espidf_sha256_range, nullptr,
+            &workspace, &verified, &diagnostics) == wfs::v1::PackageVerifyError::kOk &&
+        matches_metadata(verified, metadata);
+
+    const int close_result = close(fd);
+    g_in_use = false;
+    return valid && close_result == 0;
+}
+
+}  // namespace watch::storage
