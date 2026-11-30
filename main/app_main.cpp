@@ -4,6 +4,7 @@
 
 #include "board_config.h"
 #include "storage/boot_storage_coordinator.h"
+#include "storage/face_package_stager.h"
 #include "storage/littlefs_boot_storage_backend.h"
 #include "storage/nvs_metadata_session.h"
 #include "storage/wfs1_boot_face_validator.h"
@@ -64,6 +65,17 @@ void initialize_active_face_metadata() {
         BootFaceSelection selection{};
         const BootSelectionReason reason =
             select_boot_face(&backend, &selection);
+        if (selection.filesystem_ready) {
+            const FaceStagingRecoveryError recovery =
+                recover_stale_face_staging_files(
+                    CONFIG_WATCH_LITTLEFS_MOUNT_PATH);
+            if (recovery != FaceStagingRecoveryError::kOk) {
+                ESP_LOGW(
+                    kTag,
+                    "Stale face staging cleanup failed: %u; published slots were not changed.",
+                    static_cast<unsigned>(recovery));
+            }
+        }
         ESP_LOGI(
             kTag,
             "Boot face selection: reason=%s source=%u filesystem_ready=%u "
