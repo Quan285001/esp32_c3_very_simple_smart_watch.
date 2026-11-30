@@ -10,24 +10,11 @@ using FacePackageMetadataVerifyCallback = bool (*)(
     ActiveFaceMetadata* verified_metadata,
     void* context);
 
-// Narrow port makes the install transaction testable without LittleFS hardware.
-class FacePackageInstallPort {
-public:
-    virtual ~FacePackageInstallPort() = default;
-    virtual FacePackageStagerError begin(
-        const FaceSlotPaths& paths, uint64_t expected_length) = 0;
-    virtual FacePackageStagerError write_chunk(
-        uint64_t offset, const uint8_t* data, size_t length) = 0;
-    virtual FacePackageStagerError verify_and_publish(
-        FacePackageVerifyCallback verify, void* verify_context) = 0;
-    virtual void abort() = 0;
-    virtual bool is_receiving() const = 0;
-};
-
 enum class FaceInstallCoordinatorError : uint8_t {
     kOk,
     kNullArgument,
     kAlreadyActive,
+    kNotReceiving,
     kSessionNotReady,
     kPlanRejected,
     kTargetSlotMismatch,
