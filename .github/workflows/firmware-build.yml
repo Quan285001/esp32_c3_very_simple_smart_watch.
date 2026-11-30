@@ -37,6 +37,19 @@ jobs:
           idf.py set-target esp32c3
           idf.py build
 
+      - name: Build configured LittleFS boot-selection variant
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          cat > /tmp/sdkconfig-ci-littlefs.defaults <<'EOF'
+          CONFIG_WATCH_LITTLEFS_PARTITION_LABEL="ci_littlefs"
+          CONFIG_WATCH_LITTLEFS_MOUNT_PATH="/littlefs"
+          EOF
+          export SDKCONFIG_DEFAULTS="$GITHUB_WORKSPACE/sdkconfig.defaults;/tmp/sdkconfig-ci-littlefs.defaults"
+          idf.py -B build-configured set-target esp32c3
+          idf.py -B build-configured build
+          idf.py -B build-configured size-components
+
       - name: Report ESP32-C3 component RAM and Flash sizes
         shell: bash
         run: |
