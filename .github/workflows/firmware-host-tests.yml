@@ -8,6 +8,7 @@ on:
       - "main/wfs/**"
       - "main/storage/**"
       - "main/rendering/**"
+      - "main/runtime/**"
       - "tests/firmware/**"
       - "tests/fixtures/*.wfs"
       - ".github/workflows/firmware-host-tests.yml"
@@ -189,6 +190,27 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
           UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             /tmp/boot_storage_coordinator_sanitized
+
+      - name: Compile and run runtime coordinator tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain/runtime \
+            main/runtime/runtime_coordinator.cpp \
+            tests/firmware/runtime_coordinator_test.cpp \
+            -o /tmp/runtime_coordinator_test
+          /tmp/runtime_coordinator_test
+
+      - name: Compile and run runtime coordinator with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Imain/runtime \
+            main/runtime/runtime_coordinator.cpp \
+            tests/firmware/runtime_coordinator_test.cpp \
+            -o /tmp/runtime_coordinator_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/runtime_coordinator_sanitized
 
       - name: Compile and run rendering core tests
         run: |
