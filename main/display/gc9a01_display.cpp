@@ -94,8 +94,8 @@ esp_err_t Gc9a01Display::begin() {
         .reset_gpio_num = board::display::kReset,
         .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB,
         .bits_per_pixel = board::display::kBitsPerPixel,
-        .vendor_config = nullptr,
         .flags = {},
+        .vendor_config = nullptr,
     };
 
     result = esp_lcd_new_panel_gc9a01(io_, &panel_config, &panel_);
