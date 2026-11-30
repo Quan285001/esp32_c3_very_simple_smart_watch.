@@ -20,9 +20,12 @@ The firmware now has a GC9A01 panel adapter built on Espressif's maintained
 - `Gc9a01Display::write_tile()` accepts caller-owned RGB565 tiles up to 32×32,
   validates bounds/stride, serializes pixels high-byte first for the SPI stream,
   and sends the tile through `esp_lcd_panel_draw_bitmap()`.
-- The adapter owns one 2,048-byte, 4-byte-aligned transfer buffer. It does not
+- The adapter owns a 2,048-byte render tile and a separate 2,048-byte,
+  4-byte-aligned DMA serialization buffer (4,096 bytes total). It does not
   allocate a 240×240 framebuffer (115,200 bytes). The renderer's source tile
   remains unchanged.
+- Keep the `Gc9a01Display` instance in static/internal DRAM rather than on a
+  small task stack; its two bounded workspaces are object members.
 - Color transfers are queued by ESP-IDF and complete asynchronously. The
   adapter waits on the panel IO completion callback before returning from
   `write_tile()`, preventing the next tile from overwriting a buffer still
@@ -35,9 +38,13 @@ The firmware now has a GC9A01 panel adapter built on Espressif's maintained
 
 - `app_main()` does not instantiate or start this adapter yet. The runtime
   coordinator therefore continues to report the display as unavailable.
-- The adapter does not yet compose a complete WFS scene into successive tiles;
-  the caller must render each tile and call `write_tile()`.
+- `render_scene()` now composes a complete R1 scene in successive 32×32 tiles
+  and writes each tile. It is an explicit synchronous full-screen operation;
+  no timer or periodic redraw loop is started.
 - There is no panel-specific backlight control in the current board pin map.
+- Dirty-region updates and dynamic-object refresh are not implemented; avoid
+  repeatedly calling full-scene rendering for time-varying content until a
+  bounded partial-update policy is designed.
 - RGB/BGR order, panel inversion, orientation, reset behavior and visible
   output must be checked on the actual wired module. No physical display test
   has been performed by this source change.
