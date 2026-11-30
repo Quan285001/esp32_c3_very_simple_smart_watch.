@@ -11,7 +11,7 @@ using watch::rendering::TileView;
 
 int main() {
     {
-        const std::array<uint16_t, 3> pixels = {
+        std::array<uint16_t, 3> pixels = {
             0xf800U, 0x07e0U, 0x001fU,
         };
         std::array<uint8_t, 6> output{};
@@ -28,7 +28,7 @@ int main() {
 
     {
         // A non-packed source stride must be honored; output is tightly packed.
-        const std::array<uint16_t, 6> pixels = {
+        std::array<uint16_t, 6> pixels = {
             0x1234U, 0x5678U, 0xaaaaU,
             0x9abcU, 0xdef0U, 0xbbbbU,
         };
