@@ -85,6 +85,11 @@ BootFaceSelection make_custom_selection(uint32_t generation, uint8_t slot,
     selection.active_slot = slot;
     selection.design_id_length = static_cast<uint16_t>(std::strlen(id));
     std::memcpy(selection.design_id, id, selection.design_id_length);
+    const uint8_t digest_seed = std::strcmp(id, "newest") == 0
+        ? 0x20U : 0x40U;
+    for (size_t i = 0; i < kMetadataDigestSize; ++i) {
+        selection.package_sha256[i] = static_cast<uint8_t>(digest_seed + i);
+    }
     return selection;
 }
 }  // namespace
@@ -177,6 +182,10 @@ int main() {
            FaceInstallPlanError::kBootStateUncertain);
     BootFaceSelection mismatch = newest;
     mismatch.design_id[0] = 'X';
+    assert(make_face_install_plan(mismatch, candidates, &plan) ==
+           FaceInstallPlanError::kSelectionMismatch);
+    mismatch = newest;
+    mismatch.package_sha256[0] ^= 0x01U;
     assert(make_face_install_plan(mismatch, candidates, &plan) ==
            FaceInstallPlanError::kSelectionMismatch);
     mismatch = newest;
