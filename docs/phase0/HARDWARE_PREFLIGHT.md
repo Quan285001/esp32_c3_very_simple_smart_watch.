@@ -25,27 +25,25 @@ With the assembled board connected by USB, keep the soldered display wiring in p
 
 1. Run `esptool --chip esp32c3 -p PORT chip-id` (replace PORT with the actual serial port).
 2. Run `esptool --chip esp32c3 -p PORT flash-id`.
-3. Do not unsolder or disconnect the display just to perform this check. Never connect or disconnect display wiring while powered.
 3. Save the complete output, including detected flash manufacturer/device and capacity.
-4. Do not assume 2 MB or 4 MB from a build default or board listing.
-5. Compare the detected capacity with the selected partition table before any firmware flashing.
+4. Compare the detected capacity with the selected partition table before any firmware flashing.
+5. Do not unsolder or disconnect the display just to perform this check. Never connect or disconnect display wiring while powered.
 
 Expected evidence:
 - Chip identified as ESP32-C3.
 - Flash ID command completes and reports a capacity.
 - No claim about board-level flash capacity is accepted without this output.
 
-## 3. Check boot/strapping pins before attaching the display
+## 3. Check boot/strapping pins with the display attached
 
 ESP32-C3 strapping pins are GPIO2, GPIO8 and GPIO9. Their levels are sampled during reset.
 
 The proposed wiring uses GPIO2 as display DC, so the display module may influence a strapping pin during reset. GPIO9 is also connected to the BOOT button on common DevKit boards.
 
 Record:
-- Whether the display is disconnected during a normal cold boot.
-- Whether the board boots normally with no external wiring.
-- Whether BOOT/Download mode still works using the board's BOOT button.
-- Whether attaching the display changes normal boot behavior.
+- Whether the assembled board completes a normal cold boot with the display attached.
+- Whether BOOT/Download mode still works using the board's BOOT button with the current wiring.
+- Whether GPIO2/GPIO8/GPIO9 reset-time levels appear consistent across repeated boots.
 - If a multimeter or oscilloscope is available, measure GPIO2/GPIO8/GPIO9 levels during reset only with a safe, high-impedance setup; do not short pins or inject 5 V.
 
 Do not permanently approve GPIO2 for DC until cold boot and download-mode tests pass with the display connected. If it fails, reassess the DC pin assignment rather than adding an unverified pull resistor.
@@ -79,9 +77,8 @@ Fill in only from observed results:
 | Board/module identity | NOT TESTED | |
 | ESP32-C3 chip identification | NOT TESTED | |
 | Flash capacity | PARTIAL — 4 MiB reported by prior device detection; preserve full flash-id output | |
-| Cold boot with no display attached | NOT TESTED | |
-| BOOT/download mode | NOT TESTED | |
-| Cold boot with display attached | NOT TESTED | |
+| Cold boot with existing display wiring | NOT TESTED | |
+| BOOT/download mode with existing wiring | NOT TESTED | |
 | Five repeated smoke-test boots | NOT TESTED | |
 | Serial log M0 and M1 | NOT TESTED | |
 
