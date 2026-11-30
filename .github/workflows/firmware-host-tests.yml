@@ -8,6 +8,7 @@ on:
       - "main/wfs/**"
       - "main/storage/**"
       - "main/rendering/**"
+      - "main/display/**"
       - "main/runtime/**"
       - "tests/firmware/**"
       - "tests/fixtures/*.wfs"
@@ -17,6 +18,7 @@ on:
       - "main/wfs/**"
       - "main/storage/**"
       - "main/rendering/**"
+      - "main/display/**"
       - "main/runtime/**"
       - "tests/firmware/**"
       - "tests/fixtures/*.wfs"
@@ -233,6 +235,25 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
           UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             /tmp/rendering_core_sanitized
+
+      - name: Compile and run GC9A01 RGB565 wire serializer tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain/display -Imain/rendering \
+            tests/firmware/rgb565_wire_format_test.cpp \
+            -o /tmp/rgb565_wire_format_test
+          /tmp/rgb565_wire_format_test
+
+      - name: Run GC9A01 RGB565 wire serializer tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Imain/display -Imain/rendering \
+            tests/firmware/rgb565_wire_format_test.cpp \
+            -o /tmp/rgb565_wire_format_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/rgb565_wire_format_sanitized
 
       - name: Build and hash deterministic R1 framebuffer scene
         run: |
