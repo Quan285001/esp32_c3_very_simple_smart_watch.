@@ -74,7 +74,7 @@ GET_CAPABILITIES returns JSON. The current Web packager consumes these fields:
 - `assets`: maximum image asset count
 - `json`: maximum layout JSON size in bytes
 - `img`: whether RGB565 image assets are supported
-- `stage`: currently available package staging capacity in bytes; must be nonzero for upload
+- `stage`: currently available package staging capacity in bytes; must be nonzero for upload (firmware reports free LittleFS bytes minus a fixed 4 KiB metadata/headroom reserve)
 
 GET_STATUS response is JSON; the Web UI reads `wifiConnected`. GET_FACE_STATUS response is JSON; after APPLY the Web client checks `faceId` and `transfer == "COMPLETE"` if the APPLY acknowledgement was lost.
 
