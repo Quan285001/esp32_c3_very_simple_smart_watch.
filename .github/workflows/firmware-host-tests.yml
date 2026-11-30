@@ -68,6 +68,29 @@ jobs:
           UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             /tmp/wfs_ble_protocol_sanitized
 
+      - name: Compile and run WFS transfer session tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain \
+            main/transport/wfs_ble_protocol.cpp \
+            main/transport/wfs_transfer_session.cpp \
+            tests/firmware/wfs_transfer_session_test.cpp \
+            -o /tmp/wfs_transfer_session_test
+          /tmp/wfs_transfer_session_test
+
+      - name: Run WFS transfer session tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Imain \
+            main/transport/wfs_ble_protocol.cpp \
+            main/transport/wfs_transfer_session.cpp \
+            tests/firmware/wfs_transfer_session_test.cpp \
+            -o /tmp/wfs_transfer_session_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            /tmp/wfs_transfer_session_sanitized
+
       - name: Compile active face metadata codec tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
