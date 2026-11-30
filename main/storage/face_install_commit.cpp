@@ -73,14 +73,14 @@ FaceInstallPlanError make_face_install_plan(
             return FaceInstallPlanError::kSelectionMismatch;
         }
 
-        bool selection_matches_metadata = false;
-        for (uint8_t i = 0U; i < candidates.count; ++i) {
-            if (same_selected_record(candidates.records[i], boot_selection)) {
-                selection_matches_metadata = true;
-                break;
-            }
-        }
-        if (!selection_matches_metadata) {
+        const uint8_t selected_candidate_index =
+            boot_selection.reason == BootSelectionReason::kCustomFaceReady
+                ? 0U : 1U;
+        if ((boot_selection.reason ==
+                 BootSelectionReason::kPreviousGenerationReady &&
+             candidates.count < 2U) ||
+            !same_selected_record(
+                candidates.records[selected_candidate_index], boot_selection)) {
             return FaceInstallPlanError::kSelectionMismatch;
         }
         // Protect the face actually booted. In the rollback case this can be
