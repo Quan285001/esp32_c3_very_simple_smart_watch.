@@ -186,8 +186,8 @@ Envelope · manifest · layout · hashes
 
 ↓
 
-**Design Runtime + Rasterizer**
-Not implemented yet
+**Design Runtime + R1 Rasterizer**
+R1 primitive rasterizer exists; complete layout-driven Design Runtime is not implemented yet
 
 ↓
 
@@ -204,9 +204,9 @@ Sơ đồ mô tả pipeline sản phẩm dự kiến; các node có nhãn planne
 
 - **WFS package layer:** đọc envelope, kiểm tra manifest/layout, xác minh hash; không vẽ màn hình.
 
-- **Storage layer:** LittleFS/VFS source, metadata codec/store/NVS session và staging primitive; chưa đồng nghĩa với A/B apply lifecycle hoàn chỉnh.
+- **Storage layer:** LittleFS/VFS adapter, NVS metadata session, read-only boot selection, staging writer/recovery và face-install metadata commit primitives đã có; end-to-end A/B transfer/apply/rollback vẫn chưa hoàn chỉnh.
 
-- **Rendering layer:** Design Runtime, rasterizer và display adapter là workstream tiếp theo; chưa có trong main build.
+- **Rendering layer:** R1 tile rasterizer và WFS layout-to-scene adapter đã có trong main build; Design Runtime đầy đủ và GC9A01 SPI/DMA display adapter vẫn chưa được tích hợp.
 
 - **Connectivity:** BLE transfer/session tích hợp còn chờ; BLE phải tắt ngoài phiên do người dùng chủ động yêu cầu.
 
@@ -294,9 +294,9 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 - Web preview dùng DOM/CSS, SVG cho analog/shape, Canvas 2D cho wave và browser font/layout cho text.
 
-- Firmware có WFS parsing/validation, storage primitives, WFS layout-to-scene adapter và R1 raster core gồm tile fill, RGB565, rectangle/circle, text layout, bundled WFS Mono font và z-ordered scene composer. Design Runtime hoàn chỉnh, GC9A01 path và Web Device Preview integration vẫn chưa có.
+- Firmware có WFS parsing/validation, storage primitives, WFS layout-to-scene adapter và R1 raster core gồm tile fill, RGB565, rectangle/circle, text layout, bundled WFS Mono font và z-ordered scene composer. R1 chỉ hỗ trợ một tập primitive giới hạn; Design Runtime hoàn chỉnh, GC9A01 path và Web Device Preview integration vẫn chưa có.
 
-- Do đó rendering parity hiện là NOT IMPLEMENTED.
+- Do đó parity hiện chỉ được chứng minh cho các golden scene R1 giới hạn trên host/native/WASM; parity của toàn bộ Template Studio và output trên panel thật vẫn NOT IMPLEMENTED.
 
 ### Hướng nghiên cứu
 
@@ -342,9 +342,9 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 - Physical LittleFS mount/read/write và flash persistence.
 
-- Concrete boot backend nối LittleFS + NVS + package verifier + coordinator vào app_main.
+- Full slot manager/commit/apply lifecycle và power-cut recovery trên board.
 
-- Stale .part recovery và full slot manager/commit/apply lifecycle.
+- Stale .part cleanup đã được triển khai và gọi sau khi filesystem mount thành công; persistence vật lý và hành vi khi mất nguồn vẫn chưa xác minh.
 
 - Power-cut recovery trên board và flash wear/timing.
 
@@ -354,7 +354,7 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 Mục tiêu runtime là không reboot loop và tuyệt đối không tự format/erase. Coordinator phải chuyển sang degraded mode: giữ nguyên dữ liệu, không truy cập custom-face slots, tắt chức năng nhận/cập nhật face và dùng built-in fallback face nằm độc lập với LittleFS. Chỉ phục hồi storage qua quy trình chủ động, có kiểm tra.
 
-**Ranh giới hiện tại:** LittleFS adapter đã cấu hình format_if_mount_failed=false và grow_on_mount=false. littlefs_volume_test.cpp mô phỏng lỗi VFS registration và xác nhận adapter không nhận quyền sở hữu mount khi thất bại. Boot coordinator hiện là policy engine portable đã host-test; nó chưa được nối với concrete LittleFS/NVS backend hoặc app_main. Chưa có fallback renderer hay application-level degraded-mode test. Vì vậy degraded boot chưa phải hành vi firmware đã được chứng minh.
+**Ranh giới hiện tại:** LittleFS adapter đã cấu hình format_if_mount_failed=false và grow_on_mount=false. app_main đã tạo concrete LittleFS boot backend khi có Kconfig partition label/mount path hợp lệ, thực hiện read-only NVS + boot face selection và cleanup stale .part sau mount thành công. Runtime Coordinator hiện được nối vào app_main để báo storage/display readiness; host tests xác minh degraded-state policy. Chưa có built-in fallback renderer, GC9A01 adapter hoặc hardware proof cho degraded boot.
 
 [Storage design](phase0/STORAGE_DESIGN.md) · [Security design](security/SECURITY_DESIGN.md)
 
