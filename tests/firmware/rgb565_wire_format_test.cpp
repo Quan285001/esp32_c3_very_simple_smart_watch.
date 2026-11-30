@@ -3,6 +3,7 @@
 #include <array>
 #include <cassert>
 #include <cstdint>
+#include <limits>
 
 using watch::display::Rgb565SerializationError;
 using watch::display::serialize_rgb565_tile_msb_first;
@@ -68,6 +69,12 @@ int main() {
         const TileView short_stride{pixels.data(), 0U, 0U, 2U, 1U, 1U};
         assert(serialize_rgb565_tile_msb_first(
                    short_stride, output.data(), output.size()) ==
+               Rgb565SerializationError::kInvalidStride);
+        const TileView overflowing_stride{
+            pixels.data(), 0U, 0U, 1U, 2U,
+            std::numeric_limits<size_t>::max()};
+        assert(serialize_rgb565_tile_msb_first(
+                   overflowing_stride, output.data(), output.size()) ==
                Rgb565SerializationError::kInvalidStride);
     }
 
