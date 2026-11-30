@@ -23,7 +23,7 @@ This note supersedes older status wording below wherever it conflicts with the c
 - FacePackageStager exists as a staging/publication slice. It does not save active-face metadata or implement complete A/B activation/recovery. Its strict host + ASan/UBSan workflow passed on test-fix commit 019d8d2 (run [46283322346](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322346)).
 - PackageView and nested views are non-owning. Backing package/source, source context/file descriptor and caller-owned workspaces must remain alive and immutable until every view is no longer used. Workspace reuse invalidates prior views.
 - Package Verify tests now cover a header asset_count of 65,535 with an empty asset list in both contiguous and streaming paths, plus safe consumption of non-owning views while source/context/workspace owners are alive. Firmware host strict + ASan/UBSan passed on 019d8d2 (run [46283322347](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46283322347)).
-- BLE transfer is not integrated; pairing/bonding remains undecided until the BLE stack is selected.
+- BLE is configured for ESP-IDF NimBLE (BLE-only, one peripheral connection, MTU 247) but the GATT server and radio lifecycle adapter are not integrated. Pairing/bonding remains deferred under the lightweight personal-device security policy.
 - Rendering R1/R2 is intentionally narrowed to solid background, bundled bitmap text, filled rectangle/circle and RGB565. This is prototype scope only; the product-level pixel-parity requirement remains unchanged.
 
 ## Phase 0 storage progress
@@ -769,3 +769,13 @@ The current firmware is suitable for the Phase 0 MCU/boot smoke test only after 
 - The receiver caches only the most recent 216-byte chunk so an identical retry is acknowledged without writing the package bytes twice; conflicting duplicate and out-of-order chunks are rejected.
 - Host CI run 46382498932 PASS, including normal and ASan/UBSan runs for the new protocol core.
 - ESP-IDF build runs for the new transport source are still running. No GATT server, radio initialization, MTU negotiation or hardware BLE transfer is implemented/verified yet.
+
+
+## 2026-11-30 — WFS BLE transport and storage transaction integration
+
+- Enabled the built-in ESP-IDF NimBLE host/controller configuration. Peripheral and broadcaster roles are enabled; Central/Observer, security and NVS persistence are disabled. The configured firmware build passed in [run 46396641524](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46396641524). This proves configuration/build compatibility only; the radio is not initialized by `app_main()`.
+- Added a shared RX sequence guard for Control RX and Data RX. It validates the session ID and contiguous uint16 sequence stream; only an exact byte-for-byte retry of the immediately preceding DATA frame may reuse a sequence number. Host strict + ASan/UBSan passed in [run 46406199963](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46406199963).
+- Added `WfsTransferSession`: bounded transfer metadata, stop-and-wait DATA, idempotent chunk retry, complete-package gate before VERIFY, and a separate APPLY transition. Host strict + ASan/UBSan passed in [run 46406609031](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46406609031).
+- Added `WfsFaceInstallStorage`, a concrete adapter that connects the transfer session to `FaceInstallCoordinator`, LittleFS free-space checks, inactive A/B slot resolution and the existing NVS metadata session. The adapter verifies the BEGIN design ID and payload SHA-256 against the validated WFS1 manifest/header before allowing APPLY. Firmware build for this latest adapter revision is still pending; do not treat it as compile-verified yet.
+- The transfer/storage adapter is not yet called from a BLE GATT server. No HELLO/CAPABILITIES/status response handler, ATT MTU negotiation, advertising, on-demand NimBLE start/stop or phone-to-watch BLE test is complete.
+- No physical flash, NVS erase, LittleFS format, BLE radio start or hardware transfer was performed. Existing published face files and NVS metadata were not modified.
