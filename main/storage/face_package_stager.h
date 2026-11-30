@@ -74,10 +74,12 @@ public:
         const FaceSlotPaths& paths, uint64_t expected_length) = 0;
     virtual FacePackageStagerError write_chunk(
         uint64_t offset, const uint8_t* data, size_t length) = 0;
-    virtual FacePackageStagerError verify_and_publish(
+    virtual FacePackageStagerError verify_staged(
         FacePackageVerifyCallback verify, void* verify_context) = 0;
+    virtual FacePackageStagerError publish_verified() = 0;
     virtual void abort() = 0;
     virtual bool is_receiving() const = 0;
+    virtual bool is_verified() const = 0;
 };
 
 // Owns only the temporary staging descriptor. The caller serializes access.
@@ -103,20 +105,30 @@ public:
         const uint8_t* data,
         size_t length) override;
 
-    FacePackageStagerError verify_and_publish(
+    FacePackageStagerError verify_staged(
         FacePackageVerifyCallback verify,
         void* verify_context) override;
+
+    FacePackageStagerError publish_verified() override;
+
+    // Convenience path for callers that do not need a separate VERIFY/APPLY
+    // protocol boundary.
+    FacePackageStagerError verify_and_publish(
+        FacePackageVerifyCallback verify,
+        void* verify_context);
 
     // Closes any open descriptor and removes only the .part file.
     void abort() override;
 
     bool is_receiving() const override;
+    bool is_verified() const override;
 
 private:
     FaceSlotPaths paths_{};
     wfs::v1::PosixFdPackageWriter writer_{};
     int write_fd_ = -1;
     bool receiving_ = false;
+    bool verified_ = false;
 
     void close_write_descriptor();
 };
