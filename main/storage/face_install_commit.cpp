@@ -107,6 +107,7 @@ FaceInstallPlanError make_face_install_plan(
 
 FaceInstallCommitError commit_published_face_metadata(
     NvsMetadataSession* session,
+    const BootFaceSelection& boot_selection,
     const FaceInstallPlan& plan,
     const ActiveFaceMetadata& verified_package,
     FaceInstallCommitResult* output) {
@@ -121,6 +122,25 @@ FaceInstallCommitError commit_published_face_metadata(
             ? FaceInstallCommitError::kPlanInvalid
             : FaceInstallCommitError::kMetadataSessionFailed;
         output->session_error = NvsMetadataSessionError::kNotStarted;
+        return output->error;
+    }
+
+    // Re-read the current metadata immediately before commit. A stale plan
+    // must not activate a package into a slot that is no longer inactive.
+    MetadataCandidateSet current_candidates{};
+    output->session_error = session->load_candidates(
+        &current_candidates, &output->store_error);
+    if (output->session_error != NvsMetadataSessionError::kOk) {
+        output->error = FaceInstallCommitError::kMetadataSessionFailed;
+        return output->error;
+    }
+    FaceInstallPlan current_plan{};
+    const FaceInstallPlanError plan_error = make_face_install_plan(
+        boot_selection, current_candidates, &current_plan);
+    if (plan_error != FaceInstallPlanError::kOk ||
+        current_plan.next_generation != plan.next_generation ||
+        current_plan.target_slot != plan.target_slot) {
+        output->error = FaceInstallCommitError::kPlanInvalid;
         return output->error;
     }
 
