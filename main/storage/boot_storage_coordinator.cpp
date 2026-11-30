@@ -74,9 +74,10 @@ BootSelectionReason select_boot_face(
         }
 
         if (file_status == BootFaceFileStatus::kIoError) {
-            output->reason = index == 0U
-                ? BootSelectionReason::kFaceFileIoError
-                : newest_file_failure;
+            // An I/O error on either candidate means its validity is unknown.
+            // Preserve that diagnostic instead of reporting only the newest
+            // candidate's earlier missing/invalid result.
+            output->reason = BootSelectionReason::kFaceFileIoError;
             return output->reason;
         }
         if (index == 0U) {
