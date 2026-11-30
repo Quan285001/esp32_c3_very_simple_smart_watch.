@@ -710,3 +710,15 @@ This addendum supersedes older statements in this file that say the boot coordin
 
 The current firmware is suitable for the Phase 0 MCU/boot smoke test only after the actual Flash JEDEC ID/capacity is read and the resolved partition/flash-size configuration is checked. Do not erase Flash or NVS. The current expected runtime log is `running_degraded`, `display=unavailable`, `ble=off`; this is intentional until real adapters exist. Follow the hardware test session document and record observed logs rather than inferring a PASS from CI.
 
+
+
+## 2026-11-30 — GC9A01 panel adapter source slice
+
+**SOURCE IMPLEMENTED / ESP-IDF CI PENDING / HARDWARE BLOCKED.**
+
+- Added the pinned Espressif `espressif/esp_lcd_gc9a01` 2.0.4 managed component and registered its ESP-IDF dependencies.
+- Added `Gc9a01Display` using SPI2, the existing board pin map and 20 MHz SPI mode 0. The component convenience macro is deliberately avoided because it configures 80 MHz.
+- Added a bounded tile write API: maximum 32×32 RGB565, one 2,048-byte aligned wire buffer, MSB-first pixel serialization, bounds/stride validation, and no full 240×240 framebuffer.
+- The adapter is not started by `app_main()`; runtime display state remains unavailable until the new component passes CI and a hardware bring-up sequence is completed. No physical display output is claimed.
+- Panel inversion, orientation, RGB/BGR order and module-specific reset behavior remain hardware-validation items. Scene-to-tile iteration and runtime coordinator integration are the next software gates.
+- Detailed boundary and verification plan: `docs/phase0/DISPLAY_DRIVER_DESIGN.md`.
