@@ -5,6 +5,15 @@
 
 namespace watch::transport {
 
+constexpr char kWfsDeviceNamePrefix[] = "ESP32_Watch";
+constexpr char kWfsServiceUuid[] = "f2c6b100-2f3a-4c1b-9d70-8e4a5c6b7100";
+constexpr char kWfsControlRxUuid[] = "f2c6b101-2f3a-4c1b-9d70-8e4a5c6b7100";
+constexpr char kWfsControlTxUuid[] = "f2c6b102-2f3a-4c1b-9d70-8e4a5c6b7100";
+constexpr char kWfsDataRxUuid[] = "f2c6b103-2f3a-4c1b-9d70-8e4a5c6b7100";
+constexpr char kWfsDataTxUuid[] = "f2c6b104-2f3a-4c1b-9d70-8e4a5c6b7100";
+constexpr char kLegacyServiceUuid[] = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+constexpr char kLegacyCharacteristicUuid[] = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+
 constexpr size_t kWfsFrameHeaderBytes = 16U;
 constexpr size_t kWfsControlPayloadMaximum = 220U;
 constexpr size_t kWfsDataPayloadMaximum = 224U;
