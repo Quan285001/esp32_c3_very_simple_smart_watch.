@@ -346,3 +346,26 @@ The table ends at `0x400000`, exactly the 4 MiB address-space boundary. Existing
 **Important local-build note:** an existing generated `sdkconfig` can retain older values and take precedence over defaults. Before relying on this layout, regenerate/reconfigure the local ESP-IDF build and inspect the resolved partition table and image header. Do not flash until the generated table is confirmed to match the offsets and sizes above.
 
 **Verification still required:** CI must parse and build the custom table; on the physical board, independently re-read flash ID/capacity and inspect the resolved table before any write. This source change does not establish LittleFS mount, filesystem format, file I/O, power-loss recovery or wear behavior on hardware.
+
+## 2026-11-30 — face installation transaction coordinator
+
+**COORDINATOR SOURCE ADDED / HOST AND ESP-IDF VERIFICATION PENDING / BLE NOT CONNECTED.**
+
+FaceInstallCoordinator now joins the existing storage primitives into one synchronous transaction boundary:
+
+1. Re-derive the next generation and inactive slot from the boot-selected face and the current metadata candidates.
+2. Reject a caller-supplied slot path whose target slot does not match that plan.
+3. Receive bounded chunks through FacePackageInstallPort.
+4. Run a caller-supplied WFS package verifier against the stager's read-only package source. The verifier must return the decoded design ID and SHA-256 digest in ActiveFaceMetadata; the coordinator validates that metadata record before allowing publication.
+5. Let the stager publish the verified .part file into the inactive .wfs slot.
+6. Re-read current NVS candidates and commit the next metadata generation through the existing dual-copy/readback store.
+
+The concrete FacePackageStager implements the port. A fake port was added to the existing host test to exercise the orchestration and target-slot mismatch path without pretending to test LittleFS.
+
+Failure boundaries are deliberate:
+- A receive/write error aborts and removes only the temporary .part file.
+- Verification or publication failure does not update NVS metadata.
+- Once the package is published, a metadata commit error does not delete the package; the result explicitly reports package_published=true, and boot-time dual-copy recovery remains authoritative if the NVS result is uncertain.
+- The coordinator does not own the NVS session or stager and requires serialized calls. It is not yet wired to BLE, the runtime coordinator, or app_main().
+
+The host workflow now compiles the coordinator into the face-install test target with strict warnings and ASan/UBSan. CI results for these newest commits are pending. No target flash, LittleFS format, physical storage I/O, or BLE transfer test was performed.
