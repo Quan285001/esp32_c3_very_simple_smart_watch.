@@ -394,7 +394,7 @@ Các quy tắc trên là protocol contract/planning; chưa chứng minh BLE runt
 
 - BLE OFF ngoài transfer session; sleep policy chỉ chốt sau khi có runtime và đo phần cứng.
 
-[Display benchmark](phase0/DISPLAY_BENCHMARK.md) · [Runtime Coordinator](phase0/RUNTIME_COORDINATOR.md) · [Phase 0 measurements and gates](phase0/PHASE0_STATUS.md)
+[Display benchmark](phase0/DISPLAY_BENCHMARK.md) · [Runtime Coordinator](phase0/RUNTIME_COORDINATOR.md) · [Hardware test session](phase0/HARDWARE_TEST_SESSION_2026-11-30.md) · [Phase 0 measurements and gates](phase0/PHASE0_STATUS.md)
 
 **CHƯƠNG 12**
 
