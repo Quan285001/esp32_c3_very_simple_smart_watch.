@@ -39,6 +39,13 @@ public:
     bool is_connected() const;
     uint16_t negotiated_mtu() const;
 
+    // NimBLE access callback is public so the static GATT table can bind it.
+    static int access_callback(
+        uint16_t connection_handle,
+        uint16_t attribute_handle,
+        struct ble_gatt_access_ctxt* context,
+        void* argument);
+
 private:
     WfsBleRequestHandler handler_ = nullptr;
     void* context_ = nullptr;
@@ -52,11 +59,6 @@ private:
     static WfsBleGattServer* instance_;
     static void host_task(void* argument);
     static void worker_task(void* argument);
-    static int access_callback(
-        uint16_t connection_handle,
-        uint16_t attribute_handle,
-        struct ble_gatt_access_ctxt* context,
-        void* argument);
     static int gap_event(struct ble_gap_event* event, void* argument);
     static void on_host_sync();
     int start_advertising();
