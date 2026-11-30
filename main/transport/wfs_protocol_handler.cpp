@@ -276,6 +276,12 @@ bool WfsProtocolHandler::handle(
         WfsDataAck ack{};
         const WfsTransferSessionError result = transfer_.accept_data(
             frame.payload, frame.payload_length, &ack);
+        if (result == WfsTransferSessionError::kMalformedData ||
+            result == WfsTransferSessionError::kWrongState) {
+            return send_error(
+                wfs_transfer_session_error_name(result), response,
+                response_capacity, response_length, response_channel);
+        }
         if (result != WfsTransferSessionError::kOk) {
             ack.status = 1U;
         }
