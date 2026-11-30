@@ -5,6 +5,9 @@
 #include <cstring>
 
 namespace watch::transport {
+namespace {
+constexpr size_t kLittleFsStagingReserveBytes = 4096U;
+}
 
 WfsFaceInstallStorage::WfsFaceInstallStorage(
     storage::NvsMetadataSession* metadata_session,
@@ -28,6 +31,20 @@ bool WfsFaceInstallStorage::is_configured() const {
     return configured_;
 }
 
+uint32_t WfsFaceInstallStorage::available_staging_bytes() const {
+    if (!configured_) return 0U;
+    size_t total_bytes = 0U;
+    size_t used_bytes = 0U;
+    if (storage::get_littlefs_volume_info(&total_bytes, &used_bytes) != ESP_OK ||
+        used_bytes > total_bytes) {
+        return 0U;
+    }
+    const size_t free_bytes = total_bytes - used_bytes;
+    if (free_bytes <= kLittleFsStagingReserveBytes) return 0U;
+    const size_t available = free_bytes - kLittleFsStagingReserveBytes;
+    return available > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(available);
+}
+
 WfsTransferStorageResult WfsFaceInstallStorage::begin(
     const WfsTransferBeginRequest& request) {
     if (!configured_ || transaction_active_ ||
@@ -36,11 +53,7 @@ WfsTransferStorageResult WfsFaceInstallStorage::begin(
         return WfsTransferStorageResult::kFailure;
     }
 
-    size_t total_bytes = 0U;
-    size_t used_bytes = 0U;
-    if (storage::get_littlefs_volume_info(&total_bytes, &used_bytes) != ESP_OK ||
-        used_bytes > total_bytes ||
-        request.package_length > total_bytes - used_bytes) {
+    if (request.package_length > available_staging_bytes()) {
         return WfsTransferStorageResult::kFailure;
     }
 
