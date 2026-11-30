@@ -1,6 +1,7 @@
 #include <Arduino.h>
 
 #include <inttypes.h>
+#include <cstdio>
 
 #include "board_config.h"
 #include "display/gc9a01_display.h"
@@ -33,8 +34,10 @@ static_assert(
     watch::wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes == 28480,
     "WFS v1 streaming workspace budget changed; review target memory impact");
 
-bool initialize_active_face_metadata() {
+bool initialize_active_face_metadata(
+    watch::storage::BootFaceSelection* selection_output) {
     using namespace watch::storage;
+    if (selection_output != nullptr) *selection_output = {};
 
     const NvsMetadataSessionError begin_result =
         g_nvs_metadata_session.begin();
@@ -70,6 +73,7 @@ bool initialize_active_face_metadata() {
         BootFaceSelection selection{};
         const BootSelectionReason reason =
             select_boot_face(&backend, &selection);
+        if (selection_output != nullptr) *selection_output = selection;
         if (selection.filesystem_ready) {
             const FaceStagingRecoveryError recovery =
                 recover_stale_face_staging_files(
@@ -201,6 +205,66 @@ bool initialize_display() {
     return true;
 }
 
+bool render_selected_face(
+    const watch::storage::BootFaceSelection& selection) {
+    using namespace watch::storage;
+    using namespace watch::rendering;
+
+    if (selection.source == BootFaceSource::kBuiltInFallback ||
+        !selection.filesystem_ready || selection.active_slot > 1U) {
+        return false;
+    }
+
+#if defined(CONFIG_WATCH_LITTLEFS_MOUNT_PATH)
+    char path[kBootStorageMountPathCapacity + 8U]{};
+    const char* leaf = selection.active_slot == 0U ? "A.wfs" : "B.wfs";
+    const int length = std::snprintf(
+        path, sizeof(path), "%s/%s",
+        CONFIG_WATCH_LITTLEFS_MOUNT_PATH, leaf);
+    if (length <= 0 || static_cast<size_t>(length) >= sizeof(path)) {
+        ESP_LOGE(kTag, "Selected WFS package path exceeds its bounded buffer.");
+        return false;
+    }
+
+    const ActiveFaceMetadata metadata = [&selection]() {
+        ActiveFaceMetadata value{};
+        value.generation = selection.generation;
+        value.active_slot = selection.active_slot;
+        value.design_id_length = selection.design_id_length;
+        std::memcpy(value.design_id, selection.design_id,
+                    selection.design_id_length);
+        value.design_id[selection.design_id_length] = '\0';
+        return value;
+    }();
+
+    // The boot selector already validated the package. This second bounded
+    // read rebuilds a renderer view from immutable package bytes and verifies
+    // the package digest/identity again before the view is used.
+    RenderSceneView scene{};
+    if (!load_littlefs_boot_scene(path, metadata, &scene)) {
+        ESP_LOGE(kTag, "Selected WFS package could not be adapted to R1 scene.");
+        return false;
+    }
+    const esp_err_t result = g_gc9a01_display.render_scene(scene);
+    if (result != ESP_OK) {
+        ESP_LOGE(kTag, "Selected WFS scene render failed: %s",
+                 esp_err_to_name(result));
+        return false;
+    }
+    ESP_LOGI(
+        kTag,
+        "Active WFS R1 face rendered: generation=%" PRIu32 " slot=%c design_id=%.*s",
+        selection.generation,
+        selection.active_slot == 0U ? 'A' : 'B',
+        static_cast<int>(selection.design_id_length),
+        selection.design_id);
+    return true;
+#else
+    (void)selection;
+    return false;
+#endif
+}
+
 void log_memory_snapshot(const char* checkpoint) {
     const size_t free_8bit = heap_caps_get_free_size(MALLOC_CAP_8BIT);
     const size_t largest_8bit = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
@@ -298,7 +362,8 @@ extern "C" void app_main(void) {
     // validates both metadata candidates and the referenced WFS1 package;
     // otherwise it reports metadata only and leaves custom-face selection off.
     // No metadata is created, modified, or repaired during boot.
-    const bool storage_ready = initialize_active_face_metadata();
+    watch::storage::BootFaceSelection boot_selection{};
+    const bool storage_ready = initialize_active_face_metadata(&boot_selection);
     const watch::runtime::RuntimeError storage_result =
         g_runtime_coordinator.mark_storage_result(storage_ready);
     if (storage_result != watch::runtime::RuntimeError::kOk) {
@@ -312,6 +377,12 @@ extern "C" void app_main(void) {
     // the bounded R1 tile renderer. This confirms the software path only; the
     // visible panel output still requires a physical hardware check.
     const bool display_ready = initialize_display();
+    if (display_ready && boot_selection.source !=
+            watch::storage::BootFaceSource::kBuiltInFallback) {
+        if (!render_selected_face(boot_selection)) {
+            ESP_LOGW(kTag, "Custom face unavailable to R1 renderer; diagnostic fallback remains visible.");
+        }
+    }
     const watch::runtime::RuntimeError display_result =
         g_runtime_coordinator.mark_display_result(display_ready);
     log_memory_snapshot("M3_AFTER_DISPLAY_INIT");
