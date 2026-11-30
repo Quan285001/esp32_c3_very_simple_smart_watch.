@@ -3,7 +3,10 @@
 #include <inttypes.h>
 
 #include "board_config.h"
+#include "storage/boot_storage_coordinator.h"
+#include "storage/littlefs_boot_storage_backend.h"
 #include "storage/nvs_metadata_session.h"
+#include "storage/wfs1_boot_face_validator.h"
 #include "wfs/wfs1_espidf_sha256.h"
 #include "wfs/wfs1_package_verify.h"
 #include "esp_chip_info.h"
@@ -43,34 +46,75 @@ void initialize_active_face_metadata() {
         return;
     }
 
-    ActiveFaceMetadata metadata{};
-    MetadataLoadResult load_result{};
+#if defined(CONFIG_WATCH_LITTLEFS_PARTITION_LABEL) && \
+    defined(CONFIG_WATCH_LITTLEFS_MOUNT_PATH)
+    if (CONFIG_WATCH_LITTLEFS_PARTITION_LABEL[0] != '\\0' &&
+        CONFIG_WATCH_LITTLEFS_MOUNT_PATH[0] != '\\0') {
+        LittleFsBootStorageBackend backend(
+            &g_nvs_metadata_session,
+            CONFIG_WATCH_LITTLEFS_PARTITION_LABEL,
+            CONFIG_WATCH_LITTLEFS_MOUNT_PATH,
+            verify_littlefs_boot_face,
+            nullptr);
+        if (!backend.is_configured()) {
+            ESP_LOGE(kTag, "LittleFS boot backend configuration is invalid.");
+            return;
+        }
+
+        BootFaceSelection selection{};
+        const BootSelectionReason reason =
+            select_boot_face(&backend, &selection);
+        ESP_LOGI(
+            kTag,
+            "Boot face selection: reason=%s source=%u filesystem_ready=%u "
+            "generation=%" PRIu32 " slot=%c design_id=%.*s",
+            boot_selection_reason_name(reason),
+            static_cast<unsigned>(selection.source),
+            selection.filesystem_ready ? 1U : 0U,
+            selection.generation,
+            selection.active_slot == 0U ? 'A' : 'B',
+            static_cast<int>(selection.design_id_length),
+            selection.design_id);
+        return;
+    }
+#endif
+
+    // With no verified partition label + mount path configured, do not guess
+    // a partition or mount point. Keep the metadata session read-only and
+    // report the newest valid record for diagnostics; custom-face selection
+    // remains disabled and the application uses its built-in fallback path.
+    MetadataCandidateSet candidates{};
     MetadataStoreError store_error = MetadataStoreError::kOk;
     const NvsMetadataSessionError result =
-        g_nvs_metadata_session.load(&metadata, &load_result, &store_error);
-
+        g_nvs_metadata_session.load_candidates(&candidates, &store_error);
     if (result != NvsMetadataSessionError::kOk) {
         ESP_LOGE(
             kTag,
-            "Active-face metadata load failed: session=%s store=%s",
+            "Active-face metadata candidates failed: session=%s store=%s",
             nvs_metadata_session_error_name(result),
             metadata_store_error_name(store_error));
         return;
     }
 
-    if (load_result.state == MetadataLoadState::kEmpty) {
+    if (candidates.state == MetadataLoadState::kEmpty) {
         ESP_LOGI(kTag, "No active-face metadata record exists yet.");
         return;
     }
+    if (candidates.count == 0U || candidates.count > 2U) {
+        ESP_LOGE(kTag, "Active-face metadata candidate set is invalid.");
+        return;
+    }
 
+    const ActiveFaceMetadata& newest = candidates.records[0];
     ESP_LOGI(
         kTag,
-        "Active-face metadata loaded: generation=%" PRIu32
-        " slot=%c design_id=%.*s",
-        metadata.generation,
-        metadata.active_slot == 0U ? 'A' : 'B',
-        static_cast<int>(metadata.design_id_length),
-        metadata.design_id);
+        "Active-face metadata loaded (selection disabled until LittleFS is configured): "
+        "candidates=%u generation=%" PRIu32 " slot=%c design_id=%.*s",
+        static_cast<unsigned>(candidates.count),
+        newest.generation,
+        newest.active_slot == 0U ? 'A' : 'B',
+        static_cast<int>(newest.design_id_length),
+        newest.design_id);
 }
 
 void log_memory_snapshot(const char* checkpoint) {
