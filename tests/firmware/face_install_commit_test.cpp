@@ -54,9 +54,10 @@ bool seed_session_to_generation_7(
         const char* id = newest ? "newest" :
             (previous ? "rollback" : "intermediate");
         const uint8_t slot = (generation & 1U) == 0U ? 1U : 0U;
+        const uint8_t digest_seed = newest ? 0x20U :
+            (previous ? 0x40U : static_cast<uint8_t>(0x10U + generation));
         const ActiveFaceMetadata record =
-            make_metadata(generation, slot, id,
-                          static_cast<uint8_t>(0x10U + generation));
+            make_metadata(generation, slot, id, digest_seed);
         if (session.save(&record, store_error) !=
             NvsMetadataSessionError::kOk) {
             return false;
