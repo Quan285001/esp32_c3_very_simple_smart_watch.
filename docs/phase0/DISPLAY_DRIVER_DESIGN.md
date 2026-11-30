@@ -36,12 +36,15 @@ The firmware now has a GC9A01 panel adapter built on Espressif's maintained
 
 ## Not yet integrated or proven
 
-- `app_main()` does not instantiate or start this adapter yet. The runtime
-  coordinator therefore continues to report the display as unavailable.
+- `app_main()` now owns a static-lifetime adapter instance, initializes the
+  panel and sends a static diagnostic scene ("12:00 / WFS R1") through the
+  32×32 tile renderer. This is a bring-up screen, not the active WFS face.
 - `render_scene()` now composes a complete R1 scene in successive 32×32 tiles
   and writes each tile. It is an explicit synchronous full-screen operation;
   no timer or periodic redraw loop is started.
-- There is no panel-specific backlight control in the current board pin map.
+- There is no panel-specific backlight control or sleep policy in the current
+  board pin map. The temporary diagnostic boot screen remains enabled; use USB
+  power for bring-up until runtime power management is integrated.
 - Dirty-region updates and dynamic-object refresh are not implemented; avoid
   repeatedly calling full-scene rendering for time-varying content until a
   bounded partial-update policy is designed.
@@ -49,6 +52,9 @@ The firmware now has a GC9A01 panel adapter built on Espressif's maintained
   output must be checked on the actual wired module. No physical display test
   has been performed by this source change.
 - The 20 MHz setting is a conservative initial clock, not a measured maximum.
+- A successful panel-init call and completed SPI transfers only prove that the
+  ESP-IDF transport accepted the work. They cannot detect a missing/blank panel
+  because MISO is not connected; visible output must be inspected physically.
 - The panel's GRAM is used as the persistent image store; no full-frame RAM
   buffer is allocated by this adapter.
 
@@ -61,5 +67,6 @@ The firmware now has a GC9A01 panel adapter built on Espressif's maintained
 3. On hardware, verify panel reset/initialization, solid RGB565 primary colors,
    corner/aperture behavior, tile boundaries and repeated updates. Record
    observations and logs; do not infer a hardware PASS from CI.
-4. Only after the display test should the adapter be wired into the runtime
-   coordinator and the WFS tile-render loop.
+4. Confirm the diagnostic screen visually on the wired module. Then add a
+   deliberate backlight/sleep policy before leaving this bring-up screen on
+   battery, and only then replace it with active-face WFS scene loading.
