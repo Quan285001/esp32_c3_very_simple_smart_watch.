@@ -60,12 +60,42 @@ bool parse_digest(const char* hex, size_t length, uint8_t output[32]) {
     return true;
 }
 
+bool bounded_json_depth(const uint8_t* payload, size_t length) {
+    constexpr size_t kMaximumJsonDepth = 8U;
+    size_t depth = 0U;
+    bool in_string = false;
+    bool escaped = false;
+    for (size_t i = 0U; i < length; ++i) {
+        const char ch = static_cast<char>(payload[i]);
+        if (in_string) {
+            if (escaped) {
+                escaped = false;
+            } else if (ch == '\\\\') {
+                escaped = true;
+            } else if (ch == '"') {
+                in_string = false;
+            }
+            continue;
+        }
+        if (ch == '"') {
+            in_string = true;
+        } else if (ch == '{' || ch == '[') {
+            if (++depth > kMaximumJsonDepth) return false;
+        } else if (ch == '}' || ch == ']') {
+            if (depth == 0U) return false;
+            --depth;
+        }
+    }
+    return !in_string && !escaped && depth == 0U;
+}
+
 bool parse_json_object(
     const uint8_t* payload, size_t length, cJSON** output) {
     if (output == nullptr) return false;
     *output = nullptr;
     if (payload == nullptr || length == 0U ||
-        length > kWfsControlPayloadMaximum) return false;
+        length > kWfsControlPayloadMaximum ||
+        !bounded_json_depth(payload, length)) return false;
     cJSON* parsed = cJSON_ParseWithLength(
         reinterpret_cast<const char*>(payload), length);
     if (parsed == nullptr || !cJSON_IsObject(parsed)) {
