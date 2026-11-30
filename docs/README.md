@@ -208,7 +208,7 @@ Sơ đồ mô tả pipeline sản phẩm dự kiến; các node có nhãn planne
 
 - **Storage layer:** LittleFS/VFS adapter, NVS metadata session, read-only boot selection, staging writer/recovery và face-install metadata commit primitives đã có; end-to-end A/B transfer/apply/rollback vẫn chưa hoàn chỉnh.
 
-- **Rendering layer:** R1 tile rasterizer, WFS layout-to-scene adapter và GC9A01 SPI/DMA adapter đã có trong main build. `app_main()` gửi một static diagnostic scene qua tile pipeline; active-face WFS package-to-scene runtime, dynamic updates và visual hardware validation vẫn pending.
+- **Rendering layer:** R1 tile rasterizer, WFS layout-to-scene adapter và GC9A01 SPI/DMA adapter đã có trong main build. `app_main()` gửi static diagnostic scene làm fallback; khi boot selection tìm được custom face hợp lệ, firmware đọc lại package, xác minh digest/identity, adapt tập object R1 rồi render qua tile pipeline. Dynamic updates, asset rendering và visual hardware validation vẫn pending.
 
 - **Connectivity:** BLE transfer/session tích hợp còn chờ; BLE phải tắt ngoài phiên do người dùng chủ động yêu cầu.
 
@@ -274,7 +274,7 @@ Header/section integrity, payload hash, manifest, asset metadata và layout sema
 
 - End-to-end staging → verify → inactive slot → metadata commit → apply/rollback.
 
-- Design Runtime chuyển layout thành render scene.
+- Dynamic Design Runtime, scene updates và xử lý asset ngoài tập R1.
 
 - Rendering ra GC9A01 và parity với Web preview.
 
@@ -311,7 +311,7 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 3. R2 — native + WASM prototype đã có Emscripten build/test workflow; đang kiểm tra byte-identical RGB565 golden output và đo bundle/build trade-offs: IN PROGRESS.
 4. R3 — quyết định shared core/fallback dựa trên số đo; mở rộng ảnh, alpha, rotation, arcs và effects theo từng feature gate: NOT STARTED.
 5. R4 — Web preview migration sau khi R2/R3 chứng minh hướng đi phù hợp: NOT STARTED.
-6. R5 — firmware Design Runtime, renderer, GC9A01: NOT STARTED.
+6. R5 — firmware Design Runtime, renderer, GC9A01: IN PROGRESS (static boot-time R1 package-to-scene path exists; dynamic updates and assets pending).
 7. R6 — dynamic behavior, hardware and performance validation: NOT STARTED.
 
 [Rendering specification and work plan](handbook/RENDERING.md) · [Display benchmark plan](phase0/DISPLAY_BENCHMARK.md)
@@ -356,7 +356,7 @@ Mục tiêu đo được là cùng một deterministic scene tạo ra framebuffe
 
 Mục tiêu runtime là không reboot loop và tuyệt đối không tự format/erase. Coordinator phải chuyển sang degraded mode: giữ nguyên dữ liệu, không truy cập custom-face slots, tắt chức năng nhận/cập nhật face và dùng built-in fallback face nằm độc lập với LittleFS. Chỉ phục hồi storage qua quy trình chủ động, có kiểm tra.
 
-**Ranh giới hiện tại:** LittleFS adapter có `format_if_mount_failed=false` và `grow_on_mount=false`. app_main tạo concrete LittleFS boot backend khi Kconfig partition label/mount path hợp lệ, thực hiện read-only NVS + boot face selection và cleanup stale `.part` sau mount thành công. Runtime Coordinator được nối vào app_main để báo storage/display readiness; host tests xác minh degraded-state policy. GC9A01 adapter đã khởi tạo ở startup và gửi diagnostic scene, nhưng active-face WFS renderer, sleep/backlight policy và hardware visual proof còn pending.
+**Ranh giới hiện tại:** LittleFS adapter có `format_if_mount_failed=false` và `grow_on_mount=false`. app_main tạo concrete LittleFS boot backend khi Kconfig partition label/mount path hợp lệ, thực hiện read-only NVS + boot face selection và cleanup stale `.part` sau mount thành công. Runtime Coordinator được nối vào app_main để báo storage/display readiness; host tests xác minh degraded-state policy. GC9A01 adapter đã khởi tạo ở startup và gửi diagnostic scene; đường boot-time load/verify/adapt/render cho custom WFS R1 face đã được nối vào `app_main()`. Phần dynamic runtime, sleep/backlight policy và hardware visual proof còn pending.
 
 [Storage design](phase0/STORAGE_DESIGN.md) · [Security design](security/SECURITY_DESIGN.md)
 
@@ -406,8 +406,9 @@ Các quy tắc trên là protocol contract/planning; chưa chứng minh BLE runt
 ### Trạng thái kiểm tra mới nhất
 
 - GC9A01 RGB565 wire serializer: host test + ASan/UBSan PASS.
+- WFS layout-to-R1 adapter, boot-selection digest propagation and existing storage/rendering suites: host regression + ASan/UBSan PASS (run `46376353738`).
 - Partition-table firmware build: ESP-IDF 5.3.2 CI PASS cho cấu hình đã chạy.
-- GC9A01 adapter + app_main diagnostic integration: default ESP-IDF 5.3.2 build/link PASS (run `46374955797`); configured LittleFS variant is still in progress; chưa có hardware visual test.
+- GC9A01 adapter + app_main diagnostic integration: default ESP-IDF 5.3.2 build/link PASS (run `46374955797`). Active WFS scene-loader source is implemented; default ESP-IDF build run `46376316564` passed its first build step, configured LittleFS variant still in progress. Host regression run `46376353738` PASS; chưa có hardware visual test.
 - LittleFS mount/provisioning, panel orientation/color/inversion và power policy: BLOCKED/NOT TESTED trên board.
 
 ### Phân loại bằng chứng
