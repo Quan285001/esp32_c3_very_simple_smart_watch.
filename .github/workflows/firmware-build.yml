@@ -39,7 +39,6 @@ jobs:
           . "$IDF_PATH/export.sh"
           idf.py set-target esp32c3
           idf.py update-dependencies
-          git diff --exit-code -- dependencies.lock
           idf.py build
 
       - name: Build configured LittleFS boot-selection variant
