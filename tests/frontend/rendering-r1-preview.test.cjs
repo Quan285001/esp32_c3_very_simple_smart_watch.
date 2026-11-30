@@ -109,7 +109,7 @@ test('JavaScript R1 framebuffer matches the native and WASM RGB565 golden hash',
         transform: { x: 28, y: 18, width: 46, height: 46, zIndex: 1 }
       },
       {
-        type: 'text', text: 'A1', textStyle: { ...baseStyle, fontSize: 8, fill: '#ffffff' },
+        type: 'text', text: 'A1', textStyle: { ...baseStyle, textAlign: 'left', fontSize: 8, fill: '#ffffff' },
         transform: { x: 72, y: 82, width: 80, height: 16, zIndex: 2 }
       },
       {
