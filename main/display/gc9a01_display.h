@@ -6,7 +6,7 @@
 #include "esp_lcd_panel_ops.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
-#include "rendering_core.h"
+#include "rendering/rendering_core.h"
 
 #include <cstddef>
 #include <cstdint>
