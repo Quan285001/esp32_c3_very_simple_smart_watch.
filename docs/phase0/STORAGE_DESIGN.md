@@ -324,3 +324,25 @@ The portable boot coordinator now consumes one or two ordered candidates. It val
 Host tests cover candidate ordering, identical-generation collapse, equal-generation conflict, ambiguous generation ordering, and boot rollback from an invalid newest face to a valid previous face. These tests establish the portable decision logic only.
 
 **Still not integrated:** there is not yet a concrete backend that connects LittleFS mounting, NVS candidate loading, WFS package verification and the boot coordinator in `app_main()`. Stale `.part` cleanup remains unimplemented. Physical LittleFS behavior, flash power-cut recovery and visible fallback rendering remain hardware/integration gates.
+
+
+## 2026-11-30 — default 4 MiB partition layout added
+
+**PARTITION SOURCE ADDED / CI BUILD TRIGGER UPDATED / TARGET FLASH PROVISIONING NOT AUTHORIZED OR TESTED.**
+
+The board's previously observed flash identification reports 4 MiB. Based on that verified capacity, the firmware branch now defines a custom layout in `partitions.csv`:
+
+| Partition | Offset | Size | Purpose |
+|---|---:|---:|---|
+| NVS | `0x9000` | `0x6000` (24 KiB) | Preserve existing metadata namespace |
+| PHY init | `0xF000` | `0x1000` (4 KiB) | ESP-IDF RF calibration data |
+| Factory app | `0x10000` | `0x100000` (1 MiB) | Firmware image |
+| LittleFS | `0x110000` | `0x2F0000` (2,944 KiB) | WFS package slots and staging |
+
+The table ends at `0x400000`, exactly the 4 MiB address-space boundary. Existing NVS, PHY and factory-app offsets/sizes are preserved. The image flash-size default is set to 4 MiB, the custom partition table is selected in `sdkconfig.defaults`, and the application Kconfig defaults now select partition label `littlefs` mounted at `/littlefs`.
+
+**Non-destructive behavior:** the LittleFS mount adapter still sets `format_if_mount_failed=false`. A newly reserved, blank LittleFS partition is expected to fail mount and leave storage degraded until a separately authorized provisioning action is implemented. No erase, format, NVS reset or flash operation was performed by this change.
+
+**Important local-build note:** an existing generated `sdkconfig` can retain older values and take precedence over defaults. Before relying on this layout, regenerate/reconfigure the local ESP-IDF build and inspect the resolved partition table and image header. Do not flash until the generated table is confirmed to match the offsets and sizes above.
+
+**Verification still required:** CI must parse and build the custom table; on the physical board, independently re-read flash ID/capacity and inspect the resolved table before any write. This source change does not establish LittleFS mount, filesystem format, file I/O, power-loss recovery or wear behavior on hardware.
