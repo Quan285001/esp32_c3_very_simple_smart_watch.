@@ -1,6 +1,6 @@
 # WFS v1 BLE transport contract
 
-**Status:** mirrored from the current Watch Face Studio Web client; firmware GATT server implementation is pending. This document records the existing wire contract and must not be treated as proof of an ESP32 BLE implementation.
+**Status:** wire contract mirrored from the Web client. Firmware GATT server and command-dispatcher source now exist, but the latest ESP-IDF compile is pending and no physical BLE behavior is verified. The current firmware advertises only the R1 text/shape subset (el=t,s); image assets and legacy settings commands remain unsupported.
 
 ## GATT profile
 
@@ -100,7 +100,7 @@ GET_STATUS response is JSON; the Web UI reads `wifiConnected`. GET_FACE_STATUS r
 5. **ABORT** request JSON: `{"transferId":...}`.
    - Abort removes only the temporary `.part` file. It must never delete a published A.wfs/B.wfs file or alter the active metadata record.
 
-The firmware implementation must preserve this VERIFY/APPLY boundary. The storage coordinator now exposes separate `verify()` and `apply()` operations specifically for this contract.
+The firmware implementation must preserve this VERIFY/APPLY boundary. The storage coordinator exposes separate verify() and apply() operations specifically for this contract. The current command dispatcher is connected to the storage adapter and implements all WFS v1 transfer message types. Its advertised element set is intentionally t,s; image support is disabled until the R1 renderer can consume image objects.
 
 ## Error and retry behavior
 
