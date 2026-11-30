@@ -376,3 +376,10 @@ The host workflow now compiles the coordinator into the face-install test target
 A reusable verify_staged_wfs_package() callback now runs the same bounded WFS1 envelope, manifest and layout verification pipeline directly against the stager's read-only PackageSource. It extracts the canonical unescaped design ID and calculates the SHA-256 digest over the complete package, returning only the metadata needed by FaceInstallCoordinator. Generation and target slot remain assigned by the transaction after the inactive package is published. The helper shares the existing 28,480-byte static verifier workspace and atomic serialization guard with boot verification; it does not allocate a second verifier workspace or retain source-backed views.
 
 The function is source-implemented; ESP-IDF build and regression workflows for this change are running. It is not yet invoked by a BLE transfer session.
+
+
+## 2026-11-30 — Web-compatible VERIFY/APPLY boundary
+
+The install path now exposes a true two-phase operation for the Web client's existing protocol. VERIFY finalizes the staging writer, reopens the .part file read-only, validates the complete WFS1 package and captures its design ID/full-package SHA-256. It then closes the read descriptor and retains only bounded metadata plus the verified staging path. APPLY publishes the verified staging file to the inactive slot and commits the new NVS metadata. Aborting between phases removes only .part and leaves the active package and metadata unchanged.
+
+The coordinator's finish() method remains a convenience wrapper around verify() then apply(); the BLE service should call these phases separately to answer WFS message types 0x24/0x25 and 0x26/0x27.
