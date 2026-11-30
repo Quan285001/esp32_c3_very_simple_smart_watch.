@@ -66,7 +66,7 @@ FaceInstallCoordinatorResult FaceInstallCoordinator::write_chunk(
     uint64_t offset, const uint8_t* data, size_t length) {
     FaceInstallCoordinatorResult result{};
     if (state_ != State::kReceiving || stager_ == nullptr) {
-        result.error = FaceInstallCoordinatorError::kAlreadyActive;
+        result.error = FaceInstallCoordinatorError::kNotReceiving;
         return result;
     }
     result.stager_error = stager_->write_chunk(offset, data, length);
@@ -106,7 +106,7 @@ FaceInstallCoordinatorResult FaceInstallCoordinator::finish(
     FaceInstallCoordinatorResult result{};
     if (state_ != State::kReceiving || stager_ == nullptr ||
         session_ == nullptr || verify == nullptr) {
-        result.error = FaceInstallCoordinatorError::kAlreadyActive;
+        result.error = FaceInstallCoordinatorError::kNotReceiving;
         return result;
     }
 
@@ -160,7 +160,8 @@ const char* face_install_coordinator_error_name(
     switch (error) {
         case FaceInstallCoordinatorError::kOk: return "ok";
         case FaceInstallCoordinatorError::kNullArgument: return "null_argument";
-        case FaceInstallCoordinatorError::kAlreadyActive: return "not_receiving_or_already_active";
+        case FaceInstallCoordinatorError::kAlreadyActive: return "already_active";
+        case FaceInstallCoordinatorError::kNotReceiving: return "not_receiving";
         case FaceInstallCoordinatorError::kSessionNotReady: return "session_not_ready";
         case FaceInstallCoordinatorError::kPlanRejected: return "plan_rejected";
         case FaceInstallCoordinatorError::kTargetSlotMismatch: return "target_slot_mismatch";
