@@ -86,10 +86,10 @@ public:
 // PackageVerifyView, pointers into the source, or workspace-backed pointers.
 // Verification runs against a read-only descriptor; publication occurs only
 // after the callback succeeds. This class does not update NVS metadata.
-class FacePackageStager {
+class FacePackageStager final : public FacePackageInstallPort {
 public:
     FacePackageStager();
-    ~FacePackageStager();
+    ~FacePackageStager() override;
 
     FacePackageStager(const FacePackageStager&) = delete;
     FacePackageStager& operator=(const FacePackageStager&) = delete;
