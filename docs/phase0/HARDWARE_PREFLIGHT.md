@@ -12,18 +12,20 @@ Target hardware:
 
 ## 1. Safety and baseline
 
-- Disconnect the display and all external wiring for the first power-on/USB detection check.
+- Keep the existing soldered display wiring in place; this procedure does not require desoldering or reworking it.
 - Do not connect or disconnect display wires while the board is powered.
 - Do not run flash erase commands.
 - Record the exact board revision and any markings on the module.
 - Record the USB-to-serial device/port seen by the computer.
+- If USB detection or boot fails, stop and diagnose the assembled board without removing the display wiring.
 
 ## 2. Confirm the chip and flash
 
-With the board connected by USB and no display wiring attached:
+With the assembled board connected by USB, keep the soldered display wiring in place:
 
 1. Run `esptool --chip esp32c3 -p PORT chip-id` (replace PORT with the actual serial port).
 2. Run `esptool --chip esp32c3 -p PORT flash-id`.
+3. Do not unsolder or disconnect the display just to perform this check. Never connect or disconnect display wiring while powered.
 3. Save the complete output, including detected flash manufacturer/device and capacity.
 4. Do not assume 2 MB or 4 MB from a build default or board listing.
 5. Compare the detected capacity with the selected partition table before any firmware flashing.
@@ -76,7 +78,7 @@ Fill in only from observed results:
 |---|---|---|
 | Board/module identity | NOT TESTED | |
 | ESP32-C3 chip identification | NOT TESTED | |
-| Flash ID/capacity | NOT TESTED | |
+| Flash capacity | PARTIAL — 4 MiB reported by prior device detection; preserve full flash-id output | |
 | Cold boot with no display attached | NOT TESTED | |
 | BOOT/download mode | NOT TESTED | |
 | Cold boot with display attached | NOT TESTED | |
