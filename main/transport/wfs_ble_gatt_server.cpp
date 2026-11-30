@@ -248,10 +248,11 @@ esp_err_t WfsBleGattServer::stop() {
         worker_task_ = nullptr;
     }
 
-    const esp_err_t stop_result = static_cast<esp_err_t>(nimble_port_stop());
-    if (stop_result != ESP_OK) {
-        ESP_LOGE(kTag, "NimBLE host did not stop cleanly: %s", esp_err_to_name(stop_result));
-        return stop_result;
+    const int host_stop_result = nimble_port_stop();
+    if (host_stop_result != 0) {
+        ESP_LOGE(kTag, "NimBLE host did not stop cleanly: rc=%d",
+                 host_stop_result);
+        return ESP_FAIL;
     }
     const esp_err_t deinit_result = nimble_port_deinit();
     if (deinit_result != ESP_OK) {
