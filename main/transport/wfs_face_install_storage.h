@@ -21,6 +21,7 @@ public:
         const char* mount_path);
 
     bool is_configured() const;
+    uint32_t available_staging_bytes() const;
 
     WfsTransferStorageResult begin(
         const WfsTransferBeginRequest& request) override;
