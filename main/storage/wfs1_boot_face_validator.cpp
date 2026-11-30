@@ -38,17 +38,13 @@ static_assert(
     "R1 scene projection scratch must stay within the 8 KiB budget");
 std::atomic_flag g_in_use = ATOMIC_FLAG_INIT;
 
-bool layout_is_r1_renderable(const wfs::v1::LayoutView& layout) {
-    if (layout.object_count > wfs::v1::kWfsV1MaximumLayoutObjects) {
-        return false;
-    }
-    if (layout.object_count > 0U && layout.r1_objects == nullptr) {
-        return false;
-    }
-    for (uint16_t i = 0U; i < layout.object_count; ++i) {
-        if (!layout.r1_objects[i].r1_renderable) return false;
-    }
-    return true;
+bool layout_adapts_to_r1_scene(
+    const wfs::v1::PackageVerifyView& verified) {
+    rendering::RenderSceneView scene{};
+    return rendering::adapt_wfs_layout_to_scene(
+        verified.package, verified.layout,
+        g_render_objects, rendering::kMaximumSceneObjects, &scene) ==
+            wfs::v1::LayoutError::kOk;
 }
 
 bool matches_metadata(
@@ -114,7 +110,7 @@ bool verify_staged_wfs_package(
             wfs::v1::espidf_sha256_range, nullptr,
             &workspace, &verified, nullptr) ==
                 wfs::v1::PackageVerifyError::kOk &&
-        layout_is_r1_renderable(verified.layout);
+        layout_adapts_to_r1_scene(verified);
 
     bool metadata_valid = false;
     if (package_valid &&
