@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 namespace watch::display {
 
@@ -36,7 +37,10 @@ inline Rgb565SerializationError serialize_rgb565_tile_msb_first(
         tile.height > kRgb565WireTileMaximumHeight) {
         return Rgb565SerializationError::kInvalidDimensions;
     }
-    if (tile.stride < tile.width) {
+    if (tile.stride < tile.width ||
+        (tile.height > 1U &&
+         tile.stride > std::numeric_limits<size_t>::max() /
+                           static_cast<size_t>(tile.height - 1U))) {
         return Rgb565SerializationError::kInvalidStride;
     }
 
