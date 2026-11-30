@@ -211,6 +211,12 @@ int main() {
     assert(persisted.records[0].generation == 8U);
     assert(persisted.records[0].active_slot == 1U);
     assert(std::strcmp(persisted.records[0].design_id, "fresh-face") == 0);
+    // A second install cannot reuse the stale pre-commit boot selection/plan.
+    assert(make_face_install_plan(newest, persisted, &plan) ==
+           FaceInstallPlanError::kSelectionMismatch);
+    assert(commit_published_face_metadata(
+               &session, newest, plan, verified, &commit) ==
+           FaceInstallCommitError::kPlanInvalid);
     session.end();
 
     // A failed NVS commit can still have reached flash. The coordinator reports
