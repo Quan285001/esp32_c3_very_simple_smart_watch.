@@ -28,7 +28,8 @@ bool g_in_use = false;
 
 bool matches_metadata(
     const wfs::v1::PackageVerifyView& verified,
-    const ActiveFaceMetadata& metadata) {
+    const ActiveFaceMetadata& metadata,
+    const uint8_t package_sha256[kMetadataDigestSize]) {
     // Metadata stores the decoded design ID. For this boot comparison we
     // require the manifest's canonical raw JSON string to be exactly that ID
     // surrounded by quotes; escaped/non-canonical forms are not accepted.
@@ -48,9 +49,7 @@ bool matches_metadata(
         return false;
     }
     return std::memcmp(
-        verified.package.payload_sha256,
-        metadata.package_sha256,
-        kMetadataDigestSize) == 0;
+        package_sha256, metadata.package_sha256, kMetadataDigestSize) == 0;
 }
 
 }  // namespace
@@ -95,13 +94,21 @@ bool verify_littlefs_boot_face(
     wfs::v1::PackageVerifyDiagnostics diagnostics{};
     const wfs::v1::ManifestLimits manifest_limits{};
     const wfs::v1::LayoutLimits layout_limits{};
-    const bool valid =
+    const bool package_valid =
         source_result == wfs::v1::PosixFdSourceError::kOk &&
         wfs::v1::verify_package_source(
             source, manifest_limits, layout_limits,
             wfs::v1::espidf_sha256_range, nullptr,
-            &workspace, &verified, &diagnostics) == wfs::v1::PackageVerifyError::kOk &&
-        matches_metadata(verified, metadata);
+            &workspace, &verified, &diagnostics) == wfs::v1::PackageVerifyError::kOk;
+
+    uint8_t package_sha256[kMetadataDigestSize]{};
+    const bool package_hash_valid = package_valid &&
+        wfs::v1::espidf_sha256_range(
+            source, 0U, static_cast<size_t>(source.length),
+            package_sha256, g_storage.io, sizeof(g_storage.io), nullptr) ==
+                wfs::v1::PackageRangeHashError::kOk;
+    const bool valid = package_hash_valid &&
+        matches_metadata(verified, metadata, package_sha256);
 
     const int close_result = close(fd);
     g_in_use = false;
