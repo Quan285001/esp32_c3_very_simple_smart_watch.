@@ -35,8 +35,7 @@ bool matches_metadata(
     const size_t expected_json_length =
         static_cast<size_t>(metadata.design_id_length) + 2U;
     if (verified.manifest.design_id_json == nullptr ||
-        verified.manifest.design_id_json_length != expected_json_length ||
-        false) {
+        verified.manifest.design_id_json_length != expected_json_length) {
         return false;
     }
     const uint8_t* id = verified.manifest.design_id_json;
