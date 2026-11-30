@@ -1,5 +1,6 @@
 #include "littlefs_boot_storage_backend.h"
 
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <sys/stat.h>
