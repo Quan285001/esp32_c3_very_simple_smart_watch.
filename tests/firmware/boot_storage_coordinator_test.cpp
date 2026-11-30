@@ -173,7 +173,7 @@ int main() {
     backend.file_status = BootFaceFileStatus::kMissing;
     backend.older_file_status = BootFaceFileStatus::kIoError;
     assert(select_boot_face(&backend, &selection) ==
-           BootSelectionReason::kFaceFileMissing);
+           BootSelectionReason::kFaceFileIoError);
     assert_fallback(selection);
     assert(backend.file_calls == 4U);
 
