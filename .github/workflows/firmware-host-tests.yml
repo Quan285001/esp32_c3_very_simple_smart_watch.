@@ -17,6 +17,7 @@ on:
       - "main/wfs/**"
       - "main/storage/**"
       - "main/rendering/**"
+      - "main/runtime/**"
       - "tests/firmware/**"
       - "tests/fixtures/*.wfs"
       - ".github/workflows/firmware-host-tests.yml"
