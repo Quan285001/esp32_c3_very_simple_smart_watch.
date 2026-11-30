@@ -48,6 +48,7 @@ struct FaceInstallCommitResult {
 
 FaceInstallCommitError commit_published_face_metadata(
     NvsMetadataSession* session,
+    const BootFaceSelection& boot_selection,
     const FaceInstallPlan& plan,
     const ActiveFaceMetadata& verified_package,
     FaceInstallCommitResult* output);
