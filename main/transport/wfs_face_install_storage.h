@@ -3,6 +3,7 @@
 #include "storage/boot_storage_coordinator.h"
 #include "storage/face_install_coordinator.h"
 #include "storage/face_package_stager.h"
+#include "storage/littlefs_boot_storage_backend.h"
 #include "storage/nvs_metadata_session.h"
 #include "storage/wfs1_boot_face_validator.h"
 #include "wfs_transfer_session.h"
