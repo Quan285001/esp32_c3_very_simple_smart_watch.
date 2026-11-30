@@ -66,6 +66,74 @@ bool matches_metadata(
 
 }  // namespace
 
+bool verify_staged_wfs_package(
+    const wfs::v1::PackageSource& source,
+    ActiveFaceMetadata* output,
+    void* context) {
+    (void)context;
+    if (output == nullptr) return false;
+    *output = {};
+    if (g_in_use.test_and_set(std::memory_order_acquire)) return false;
+
+    wfs::v1::PackageVerifyWorkspace workspace{};
+    workspace.manifest.assets = g_storage.assets;
+    workspace.manifest.asset_capacity = wfs::v1::kWfsV1MaximumAssets;
+    workspace.layout.objects = g_storage.objects;
+    workspace.layout.object_capacity = wfs::v1::kWfsV1MaximumLayoutObjects;
+    workspace.stream.manifest_buffer = g_storage.manifest;
+    workspace.stream.manifest_capacity = sizeof(g_storage.manifest);
+    workspace.stream.layout_buffer = g_storage.layout;
+    workspace.stream.layout_capacity = sizeof(g_storage.layout);
+    workspace.stream.io_buffer = g_storage.io;
+    workspace.stream.io_capacity = sizeof(g_storage.io);
+
+    wfs::v1::PackageVerifyView verified{};
+    const wfs::v1::ManifestLimits manifest_limits{};
+    const wfs::v1::LayoutLimits layout_limits{};
+    const bool package_valid =
+        wfs::v1::verify_package_source(
+            source, manifest_limits, layout_limits,
+            wfs::v1::espidf_sha256_range, nullptr,
+            &workspace, &verified, nullptr) ==
+                wfs::v1::PackageVerifyError::kOk;
+
+    bool metadata_valid = false;
+    if (package_valid &&
+        source.length <= static_cast<uint64_t>(
+            std::numeric_limits<size_t>::max())) {
+        const uint8_t* raw_id = verified.manifest.design_id_json;
+        const size_t raw_length = verified.manifest.design_id_json_length;
+        if (raw_id != nullptr && raw_length >= 3U &&
+            raw_length <= kMetadataDesignIdCapacity + 2U &&
+            raw_id[0] == '"' && raw_id[raw_length - 1U] == '"' &&
+            std::memchr(raw_id + 1U, '"', raw_length - 2U) == nullptr &&
+            std::memchr(raw_id + 1U, '\\', raw_length - 2U) == nullptr) {
+            output->design_id_length =
+                static_cast<uint16_t>(raw_length - 2U);
+            std::memcpy(output->design_id, raw_id + 1U,
+                        output->design_id_length);
+            output->design_id[output->design_id_length] = '\0';
+
+            metadata_valid =
+                wfs::v1::espidf_sha256_range(
+                    source, 0U, static_cast<size_t>(source.length),
+                    output->package_sha256, g_storage.io,
+                    sizeof(g_storage.io), nullptr) ==
+                    wfs::v1::PackageRangeHashError::kOk;
+            if (metadata_valid) {
+                uint8_t encoded[kMetadataRecordEncodedSize]{};
+                metadata_valid = encode_active_face_metadata(
+                    output, encoded, sizeof(encoded)) ==
+                        MetadataCodecError::kOk;
+            }
+        }
+    }
+
+    if (!metadata_valid) *output = {};
+    g_in_use.clear(std::memory_order_release);
+    return metadata_valid;
+}
+
 bool verify_littlefs_boot_face(
     const char* path,
     const ActiveFaceMetadata& metadata,
