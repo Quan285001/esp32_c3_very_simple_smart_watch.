@@ -183,6 +183,11 @@ int main() {
     mismatch.filesystem_ready = false;
     assert(make_face_install_plan(mismatch, candidates, &plan) ==
            FaceInstallPlanError::kFilesystemNotReady);
+    MetadataCandidateSet malformed_candidates = candidates;
+    malformed_candidates.records[1].design_id_length =
+        static_cast<uint16_t>(kMetadataDesignIdCapacity + 1U);
+    assert(make_face_install_plan(newest, malformed_candidates, &plan) ==
+           FaceInstallPlanError::kMetadataInvalid);
 
     // Commit metadata only after the caller has published and verified the
     // inactive package. The two-copy NVS store advances generation atomically.
