@@ -70,6 +70,8 @@ BootSelectionReason select_boot_face(
             std::memcpy(output->design_id, metadata.design_id,
                         metadata.design_id_length);
             output->design_id[metadata.design_id_length] = '\0';
+            std::memcpy(output->package_sha256, metadata.package_sha256,
+                        kMetadataDigestSize);
             return output->reason;
         }
 
