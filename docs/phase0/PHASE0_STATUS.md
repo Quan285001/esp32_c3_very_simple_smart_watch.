@@ -610,3 +610,13 @@ The C++ raster core now provides caller-owned tile initialization, circular-aper
 - Registered the adapter in the ESP-IDF component build.
 
 **Not yet complete:** `app_main()` still uses the Phase 0 smoke path and does not instantiate this backend or call `select_boot_face()`. A concrete WFS verifier callback, configured partition label/path, stale `.part` cleanup policy, and fallback-face rendering are still outstanding. No CI result is available yet for this increment; do not treat it as build-verified. Hardware mount/persistence remains blocked until the board is available and flash capacity is read with `esptool --chip esp32c3 -p PORT flash-id`.
+
+
+### Follow-up: bounded WFS1 verifier callback
+
+- Added `verify_littlefs_boot_face()`: opens the selected slot read-only, wraps it as a random-access POSIX package source, runs the complete streaming WFS1 envelope + manifest + layout validation pipeline, and closes the descriptor before returning.
+- Uses static caller-owned bounded buffers (no heap allocation and no large app_main stack allocation). The verifier serializes access to its shared workspace.
+- Compares the canonical raw manifest design ID with NVS metadata and independently computes SHA-256 over the **entire package file** before comparing it with `package_sha256`. The WFS1 envelope's payload digest remains separately checked by the package verifier.
+- Registered the verifier source in the ESP-IDF component.
+
+**Verification status:** source inspection only. ESP-IDF compile/link, host tests, and hardware execution have not yet been run for these new files. `app_main()` remains intentionally unwired because the actual LittleFS partition label/table and flash capacity are not yet established; the adapter and verifier are now ready to be connected once those inputs are known. The callback's static workspace adds approximately 28.5 KiB of BSS, which must be included in later target RAM measurements.
