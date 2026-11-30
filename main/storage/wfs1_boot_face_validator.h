@@ -14,6 +14,14 @@ bool verify_littlefs_boot_face(
     const ActiveFaceMetadata& metadata,
     void* context);
 
+// Optional BEGIN identity supplied by the BLE protocol. The package verifier
+// compares these values with the independently verified WFS1 manifest/header.
+struct WfsStagedPackageExpectedIdentity {
+    const char* design_id = nullptr;
+    size_t design_id_length = 0U;
+    const uint8_t* payload_sha256 = nullptr;
+};
+
 // Synchronous verifier callback for a staged package. On success, returns
 // the canonical decoded design ID and full-package SHA-256; generation and
 // slot are assigned later by the install transaction.
