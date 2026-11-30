@@ -239,7 +239,7 @@ jobs:
       - name: Compile and run GC9A01 RGB565 wire serializer tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
-            -Imain/display -Imain/rendering \
+            -Imain -Imain/display -Imain/rendering \
             tests/firmware/rgb565_wire_format_test.cpp \
             -o /tmp/rgb565_wire_format_test
           /tmp/rgb565_wire_format_test
@@ -248,7 +248,7 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
             -fsanitize=address,undefined -fno-omit-frame-pointer \
-            -Imain/display -Imain/rendering \
+            -Imain -Imain/display -Imain/rendering \
             tests/firmware/rgb565_wire_format_test.cpp \
             -o /tmp/rgb565_wire_format_sanitized
           ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
