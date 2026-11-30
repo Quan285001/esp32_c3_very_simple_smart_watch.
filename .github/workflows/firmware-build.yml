@@ -16,6 +16,7 @@ on:
       - "CMakeLists.txt"
       - "main/**"
       - "sdkconfig.defaults"
+      - "partitions.csv"
       - ".github/workflows/firmware-build.yml"
   workflow_dispatch:
 
