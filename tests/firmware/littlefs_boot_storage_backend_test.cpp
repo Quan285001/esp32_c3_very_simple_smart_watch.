@@ -8,7 +8,9 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <string>
+#include <sys/stat.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -162,8 +164,9 @@ int main() {
            BootMetadataStatus::kInvalid);
     assert(backend.mount_filesystem_without_format());
     assert(!g_format_requested);
-    assert(backend.load_active_metadata_candidates(
-               new BootMetadataCandidates{}) == BootMetadataStatus::kEmpty);
+    BootMetadataCandidates empty_candidates{};
+    assert(backend.load_active_metadata_candidates(&empty_candidates) ==
+           BootMetadataStatus::kEmpty);
 
     // Install generation zero in slot A and validate the exact file path.
     MetadataStoreError store_error{};
