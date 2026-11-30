@@ -14,10 +14,29 @@ namespace {
 bool valid_mount_path(const char* path) {
     if (path == nullptr || path[0] != '/' || path[1] == '\0') return false;
     const size_t length = std::strlen(path);
-    if (length >= kFaceSlotPathCapacity - 16U) return false;
-    if (path[length - 1U] == '/') return false;
-    for (size_t i = 0; i < length; ++i) {
-        if (path[i] == '\\' || path[i] == '\n' || path[i] == '\r') return false;
+    if (length >= kFaceSlotPathCapacity - 16U || path[length - 1U] == '/') {
+        return false;
+    }
+
+    // Mount paths are configuration, not user input. Still reject ambiguous
+    // separators and traversal components so generated slot paths stay inside
+    // the intended volume namespace.
+    size_t component_start = 1U;
+    for (size_t i = 1U; i <= length; ++i) {
+        if (i < length &&
+            (path[i] == '\\' || path[i] == '\n' || path[i] == '\r')) {
+            return false;
+        }
+        if (i == length || path[i] == '/') {
+            const size_t component_length = i - component_start;
+            if (component_length == 0U ||
+                (component_length == 1U && path[component_start] == '.') ||
+                (component_length == 2U && path[component_start] == '.' &&
+                 path[component_start + 1U] == '.')) {
+                return false;
+            }
+            component_start = i + 1U;
+        }
     }
     return true;
 }
@@ -46,6 +65,26 @@ bool valid_slot_path(const char* path, bool allow_empty) {
     return false;
 }
 
+bool has_expected_leaf(const char* path, const char* leaf) {
+    const size_t path_length = std::strlen(path);
+    const size_t leaf_length = std::strlen(leaf);
+    return path_length > leaf_length &&
+        path[path_length - leaf_length - 1U] == '/' &&
+        std::memcmp(path + path_length - leaf_length, leaf, leaf_length) == 0;
+}
+
+bool same_parent_directory(const char* first, const char* second) {
+    const char* first_separator = std::strrchr(first, '/');
+    const char* second_separator = std::strrchr(second, '/');
+    if (first_separator == nullptr || second_separator == nullptr) return false;
+    const size_t first_parent_length =
+        static_cast<size_t>(first_separator - first);
+    const size_t second_parent_length =
+        static_cast<size_t>(second_separator - second);
+    return first_parent_length == second_parent_length &&
+        std::memcmp(first, second, first_parent_length) == 0;
+}
+
 bool valid_resolved_paths(const FaceSlotPaths& paths) {
     if (paths.target_slot > 1U ||
         !valid_slot_path(paths.inactive_path, false) ||
@@ -53,10 +92,20 @@ bool valid_resolved_paths(const FaceSlotPaths& paths) {
         !valid_slot_path(paths.active_path, true)) {
         return false;
     }
-    if (std::strcmp(paths.inactive_path, paths.staging_path) == 0 ||
-        (paths.active_path[0] != '\0' &&
-         (std::strcmp(paths.active_path, paths.inactive_path) == 0 ||
-          std::strcmp(paths.active_path, paths.staging_path) == 0))) {
+
+    const bool target_a = paths.target_slot == 0U;
+    const char* inactive_leaf = target_a ? "A.wfs" : "B.wfs";
+    const char* staging_leaf = target_a ? "A.part" : "B.part";
+    const char* active_leaf = target_a ? "B.wfs" : "A.wfs";
+    if (!has_expected_leaf(paths.inactive_path, inactive_leaf) ||
+        !has_expected_leaf(paths.staging_path, staging_leaf) ||
+        !same_parent_directory(paths.inactive_path, paths.staging_path)) {
+        return false;
+    }
+
+    if (paths.active_path[0] != '\0' &&
+        (!has_expected_leaf(paths.active_path, active_leaf) ||
+         !same_parent_directory(paths.active_path, paths.inactive_path))) {
         return false;
     }
     return true;
