@@ -5,7 +5,7 @@
 #include <cstring>
 
 #include "cJSON.h"
-#include "esp_system.h"
+#include "esp_random.h"
 
 namespace watch::transport {
 namespace {
