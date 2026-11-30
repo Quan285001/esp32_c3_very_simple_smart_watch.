@@ -651,3 +651,31 @@ The C++ raster core now provides caller-owned tile initialization, circular-aper
 - When either setting is empty, custom-face selection remains disabled. The startup path reads the ordered metadata candidates for diagnostics only; it does not mount LittleFS or infer a storage location.
 - The selected face is currently logged, not rendered. Built-in fallback rendering, custom face activation, runtime ownership and BLE/display startup are not implemented by this slice. The temporary Phase 0 task suspend remains.
 - CI must compile both the default (empty configuration) path and, ideally, a configured compile variant before this integration is marked build-verified. Physical partition/mount testing still requires verified flash capacity and a real board.
+
+### 2026-11-30 — boot storage tests, install commit planning, staging recovery and browser R1 preview
+
+**SOURCE IMPLEMENTED / HOST TESTS PASS AT COMMIT 01f2276 / ESP-IDF BUILD PASS AT COMMIT ee425b4 / CONFIGURED LITTLEFS LINK BUILD ADDED AND PENDING / HARDWARE BLOCKED.**
+
+#### Storage and boot
+
+- Added `littlefs_boot_storage_backend_test.cpp` to the firmware host-test workflow. It exercises invalid configuration, no-format mount behavior, empty metadata, valid slot A, missing file, non-regular path rejection, newest-package invalidation and fallback to the previous valid generation. The test uses host stubs and temporary files; it does not prove physical LittleFS behavior.
+- Hardened face staging path validation. A caller cannot alter a resolved slot-B path to point at slot A, redirect staging outside the expected directory, or use ambiguous/traversal mount path components.
+- Added `recover_stale_face_staging_files()`. It removes only `A.part` and `B.part`, is idempotent, and preserves both published `.wfs` slots. `app_main()` invokes it only after LittleFS has mounted successfully and boot selection has completed. Transfers are currently non-resumable; this policy must be revisited before resumable transfer is introduced.
+- Added `FaceInstallPlan` and `commit_published_face_metadata()`. The plan protects the face actually selected at boot, including an older generation selected after rollback, while advancing NVS generation from the newest valid metadata record. It refuses uncertain I/O boot states, binds `kCustomFaceReady` to the newest record and `kPreviousGenerationReady` to the previous record, re-reads metadata before commit, and rejects stale plans.
+- Metadata commit is deliberately separate from package publication: caller must first complete staging, package verification and inactive-slot publication, then commit NVS metadata. If NVS commit/readback reports an error after publication, the package is not deleted; the result is treated as uncertain because the new NVS copy may nevertheless have reached flash. Next boot resolves the authoritative state using the dual-copy metadata and package verifier.
+- The face install plan/commit host test covers first install, normal install, rollback-slot preservation, invalid/mismatched boot state, malformed metadata, stale plan rejection, successful NVS generation advance and a simulated NVS commit failure that nevertheless persists the new record.
+
+#### RAM and build verification
+
+- `BootVerifierStorage` now has a compile-time `sizeof` assertion against `kWfsV1MaximumPackageVerifyWorkspaceBytes` (28,480 bytes). This is the bounded static workspace; it excludes the atomic guard, other globals, task stacks and transient call frames.
+- `firmware-build.yml` now runs `idf.py size-components` and includes a second build with explicit CI-only LittleFS partition-label/mount-path values. The default firmware configuration remains empty and does not guess the actual partition label, mount path, flash size or layout.
+- The default build previously succeeded but its empty Kconfig values could allow link-time dead stripping of the optional LittleFS boot path. The configured build was added specifically to force that branch into the linked firmware; do not treat the configured link as verified until its workflow run passes.
+- The build's current default partition table reports a 1 MiB smallest app partition and the generated app binary is 0x379a0 bytes (78% free in that app partition). The CI environment is configured for 2 MiB flash; this is not evidence of the physical board's flash capacity. Run `esptool --chip esp32c3 -p PORT flash-id` before finalizing the real partition layout.
+- Runtime stack high-water measurement remains hardware-only. The existing `app_main` logging is retained for that future measurement; no claim of measured stack headroom is made here.
+
+#### Browser R1 rendering
+
+- Added a deterministic JavaScript R1 RGB565 framebuffer renderer in `web/rendering-r1-preview.js`, covering the same filled rectangle, filled circle, WFS Mono 5x7 text, aperture clipping, z-order, color conversion and little-endian serialization rules as the C++ renderer.
+- The browser renderer's golden framebuffer SHA-256 matches the native and Emscripten/WASM golden hash: `5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777`.
+- Integrated the framebuffer preview into the legacy object-editor canvas only when `WfsDeviceCompatibility.validateR1Design()` accepts the complete design. Transparent hit targets preserve selection/drag/resize interactions. Unsupported designs continue through the existing preview path rather than being approximated by R1.
+- **Important remaining product integration gap:** the active 32-template Template Studio still renders its gallery/customizer through the independent 480×480 template renderer in `web/template-studio.js`. Many templates export raster image assets and use effects/dynamic objects that are explicitly outside the current R1 feature matrix. The new R1 framebuffer is therefore not yet the renderer for the active Template Studio preview, and the current R1 subset cannot reproduce all 32 templates on firmware. This is a renderer-scope decision, not a small wiring omission; see the next design discussion before expanding it.
