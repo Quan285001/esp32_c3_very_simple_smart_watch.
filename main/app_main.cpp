@@ -2,6 +2,7 @@
 
 #include <inttypes.h>
 #include <cstdio>
+#include <cstring>
 
 #include "board_config.h"
 #include "display/gc9a01_display.h"
@@ -234,6 +235,8 @@ bool render_selected_face(
         std::memcpy(value.design_id, selection.design_id,
                     selection.design_id_length);
         value.design_id[selection.design_id_length] = '\0';
+        std::memcpy(value.package_sha256, selection.package_sha256,
+                    sizeof(value.package_sha256));
         return value;
     }();
 
