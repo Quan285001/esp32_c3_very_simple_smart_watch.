@@ -103,7 +103,9 @@ FaceInstallPlanError make_face_install_plan(
     }
 
     output->next_generation = newest.generation + 1U;
-    // When boot fell back because no custom package was usable, there is no\n    // active slot to protect. Match the first-install path resolver and target\n    // slot A; preserve the newest metadata generation for monotonic commits.\n    output->target_slot = boot_selection.source == BootFaceSource::kBuiltInFallback\n        ? 0U : static_cast<uint8_t>(1U - protected_slot);
+    // When boot fell back because no custom package was usable, there is no
+    // active slot to protect. Match the first-install path resolver and target
+    // slot A; preserve the newest metadata generation for monotonic commits.\n    output->target_slot = boot_selection.source == BootFaceSource::kBuiltInFallback\n        ? 0U : static_cast<uint8_t>(1U - protected_slot);
     return FaceInstallPlanError::kOk;
 }
 
