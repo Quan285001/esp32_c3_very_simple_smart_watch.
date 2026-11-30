@@ -4,6 +4,8 @@
 #include "esp_err.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_ops.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "rendering_core.h"
 
 #include <cstddef>
@@ -43,10 +45,15 @@ public:
 
 private:
     esp_err_t cleanup_after_failure(esp_err_t cause);
+    static bool on_color_transfer_done(
+        esp_lcd_panel_io_handle_t panel_io,
+        esp_lcd_panel_io_event_data_t* event_data,
+        void* user_context);
 
     esp_lcd_panel_io_handle_t io_ = nullptr;
     esp_lcd_panel_handle_t panel_ = nullptr;
     bool spi_bus_owned_ = false;
+    SemaphoreHandle_t transfer_done_ = nullptr;
     alignas(4) uint8_t transfer_buffer_[kGc9a01TransferBufferBytes]{};
 };
 
