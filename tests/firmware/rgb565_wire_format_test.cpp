@@ -71,7 +71,7 @@ int main() {
                    short_stride, output.data(), output.size()) ==
                Rgb565SerializationError::kInvalidStride);
         const TileView overflowing_stride{
-            pixels.data(), 0U, 0U, 1U, 2U,
+            pixels.data(), 0U, 0U, 2U, 2U,
             std::numeric_limits<size_t>::max()};
         assert(serialize_rgb565_tile_msb_first(
                    overflowing_stride, output.data(), output.size()) ==
