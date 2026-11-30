@@ -3,6 +3,7 @@
 #include <inttypes.h>
 
 #include "board_config.h"
+#include "runtime/runtime_coordinator.h"
 #include "storage/boot_storage_coordinator.h"
 #include "storage/face_package_stager.h"
 #include "storage/littlefs_boot_storage_backend.h"
@@ -22,13 +23,14 @@ constexpr char kTag[] = "watch_boot";
 
 // Lives for the lifetime of app_main and owns the opened NVS namespace handle.
 watch::storage::NvsMetadataSession g_nvs_metadata_session;
+watch::runtime::RuntimeCoordinator g_runtime_coordinator;
 
 static_assert(sizeof(void*) == 4, "ESP32-C3 target must use 32-bit pointers");
 static_assert(
     watch::wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes == 28480,
     "WFS v1 streaming workspace budget changed; review target memory impact");
 
-void initialize_active_face_metadata() {
+bool initialize_active_face_metadata() {
     using namespace watch::storage;
 
     const NvsMetadataSessionError begin_result =
@@ -44,7 +46,7 @@ void initialize_active_face_metadata() {
                 "NVS metadata session could not start: %s",
                 nvs_metadata_session_error_name(begin_result));
         }
-        return;
+        return false;
     }
 
 #if defined(CONFIG_WATCH_LITTLEFS_PARTITION_LABEL) && \
@@ -59,7 +61,7 @@ void initialize_active_face_metadata() {
             nullptr);
         if (!backend.is_configured()) {
             ESP_LOGE(kTag, "LittleFS boot backend configuration is invalid.");
-            return;
+            return false;
         }
 
         BootFaceSelection selection{};
@@ -88,7 +90,7 @@ void initialize_active_face_metadata() {
                 (selection.source == BootFaceSource::kCustomSlotB ? 'B' : '-'),
             static_cast<int>(selection.design_id_length),
             selection.design_id);
-        return;
+        return selection.filesystem_ready;
     }
 #endif
 
@@ -106,16 +108,16 @@ void initialize_active_face_metadata() {
             "Active-face metadata candidates failed: session=%s store=%s",
             nvs_metadata_session_error_name(result),
             metadata_store_error_name(store_error));
-        return;
+        return false;
     }
 
     if (candidates.state == MetadataLoadState::kEmpty) {
         ESP_LOGI(kTag, "No active-face metadata record exists yet.");
-        return;
+        return false;
     }
     if (candidates.count == 0U || candidates.count > 2U) {
         ESP_LOGE(kTag, "Active-face metadata candidate set is invalid.");
-        return;
+        return false;
     }
 
     const ActiveFaceMetadata& newest = candidates.records[0];
@@ -128,6 +130,9 @@ void initialize_active_face_metadata() {
         newest.active_slot == 0U ? 'A' : 'B',
         static_cast<int>(newest.design_id_length),
         newest.design_id);
+    // NVS is readable, but without a verified LittleFS partition custom-face
+    // selection and transfer remain disabled for this boot.
+    return false;
 }
 
 void log_memory_snapshot(const char* checkpoint) {
@@ -156,6 +161,14 @@ void log_memory_snapshot(const char* checkpoint) {
 extern "C" void app_main(void) {
     esp_chip_info_t chip_info{};
     esp_chip_info(&chip_info);
+
+    const watch::runtime::RuntimeError begin_result =
+        g_runtime_coordinator.begin_boot();
+    if (begin_result != watch::runtime::RuntimeError::kOk) {
+        ESP_LOGE(kTag, "Runtime coordinator could not begin: %s",
+                 watch::runtime::runtime_error_name(begin_result));
+        return;
+    }
 
     ESP_LOGI(
         kTag,
@@ -196,6 +209,14 @@ extern "C" void app_main(void) {
     // disabled; application startup remains owned by ESP-IDF app_main().
     initArduino();
 
+    const watch::runtime::RuntimeError platform_result =
+        g_runtime_coordinator.mark_platform_ready();
+    if (platform_result != watch::runtime::RuntimeError::kOk) {
+        ESP_LOGE(kTag, "Runtime platform transition failed: %s",
+                 watch::runtime::runtime_error_name(platform_result));
+        return;
+    }
+
     // M1: memory after Arduino core initialization.
     log_memory_snapshot("M1_AFTER_ARDUINO");
 
@@ -211,8 +232,39 @@ extern "C" void app_main(void) {
     // validates both metadata candidates and the referenced WFS1 package;
     // otherwise it reports metadata only and leaves custom-face selection off.
     // No metadata is created, modified, or repaired during boot.
-    initialize_active_face_metadata();
+    const bool storage_ready = initialize_active_face_metadata();
+    const watch::runtime::RuntimeError storage_result =
+        g_runtime_coordinator.mark_storage_result(storage_ready);
+    if (storage_result != watch::runtime::RuntimeError::kOk) {
+        ESP_LOGE(kTag, "Runtime storage transition failed: %s",
+                 watch::runtime::runtime_error_name(storage_result));
+        return;
+    }
     log_memory_snapshot("M2_AFTER_NVS_METADATA_LOAD");
+
+    // No GC9A01 adapter is registered in this build yet. Report that fact to
+    // the coordinator instead of pretending the display was initialized.
+    const watch::runtime::RuntimeError display_result =
+        g_runtime_coordinator.mark_display_result(false);
+    if (display_result != watch::runtime::RuntimeError::kOk) {
+        ESP_LOGE(kTag, "Runtime display transition failed: %s",
+                 watch::runtime::runtime_error_name(display_result));
+        return;
+    }
+    const watch::runtime::RuntimeError running_result =
+        g_runtime_coordinator.enter_running();
+    if (running_result != watch::runtime::RuntimeError::kOk) {
+        ESP_LOGE(kTag, "Runtime running transition failed: %s",
+                 watch::runtime::runtime_error_name(running_result));
+        return;
+    }
+    ESP_LOGW(
+        kTag,
+        "Runtime state=%s storage=%s display=%s ble=%s; GC9A01 adapter is not integrated.",
+        watch::runtime::runtime_state_name(g_runtime_coordinator.state()),
+        g_runtime_coordinator.storage_ready() ? "ready" : "degraded",
+        g_runtime_coordinator.display_ready() ? "ready" : "unavailable",
+        g_runtime_coordinator.ble_should_be_enabled() ? "on" : "off");
 
     // Future BLE integration note for the pinned Arduino-ESP32 3.1.2:
     // when CONFIG_BT_ENABLED is set, its weak btInUse() implementation returns
