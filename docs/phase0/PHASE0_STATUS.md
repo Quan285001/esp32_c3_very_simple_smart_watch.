@@ -750,3 +750,12 @@ The current firmware is suitable for the Phase 0 MCU/boot smoke test only after 
 - Reuses the existing bounded static verifier workspace and serialization guard; no duplicate 28,480-byte workspace is introduced.
 - Generation and slot are deliberately not taken from the package. The install transaction assigns them from the boot-selected state and rechecked NVS metadata.
 - Host regression run 46380782911 PASS, including successful install orchestration, target-slot mismatch rejection, verifier rejection without publication/NVS mutation, and metadata-commit failure after publication without aborting the published package. The fallback-with-no-valid-custom-face plan now targets slot A, matching the first-install path resolver. ESP-IDF build run 46379669927 PASS for the staged WFS verifier. Build run 46380467217 has passed the default build and is still building the configured LittleFS variant. BLE integration and physical LittleFS verification remain open.
+
+
+## 2026-11-30 — WFS VERIFY/APPLY transaction boundary
+
+- FacePackageStager now exposes verify_staged() and publish_verified() as separate phases. The staging file remains unpublished after VERIFY; APPLY performs the inactive-slot rename.
+- FaceInstallCoordinator exposes verify() and apply(); finish() remains as a convenience wrapper for callers that do not need protocol-level separation.
+- The host test now asserts that NVS metadata remains at generation 7 after VERIFY and advances only after APPLY. The fake stager covers both phases; host CI run 46381631233 passed the complete suite.
+- ESP-IDF build run 46381536289 is validating the same two-phase code; final completion has not yet been checked.
+- Added WFS_BLE_PROTOCOL.md from the Web Studio transport implementation, including exact GATT UUIDs, 16-byte frame header, CRC16, message IDs, capability fields, DATA ACK layout and retry behavior. This is a compatibility specification, not a claim of BLE implementation or hardware validation.
