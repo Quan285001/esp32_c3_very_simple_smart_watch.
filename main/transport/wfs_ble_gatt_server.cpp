@@ -187,7 +187,7 @@ esp_err_t WfsBleGattServer::start(
     if (result != 0) {
         (void)nimble_port_stop();
         nimble_port_deinit();
-        (void)esp_nimble_hci_and_controller_deinit();
+        (void)esp_nimble_hci_deinit();
         vTaskDelete(static_cast<TaskHandle_t>(worker_task_));
         worker_task_ = nullptr;
         vSemaphoreDelete(static_cast<SemaphoreHandle_t>(worker_stopped_));
@@ -208,7 +208,7 @@ esp_err_t WfsBleGattServer::start(
     if (result != ESP_OK) {
         (void)nimble_port_stop();
         nimble_port_deinit();
-        (void)esp_nimble_hci_and_controller_deinit();
+        (void)esp_nimble_hci_deinit();
         vTaskDelete(static_cast<TaskHandle_t>(worker_task_));
         worker_task_ = nullptr;
         vSemaphoreDelete(static_cast<SemaphoreHandle_t>(worker_stopped_));
@@ -255,7 +255,7 @@ esp_err_t WfsBleGattServer::stop() {
 
     const esp_err_t stop_result = nimble_port_stop();
     nimble_port_deinit();
-    const esp_err_t controller_result = esp_nimble_hci_and_controller_deinit();
+    const esp_err_t controller_result = esp_nimble_hci_deinit();
 
     if (request_queue_ != nullptr) {
         vQueueDelete(static_cast<QueueHandle_t>(request_queue_));
