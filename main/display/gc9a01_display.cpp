@@ -167,6 +167,64 @@ esp_err_t Gc9a01Display::write_tile(const rendering::TileView& tile) {
         transfer_buffer_);
 }
 
+esp_err_t Gc9a01Display::render_scene(
+    const rendering::RenderSceneView& scene) {
+    if (panel_ == nullptr) return ESP_ERR_INVALID_STATE;
+
+    // A 240x240 scene is rendered as 8x8 tiles. The 2 KiB render workspace
+    // and 2 KiB DMA serialization workspace are owned by this driver object.
+    for (uint16_t y = 0U; y < board::display::kHeight;
+         y = static_cast<uint16_t>(y + kGc9a01TileHeight)) {
+        for (uint16_t x = 0U; x < board::display::kWidth;
+             x = static_cast<uint16_t>(x + kGc9a01TileWidth)) {
+            const uint16_t remaining_width =
+                static_cast<uint16_t>(board::display::kWidth - x);
+            const uint16_t remaining_height =
+                static_cast<uint16_t>(board::display::kHeight - y);
+            const uint16_t tile_width =
+                remaining_width < kGc9a01TileWidth
+                    ? remaining_width
+                    : kGc9a01TileWidth;
+            const uint16_t tile_height =
+                remaining_height < kGc9a01TileHeight
+                    ? remaining_height
+                    : kGc9a01TileHeight;
+
+            const rendering::TileView tile{
+                render_buffer_,
+                x,
+                y,
+                tile_width,
+                tile_height,
+                kGc9a01TileWidth,
+            };
+            const rendering::RenderError render_result =
+                rendering::render_scene_tile(tile, scene);
+            if (render_result != rendering::RenderError::kOk) {
+                ESP_LOGE(
+                    kTag,
+                    "Scene render failed at tile (%u,%u): %s",
+                    static_cast<unsigned>(x),
+                    static_cast<unsigned>(y),
+                    rendering::render_error_name(render_result));
+                return ESP_ERR_INVALID_ARG;
+            }
+
+            const esp_err_t transfer_result = write_tile(tile);
+            if (transfer_result != ESP_OK) {
+                ESP_LOGE(
+                    kTag,
+                    "Tile transfer failed at (%u,%u): %s",
+                    static_cast<unsigned>(x),
+                    static_cast<unsigned>(y),
+                    esp_err_to_name(transfer_result));
+                return transfer_result;
+            }
+        }
+    }
+    return ESP_OK;
+}
+
 esp_err_t Gc9a01Display::end() {
     esp_err_t first_error = ESP_OK;
 
