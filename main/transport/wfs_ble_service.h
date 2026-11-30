@@ -11,7 +11,11 @@ namespace watch::transport {
 // Construction is inert: Bluetooth remains off until start() is called.
 class WfsBleService {
 public:
-    WfsBleService(WfsFaceInstallStorage* storage, bool display_ready);
+    WfsBleService(
+        WfsFaceInstallStorage* storage,
+        bool display_ready,
+        WfsFaceAppliedCallback face_applied = nullptr,
+        void* face_applied_context = nullptr);
     WfsBleService(const WfsBleService&) = delete;
     WfsBleService& operator=(const WfsBleService&) = delete;
 

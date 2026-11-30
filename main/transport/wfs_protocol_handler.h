@@ -12,12 +12,17 @@ namespace watch::transport {
 
 // Stateful WFS v1 command dispatcher. It is called only by the GATT worker
 // task; storage verification therefore never executes inside NimBLE callbacks.
+using WfsFaceAppliedCallback = bool (*)(
+    const storage::BootFaceSelection& selection, void* context);
+
 class WfsProtocolHandler {
 public:
     WfsProtocolHandler(
         WfsFaceInstallStorage* storage,
         bool display_ready,
-        bool wifi_connected = false);
+        bool wifi_connected = false,
+        WfsFaceAppliedCallback face_applied = nullptr,
+        void* face_applied_context = nullptr);
 
     WfsProtocolHandler(const WfsProtocolHandler&) = delete;
     WfsProtocolHandler& operator=(const WfsProtocolHandler&) = delete;
@@ -52,6 +57,8 @@ private:
     uint16_t transmit_sequence_ = 0U;
     bool display_ready_ = false;
     bool wifi_connected_ = false;
+    WfsFaceAppliedCallback face_applied_ = nullptr;
+    void* face_applied_context_ = nullptr;
 
     bool send_json(
         uint8_t message_type,

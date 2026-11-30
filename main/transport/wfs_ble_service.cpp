@@ -3,8 +3,13 @@
 namespace watch::transport {
 
 WfsBleService::WfsBleService(
-    WfsFaceInstallStorage* storage, bool display_ready)
-    : protocol_(storage, display_ready, false) {}
+    WfsFaceInstallStorage* storage,
+    bool display_ready,
+    WfsFaceAppliedCallback face_applied,
+    void* face_applied_context)
+    : protocol_(
+          storage, display_ready, false,
+          face_applied, face_applied_context) {}
 
 esp_err_t WfsBleService::start() {
     return gatt_.start(WfsProtocolHandler::request_handler, &protocol_);

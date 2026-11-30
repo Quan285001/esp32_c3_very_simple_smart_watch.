@@ -111,10 +111,16 @@ void WfsProtocolHandler::abort_incomplete_transfer() {
 }
 
 WfsProtocolHandler::WfsProtocolHandler(
-    WfsFaceInstallStorage* storage, bool display_ready, bool wifi_connected)
+    WfsFaceInstallStorage* storage,
+    bool display_ready,
+    bool wifi_connected,
+    WfsFaceAppliedCallback face_applied,
+    void* face_applied_context)
     : storage_(storage),
       display_ready_(display_ready),
-      wifi_connected_(wifi_connected) {}
+      wifi_connected_(wifi_connected),
+      face_applied_(face_applied),
+      face_applied_context_(face_applied_context) {}
 
 bool WfsProtocolHandler::request_handler(
     WfsBleChannel request_channel,
@@ -471,6 +477,13 @@ bool WfsProtocolHandler::handle(
             static_cast<uint8_t>(WfsMessageType::kVerify)
                 ? transfer_.verify() : transfer_.apply();
         const bool success = result == WfsTransferSessionError::kOk;
+        bool display_updated = false;
+        if (success &&
+            frame.type == static_cast<uint8_t>(WfsMessageType::kApply) &&
+            storage_ != nullptr && face_applied_ != nullptr) {
+            display_updated = face_applied_(
+                storage_->active_selection(), face_applied_context_);
+        }
         cJSON* reply = cJSON_CreateObject();
         if (reply == nullptr || !add_bool(reply, "ok", success)) {
             cJSON_Delete(reply);
@@ -483,7 +496,8 @@ bool WfsProtocolHandler::handle(
                 return false;
             }
         } else if (success) {
-            if (!add_string(reply, "designId", transfer_.design_id())) {
+            if (!add_string(reply, "designId", transfer_.design_id()) ||
+                !add_bool(reply, "displayUpdated", display_updated)) {
                 cJSON_Delete(reply);
                 return false;
             }
