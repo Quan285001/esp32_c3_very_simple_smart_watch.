@@ -94,6 +94,54 @@ BootFaceSelection make_custom_selection(uint32_t generation, uint8_t slot,
     }
     return selection;
 }
+
+class FakeStager final : public FacePackageInstallPort {
+public:
+    FacePackageStagerError begin(const FaceSlotPaths&, uint64_t) override {
+        if (receiving) return FacePackageStagerError::kInvalidState;
+        receiving = true;
+        published = false;
+        return FacePackageStagerError::kOk;
+    }
+    FacePackageStagerError write_chunk(
+        uint64_t, const uint8_t*, size_t) override {
+        return receiving ? FacePackageStagerError::kOk
+                         : FacePackageStagerError::kInvalidState;
+    }
+    FacePackageStagerError verify_and_publish(
+        FacePackageVerifyCallback verify, void* context) override {
+        if (!receiving || verify == nullptr) {
+            return FacePackageStagerError::kInvalidState;
+        }
+        const wfs::v1::PackageSource source{};
+        if (!verify(source, context)) {
+            receiving = false;
+            return FacePackageStagerError::kVerifyFailed;
+        }
+        receiving = false;
+        published = true;
+        return FacePackageStagerError::kOk;
+    }
+    void abort() override {
+        receiving = false;
+        aborted = true;
+    }
+    bool is_receiving() const override { return receiving; }
+
+    bool receiving = false;
+    bool published = false;
+    bool aborted = false;
+};
+
+bool verify_fake_package(
+    const wfs::v1::PackageSource&,
+    ActiveFaceMetadata* output,
+    void*) {
+    if (output == nullptr) return false;
+    *output = make_metadata(0U, 0U, "coordinated-face", 0x70U);
+    return true;
+}
+
 }  // namespace
 
 extern "C" esp_err_t nvs_flash_init(void) { return ESP_OK; }
