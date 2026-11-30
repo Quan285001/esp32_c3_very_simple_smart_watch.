@@ -388,6 +388,7 @@ Các quy tắc trên là protocol contract/planning; chưa chứng minh BLE runt
 
 - Ngân sách scratch tối đa của WFS streaming được tính tại compile-time là 28.480 bytes theo ABI ESP32-C3 (32-bit pointer): manifest 8.192 + layout 16.384 + I/O 512 + asset/object records 3.392 bytes. Đây là tổng dung lượng mảng caller-owned tính từ sizeof và được khóa bằng static_assert, **không phải số RAM đã đo khi chạy**. Không gồm backing package/source, descriptor, view descriptor hoặc task stack.
 - GC9A01 driver giữ 2 KiB render tile + 2 KiB DMA wire buffer (4 KiB static object workspace), thay vì framebuffer 115.200 byte; DMA completion callback ngăn tái sử dụng buffer trước khi SPI hoàn tất.
+- Active WFS scene path bổ sung tối đa 8 KiB static projection records, ngoài verifier workspace 28.480 byte. CI build run `46376316564` ghi nhận `libmain.a` đóng góp 39.309 byte DRAM (35.136 `.data` + 4.173 `.bss`); app binary `0x5FFE0` byte, còn `0xA0020` byte trong factory partition 1 MiB. Đây là số build CI, chưa phải heap/runtime measurement trên board.
 
 - Ưu tiên tile/scanline rendering, không dùng full framebuffer 240×240 mặc định nếu chưa có benchmark chứng minh phù hợp.
 
