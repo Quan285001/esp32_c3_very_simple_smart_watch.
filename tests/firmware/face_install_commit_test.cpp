@@ -45,6 +45,25 @@ ActiveFaceMetadata make_metadata(uint32_t generation, uint8_t slot,
     }
     return value;
 }
+bool seed_session_to_generation_7(
+    NvsMetadataSession& session,
+    MetadataStoreError* store_error) {
+    for (uint32_t generation = 0U; generation <= 7U; ++generation) {
+        const bool newest = generation == 7U;
+        const bool previous = generation == 6U;
+        const char* id = newest ? "newest" :
+            (previous ? "rollback" : "intermediate");
+        const uint8_t slot = (generation & 1U) == 0U ? 1U : 0U;
+        const ActiveFaceMetadata record =
+            make_metadata(generation, slot, id,
+                          static_cast<uint8_t>(0x10U + generation));
+        if (session.save(&record, store_error) !=
+            NvsMetadataSessionError::kOk) {
+            return false;
+        }
+    }
+    return true;
+}
 MetadataCandidateSet make_candidates() {
     MetadataCandidateSet set{};
     set.state = MetadataLoadState::kFound;
@@ -171,8 +190,7 @@ int main() {
     NvsMetadataSession session;
     assert(session.begin() == NvsMetadataSessionError::kOk);
     MetadataStoreError store_error{};
-    const ActiveFaceMetadata base = make_metadata(7U, 0U, "newest", 0x20U);
-    assert(session.save(&base, &store_error) == NvsMetadataSessionError::kOk);
+    assert(seed_session_to_generation_7(session, &store_error));
     assert(make_face_install_plan(newest, candidates, &plan) ==
            FaceInstallPlanError::kOk);
     const ActiveFaceMetadata verified = make_metadata(0U, 0U, "fresh-face", 0x60U);
@@ -196,8 +214,7 @@ int main() {
     reset_fake();
     NvsMetadataSession uncertain_session;
     assert(uncertain_session.begin() == NvsMetadataSessionError::kOk);
-    assert(uncertain_session.save(&base, &store_error) ==
-           NvsMetadataSessionError::kOk);
+    assert(seed_session_to_generation_7(uncertain_session, &store_error));
     g_fail_commit = true;
     assert(commit_published_face_metadata(
                &uncertain_session, plan, verified, &commit) ==
