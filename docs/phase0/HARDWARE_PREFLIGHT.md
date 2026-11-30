@@ -59,11 +59,14 @@ Only after flash capacity is recorded and the build's partition configuration is
    - ESP32-C3 chip model/revision/core count.
    - `M0_BEFORE_ARDUINO` heap snapshot.
    - `M1_AFTER_ARDUINO` heap snapshot.
-   - `Phase 0 framework smoke test reached M1.`
+   - Arduino API smoke test result.
+   - `M2_AFTER_NVS_METADATA_LOAD` heap snapshot.
+   - Runtime coordinator status: expected Phase 0 status is `running_degraded`, with `display=unavailable` and `ble=off` because the GC9A01 and BLE adapters are not integrated yet.
+   - `Phase 0 framework + boot-selection smoke test reached M2.`
 5. Reset the board at least five times and confirm it reaches M1 every time.
 6. Record any boot loops, brownouts, Guru Meditation errors or missing log checkpoints.
 
-The smoke test intentionally does not initialize the display, BLE or filesystem yet.
+The current smoke path performs read-only NVS metadata access and, only when explicit LittleFS Kconfig values are configured, boot face validation and stale staging cleanup. It still does not initialize the GC9A01 display or BLE. Do not interpret the coordinator degraded state as a peripheral failure; those adapters are not present in this build.
 
 ## 5. Acceptance record
 
