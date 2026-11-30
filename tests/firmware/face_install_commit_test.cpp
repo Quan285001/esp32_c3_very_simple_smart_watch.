@@ -100,6 +100,7 @@ public:
     FacePackageStagerError begin(const FaceSlotPaths&, uint64_t) override {
         if (receiving) return FacePackageStagerError::kInvalidState;
         receiving = true;
+        verified = false;
         published = false;
         return FacePackageStagerError::kOk;
     }
@@ -131,6 +132,7 @@ public:
     }
     void abort() override {
         receiving = false;
+        verified = false;
         aborted = true;
     }
     bool is_receiving() const override { return receiving; }
