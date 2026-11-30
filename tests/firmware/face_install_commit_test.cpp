@@ -381,6 +381,28 @@ int main() {
     assert(unchanged.records[0].active_slot == 0U);
     rejected_session.end();
 
+    // If metadata commit fails after publication, the coordinator must report
+    // that the package is already published and must not abort/delete it.
+    reset_fake();
+    NvsMetadataSession post_publish_session;
+    assert(post_publish_session.begin() == NvsMetadataSessionError::kOk);
+    assert(seed_session_to_generation_7(post_publish_session, &store_error));
+    FakeStager post_publish_stager;
+    FaceInstallCoordinator post_publish_coordinator;
+    coordinated = post_publish_coordinator.begin(
+        &post_publish_stager, &post_publish_session, paths, 1024U,
+        newest, candidates);
+    assert(coordinated.error == FaceInstallCoordinatorError::kOk);
+    g_fail_commit = true;
+    coordinated = post_publish_coordinator.finish(verify_fake_package, nullptr);
+    assert(coordinated.error ==
+           FaceInstallCoordinatorError::kMetadataCommitFailed);
+    assert(coordinated.package_published && post_publish_stager.published);
+    assert(!post_publish_stager.aborted);
+    assert(coordinated.commit.store_error == MetadataStoreError::kCommitFailed);
+    g_fail_commit = false;
+    post_publish_session.end();
+
     std::puts("face_install_commit_test: PASS");
     return 0;
 }
