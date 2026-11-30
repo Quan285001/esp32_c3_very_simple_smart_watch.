@@ -200,7 +200,7 @@ int main() {
            FaceInstallPlanError::kOk);
     const ActiveFaceMetadata verified = make_metadata(0U, 0U, "fresh-face", 0x60U);
     FaceInstallCommitResult commit{};
-    assert(commit_published_face_metadata(&session, plan, verified, &commit) ==
+    assert(commit_published_face_metadata(&session, newest, plan, verified, &commit) ==
            FaceInstallCommitError::kOk);
     assert(commit.committed_metadata.generation == 8U);
     assert(commit.committed_metadata.active_slot == 1U);
@@ -222,7 +222,7 @@ int main() {
     assert(seed_session_to_generation_7(uncertain_session, &store_error));
     g_fail_commit = true;
     assert(commit_published_face_metadata(
-               &uncertain_session, plan, verified, &commit) ==
+               &uncertain_session, newest, plan, verified, &commit) ==
            FaceInstallCommitError::kMetadataSessionFailed);
     assert(commit.session_error == NvsMetadataSessionError::kStoreFailed);
     assert(commit.store_error == MetadataStoreError::kCommitFailed);
