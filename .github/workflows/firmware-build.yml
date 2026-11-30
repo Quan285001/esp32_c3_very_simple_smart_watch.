@@ -37,6 +37,12 @@ jobs:
           idf.py set-target esp32c3
           idf.py build
 
+      - name: Report ESP32-C3 component RAM and Flash sizes
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py size-components
+
       - name: Print resolved dependency lock
         shell: bash
         run: |
