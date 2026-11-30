@@ -232,7 +232,7 @@ int main() {
     fallback.reason = BootSelectionReason::kFaceFileInvalid;
     assert(make_face_install_plan(fallback, candidates, &plan) ==
            FaceInstallPlanError::kOk);
-    assert(plan.next_generation == 8U && plan.target_slot == 1U);
+    assert(plan.next_generation == 8U && plan.target_slot == 0U);
 
     fallback.reason = BootSelectionReason::kFaceFileIoError;
     assert(make_face_install_plan(fallback, candidates, &plan) ==
