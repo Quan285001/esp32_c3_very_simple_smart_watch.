@@ -24,6 +24,11 @@ struct BootVerifierStorage {
     uint8_t io[wfs::v1::kWfsV1PackageIoChunkBytes]{};
 };
 
+static_assert(
+    sizeof(BootVerifierStorage) ==
+        wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes,
+    "Boot verifier static workspace must match the documented bounded RAM budget");
+
 BootVerifierStorage g_storage;
 std::atomic_flag g_in_use = ATOMIC_FLAG_INIT;
 
