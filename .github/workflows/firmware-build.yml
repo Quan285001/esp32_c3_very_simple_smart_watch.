@@ -17,6 +17,7 @@ on:
       - "main/**"
       - "sdkconfig.defaults"
       - "partitions.csv"
+      - "dependencies.lock"
       - ".github/workflows/firmware-build.yml"
   workflow_dispatch:
 
