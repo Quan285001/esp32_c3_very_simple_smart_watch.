@@ -113,7 +113,7 @@ public:
         if (!receiving || verify == nullptr) {
             return FacePackageStagerError::kInvalidState;
         }
-        const wfs::v1::PackageSource source{};
+        const watch::wfs::v1::PackageSource source{};
         if (!verify(source, context)) {
             receiving = false;
             return FacePackageStagerError::kVerifyFailed;
@@ -134,7 +134,7 @@ public:
 };
 
 bool verify_fake_package(
-    const wfs::v1::PackageSource&,
+    const watch::wfs::v1::PackageSource&,
     ActiveFaceMetadata* output,
     void*) {
     if (output == nullptr) return false;
@@ -351,6 +351,7 @@ int main() {
            FaceInstallCoordinatorError::kTargetSlotMismatch);
     assert(!mismatch_stager.receiving);
     mismatch_session.end();
-\n    std::puts("face_install_commit_test: PASS");
+
+    std::puts("face_install_commit_test: PASS");
     return 0;
 }
