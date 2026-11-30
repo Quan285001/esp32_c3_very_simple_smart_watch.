@@ -272,6 +272,11 @@ bool render_selected_face(
 #endif
 }
 
+bool render_applied_face(
+    const watch::storage::BootFaceSelection& selection, void*) {
+    return render_selected_face(selection);
+}
+
 void log_memory_snapshot(const char* checkpoint) {
     const size_t free_8bit = heap_caps_get_free_size(MALLOC_CAP_8BIT);
     const size_t largest_8bit = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
@@ -398,7 +403,8 @@ extern "C" void app_main(void) {
         &g_nvs_metadata_session, boot_selection,
         CONFIG_WATCH_LITTLEFS_MOUNT_PATH);
     static watch::transport::WfsBleService g_wfs_service(
-        &g_face_install_storage, display_ready);
+        &g_face_install_storage, display_ready,
+        render_applied_face, nullptr);
     g_wfs_ble_service = &g_wfs_service;
 #endif
     const watch::runtime::RuntimeError display_result =
