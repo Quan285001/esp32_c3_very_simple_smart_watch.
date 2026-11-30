@@ -127,7 +127,7 @@ WfsBleGattServer* WfsBleGattServer::instance_ = nullptr;
 
 esp_err_t WfsBleGattServer::start(
     WfsBleRequestHandler handler, void* context) {
-    if (running_) return ESP_ERR_INVALID_STATE;
+    if (running_.load()) return ESP_ERR_INVALID_STATE;
     if (handler == nullptr || instance_ != nullptr) return ESP_ERR_INVALID_ARG;
 
     handler_ = handler;
@@ -217,20 +217,20 @@ esp_err_t WfsBleGattServer::start(
     }
 
     ble_hs_cfg.sync_cb = on_host_sync;
-    running_ = true;
+    running_.store(true);
     nimble_port_freertos_init(host_task);
     ESP_LOGI(kTag, "NimBLE GATT server initialized; advertising starts after host sync.");
     return ESP_OK;
 }
 
 esp_err_t WfsBleGattServer::stop() {
-    if (!running_) return ESP_ERR_INVALID_STATE;
-    running_ = false;
+    if (!running_.load()) return ESP_ERR_INVALID_STATE;
+    running_.store(false);
 
-    if (connected_) {
-        (void)ble_gap_terminate(connection_handle_, BLE_ERR_REM_USER_CONN_TERM);
-        connected_ = false;
-        connection_handle_ = BLE_HS_CONN_HANDLE_NONE;
+    if (connected_.load()) {
+        (void)ble_gap_terminate(connection_handle_.load(), BLE_ERR_REM_USER_CONN_TERM);
+        connected_.store(false);
+        connection_handle_.store(BLE_HS_CONN_HANDLE_NONE);
     }
     (void)ble_gap_adv_stop();
 
@@ -270,14 +270,14 @@ esp_err_t WfsBleGattServer::stop() {
     handler_ = nullptr;
     context_ = nullptr;
     instance_ = nullptr;
-    negotiated_mtu_ = 23U;
+    negotiated_mtu_.store(23U);
 
     return ESP_OK;
 }
 
-bool WfsBleGattServer::is_running() const { return running_; }
-bool WfsBleGattServer::is_connected() const { return connected_; }
-uint16_t WfsBleGattServer::negotiated_mtu() const { return negotiated_mtu_; }
+bool WfsBleGattServer::is_running() const { return running_.load(); }
+bool WfsBleGattServer::is_connected() const { return connected_.load(); }
+uint16_t WfsBleGattServer::negotiated_mtu() const { return negotiated_mtu_.load(); }
 
 void WfsBleGattServer::host_task(void*) {
     nimble_port_run();
@@ -297,7 +297,7 @@ void WfsBleGattServer::worker_task(void* argument) {
             vTaskSuspend(nullptr);
             continue;
         }
-        if (!self->running_ || self->handler_ == nullptr) continue;
+        if (!self->running_.load() || self->handler_ == nullptr) continue;
 
         size_t response_length = 0U;
         WfsBleChannel response_channel = request.channel;
@@ -334,7 +334,7 @@ int WfsBleGattServer::access_callback(
     ::ble_gatt_access_ctxt* context,
     void*) {
     WfsBleGattServer* self = instance_;
-    if (self == nullptr || !self->running_ || context == nullptr) {
+    if (self == nullptr || !self->running_.load() || context == nullptr) {
         return BLE_ATT_ERR_UNLIKELY;
     }
 
@@ -392,27 +392,27 @@ int WfsBleGattServer::gap_event(::ble_gap_event* event, void*) {
     switch (event->type) {
         case BLE_GAP_EVENT_LINK_ESTAB:
             if (event->connect.status == 0) {
-                self->connected_ = true;
-                self->connection_handle_ = event->connect.conn_handle;
-                self->negotiated_mtu_ = 23U;
+                self->connected_.store(true);
+                self->connection_handle_.store(event->connect.conn_handle);
+                self->negotiated_mtu_.store(23U);
                 ESP_LOGI(kTag, "BLE client connected; handle=%u",
-                         self->connection_handle_);
+                         self->connection_handle_.load());
             } else if (self->running_) {
                 (void)self->start_advertising();
             }
             return 0;
 
         case BLE_GAP_EVENT_DISCONNECT:
-            self->connected_ = false;
-            self->connection_handle_ = BLE_HS_CONN_HANDLE_NONE;
-            self->negotiated_mtu_ = 23U;
+            self->connected_.store(false);
+            self->connection_handle_.store(BLE_HS_CONN_HANDLE_NONE);
+            self->negotiated_mtu_.store(23U);
             ESP_LOGI(kTag, "BLE client disconnected; reason=%d",
                      event->disconnect.reason);
             if (self->running_) (void)self->start_advertising();
             return 0;
 
         case BLE_GAP_EVENT_MTU:
-            self->negotiated_mtu_ = event->mtu.value;
+            self->negotiated_mtu_.store(event->mtu.value);
             ESP_LOGI(kTag, "BLE ATT MTU negotiated: %u",
                      self->negotiated_mtu_);
             return 0;
@@ -424,7 +424,7 @@ int WfsBleGattServer::gap_event(::ble_gap_event* event, void*) {
 
 void WfsBleGattServer::on_host_sync() {
     WfsBleGattServer* self = instance_;
-    if (self == nullptr || !self->running_) return;
+    if (self == nullptr || !self->running_.load()) return;
     const int result = ble_hs_id_infer_auto(0, &own_address_type);
     if (result != 0) {
         ESP_LOGE(kTag, "Could not infer BLE address type: rc=%d", result);
@@ -434,7 +434,7 @@ void WfsBleGattServer::on_host_sync() {
 }
 
 int WfsBleGattServer::start_advertising() {
-    if (!running_ || connected_) return 0;
+    if (!running_.load() || connected_.load()) return 0;
 
     ble_hs_adv_fields fields{};
     fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
