@@ -204,7 +204,7 @@ bool verify_littlefs_boot_face(
             source, manifest_limits, layout_limits,
             wfs::v1::espidf_sha256_range, nullptr,
             &workspace, &verified, &diagnostics) == wfs::v1::PackageVerifyError::kOk &&
-        layout_is_r1_renderable(verified.layout);
+        layout_adapts_to_r1_scene(verified);
 
     uint8_t package_sha256[kMetadataDigestSize]{};
     const bool package_hash_valid = package_valid &&
