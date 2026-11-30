@@ -1,4 +1,5 @@
 #include "face_install_commit.h"
+#include "face_install_coordinator.h"
 #include "nvs_flash.h"
 
 #include <array>
@@ -261,6 +262,47 @@ int main() {
     assert(persisted.records[0].active_slot == 1U);
     uncertain_session.end();
 
-    std::puts("face_install_commit_test: PASS");
+
+    // The coordinator joins staging, verification/publication and the NVS
+    // commit. A successful install must publish first, then advance metadata.
+    reset_fake();
+    NvsMetadataSession coordinated_session;
+    assert(coordinated_session.begin() == NvsMetadataSessionError::kOk);
+    assert(seed_session_to_generation_7(coordinated_session, &store_error));
+    FaceSlotPaths paths{};
+    paths.target_slot = 1U;
+    FakeStager fake_stager;
+    FaceInstallCoordinator coordinator;
+    FaceInstallCoordinatorResult coordinated = coordinator.begin(
+        &fake_stager, &coordinated_session, paths, 1024U, newest, candidates);
+    assert(coordinated.error == FaceInstallCoordinatorError::kOk);
+    assert(coordinator.is_receiving());
+    const uint8_t chunk[] = {0x57U, 0x46U, 0x53U};
+    assert(coordinator.write_chunk(0U, chunk, sizeof(chunk)).error ==
+           FaceInstallCoordinatorError::kOk);
+    coordinated = coordinator.finish(verify_fake_package, nullptr);
+    assert(coordinated.error == FaceInstallCoordinatorError::kOk);
+    assert(coordinated.package_published && fake_stager.published);
+    assert(!coordinator.is_receiving());
+    assert(coordinated.commit.committed_metadata.generation == 8U);
+    assert(coordinated.commit.committed_metadata.active_slot == 1U);
+    coordinated_session.end();
+
+    // The coordinator must reject a path targeting the protected active slot
+    // before it opens the staging writer.
+    reset_fake();
+    NvsMetadataSession mismatch_session;
+    assert(mismatch_session.begin() == NvsMetadataSessionError::kOk);
+    assert(seed_session_to_generation_7(mismatch_session, &store_error));
+    paths.target_slot = 0U;
+    FakeStager mismatch_stager;
+    FaceInstallCoordinator mismatch_coordinator;
+    coordinated = mismatch_coordinator.begin(
+        &mismatch_stager, &mismatch_session, paths, 1024U, newest, candidates);
+    assert(coordinated.error ==
+           FaceInstallCoordinatorError::kTargetSlotMismatch);
+    assert(!mismatch_stager.receiving);
+    mismatch_session.end();
+\n    std::puts("face_install_commit_test: PASS");
     return 0;
 }
