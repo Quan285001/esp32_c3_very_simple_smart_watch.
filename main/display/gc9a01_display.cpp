@@ -79,7 +79,7 @@ esp_err_t Gc9a01Display::begin() {
     };
 
     result = esp_lcd_new_panel_io_spi(
-        reinterpret_cast<esp_lcd_spi_bus_handle_t>(static_cast<std::uintptr_t>(kSpiHost)),
+        static_cast<esp_lcd_spi_bus_handle_t>(kSpiHost),
         &io_config,
         &io_);
     if (result != ESP_OK) {
