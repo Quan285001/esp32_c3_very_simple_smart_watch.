@@ -45,6 +45,8 @@ jobs:
           CONFIG_WATCH_LITTLEFS_PARTITION_LABEL="ci_littlefs"
           CONFIG_WATCH_LITTLEFS_MOUNT_PATH="/littlefs"
           EOF
+          mkdir -p build-configured
+          export SDKCONFIG="$GITHUB_WORKSPACE/build-configured/sdkconfig"
           export SDKCONFIG_DEFAULTS="$GITHUB_WORKSPACE/sdkconfig.defaults;/tmp/sdkconfig-ci-littlefs.defaults"
           idf.py -B build-configured set-target esp32c3
           idf.py -B build-configured build
