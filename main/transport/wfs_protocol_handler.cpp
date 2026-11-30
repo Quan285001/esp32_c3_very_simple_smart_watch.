@@ -100,6 +100,16 @@ bool add_bool(cJSON* object, const char* key, bool value) {
 
 }  // namespace
 
+void WfsProtocolHandler::abort_incomplete_transfer() {
+    if (transfer_.state() == WfsTransferState::kReceiving ||
+        transfer_.state() == WfsTransferState::kVerified) {
+        transfer_.abort();
+    }
+    sequence_guard_.reset();
+    session_id_ = 0U;
+    transmit_sequence_ = 0U;
+}
+
 WfsProtocolHandler::WfsProtocolHandler(
     WfsFaceInstallStorage* storage, bool display_ready, bool wifi_connected)
     : storage_(storage),

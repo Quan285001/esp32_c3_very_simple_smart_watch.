@@ -1,0 +1,25 @@
+#include "wfs_ble_service.h"
+
+namespace watch::transport {
+
+WfsBleService::WfsBleService(
+    WfsFaceInstallStorage* storage, bool display_ready)
+    : protocol_(storage, display_ready, false) {}
+
+esp_err_t WfsBleService::start() {
+    return gatt_.start(WfsProtocolHandler::request_handler, &protocol_);
+}
+
+esp_err_t WfsBleService::stop() {
+    const esp_err_t result = gatt_.stop();
+    if (result == ESP_OK) protocol_.abort_incomplete_transfer();
+    return result;
+}
+
+bool WfsBleService::is_running() const { return gatt_.is_running(); }
+bool WfsBleService::is_connected() const { return gatt_.is_connected(); }
+uint16_t WfsBleService::negotiated_mtu() const {
+    return gatt_.negotiated_mtu();
+}
+
+}  // namespace watch::transport

@@ -21,6 +21,7 @@ idf_component_register(
         "transport/wfs_face_install_storage.cpp"
         "transport/wfs_ble_gatt_server.cpp"
         "transport/wfs_protocol_handler.cpp"
+        "transport/wfs_ble_service.cpp"
         "wfs/wfs1_package_source.cpp"
         "wfs/wfs1_posix_package_source.cpp"
         "wfs/wfs1_posix_package_writer.cpp"

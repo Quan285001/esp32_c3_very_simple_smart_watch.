@@ -22,6 +22,9 @@ public:
     WfsProtocolHandler(const WfsProtocolHandler&) = delete;
     WfsProtocolHandler& operator=(const WfsProtocolHandler&) = delete;
 
+    // Called after the GATT host has stopped; removes only an unfinished staging transaction.
+    void abort_incomplete_transfer();
+
     bool handle(
         WfsBleChannel request_channel,
         const uint8_t* request,
