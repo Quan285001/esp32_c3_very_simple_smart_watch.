@@ -409,7 +409,7 @@ Các quy tắc trên là protocol contract/planning; chưa chứng minh BLE runt
 - GC9A01 RGB565 wire serializer: host test + ASan/UBSan PASS.
 - WFS layout-to-R1 adapter, boot-selection digest propagation and existing storage/rendering suites: host regression + ASan/UBSan PASS (run `46376353738`).
 - Partition-table firmware build: ESP-IDF 5.3.2 CI PASS cho cấu hình đã chạy.
-- GC9A01 adapter + app_main diagnostic integration: default ESP-IDF 5.3.2 build/link PASS (run `46374955797`). Active WFS scene-loader source is implemented; default ESP-IDF build run `46376316564` passed its first build step, configured LittleFS variant still in progress. Host regression run `46376353738` PASS; chưa có hardware visual test.
+- GC9A01 adapter + app_main active WFS scene-loader integration: default and configured-LittleFS ESP-IDF 5.3.2 builds PASS (run `46376316564`). Host regression run `46376353738` PASS; chưa có hardware visual test.
 - LittleFS mount/provisioning, panel orientation/color/inversion và power policy: BLOCKED/NOT TESTED trên board.
 
 ### Phân loại bằng chứng
