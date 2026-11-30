@@ -369,3 +369,10 @@ Failure boundaries are deliberate:
 - The coordinator does not own the NVS session or stager and requires serialized calls. It is not yet wired to BLE, the runtime coordinator, or app_main().
 
 The host workflow now compiles the coordinator into the face-install test target with strict warnings and ASan/UBSan. Workflow run 46379236107 passed the complete host regression suite, including the new coordinator happy-path and target-slot mismatch tests. Firmware workflow run 46378699474 passed both default and configured-LittleFS build steps; the complete workflow passed, including the component size report. The image is 0x5FFE0 bytes with 0xA0020 bytes (63%) free in the 1 MiB factory partition; libmain.a contributes 39,309 bytes DRAM (.data 35,136, .bss 4,173). No target flash, LittleFS format, physical storage I/O, or BLE transfer test was performed.
+
+
+## 2026-11-30 — staged WFS package identity verifier
+
+A reusable verify_staged_wfs_package() callback now runs the same bounded WFS1 envelope, manifest and layout verification pipeline directly against the stager's read-only PackageSource. It extracts the canonical unescaped design ID and calculates the SHA-256 digest over the complete package, returning only the metadata needed by FaceInstallCoordinator. Generation and target slot remain assigned by the transaction after the inactive package is published. The helper shares the existing 28,480-byte static verifier workspace and atomic serialization guard with boot verification; it does not allocate a second verifier workspace or retain source-backed views.
+
+The function is source-implemented; ESP-IDF build and regression workflows for this change are running. It is not yet invoked by a BLE transfer session.
