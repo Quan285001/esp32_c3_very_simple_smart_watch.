@@ -81,10 +81,30 @@ void test_path_resolution() {
 
     assert(resolve_face_slot_paths("wfs", false, 0, &paths) ==
            FaceSlotPathError::kInvalidMountPath);
+    assert(resolve_face_slot_paths("/wfs/../other", false, 0, &paths) ==
+           FaceSlotPathError::kInvalidMountPath);
+    assert(resolve_face_slot_paths("/wfs//nested", false, 0, &paths) ==
+           FaceSlotPathError::kInvalidMountPath);
     assert(resolve_face_slot_paths("/wfs", true, 2, &paths) ==
            FaceSlotPathError::kInvalidActiveSlot);
     assert(resolve_face_slot_paths("/wfs", false, 0, nullptr) ==
            FaceSlotPathError::kNullArgument);
+}
+
+void test_forged_slot_paths_are_rejected() {
+    using namespace watch::storage;
+    TempDirectory temp;
+    FaceSlotPaths paths{};
+    assert(resolve_face_slot_paths(temp.path, true, 0, &paths) ==
+           FaceSlotPathError::kOk);
+
+    // A caller must not be able to redirect a slot-B transaction into A.wfs
+    // by editing the public path structure after resolution.
+    paths.inactive_path[std::strlen(paths.inactive_path) - 5U] = 'A';
+    FacePackageStager stager;
+    assert(stager.begin(paths, 8U) == FacePackageStagerError::kNullArgument);
+    assert(access((std::string(temp.path) + "/A.part").c_str(), F_OK) != 0);
+    assert(access((std::string(temp.path) + "/B.part").c_str(), F_OK) != 0);
 }
 
 void test_successful_staging_and_publish() {
@@ -185,6 +205,7 @@ void test_abort_removes_only_staging_file() {
 
 int main() {
     test_path_resolution();
+    test_forged_slot_paths_are_rejected();
     test_successful_staging_and_publish();
     test_incomplete_transfer_does_not_publish();
     test_verification_failure_does_not_publish();
