@@ -3,6 +3,8 @@
 #include <inttypes.h>
 
 #include "board_config.h"
+#include "display/gc9a01_display.h"
+#include "rendering/rendering_core.h"
 #include "runtime/runtime_coordinator.h"
 #include "storage/boot_storage_coordinator.h"
 #include "storage/face_package_stager.h"
@@ -24,6 +26,7 @@ constexpr char kTag[] = "watch_boot";
 // Lives for the lifetime of app_main and owns the opened NVS namespace handle.
 watch::storage::NvsMetadataSession g_nvs_metadata_session;
 watch::runtime::RuntimeCoordinator g_runtime_coordinator;
+watch::display::Gc9a01Display g_gc9a01_display;
 
 static_assert(sizeof(void*) == 4, "ESP32-C3 target must use 32-bit pointers");
 static_assert(
@@ -135,6 +138,69 @@ bool initialize_active_face_metadata() {
     return false;
 }
 
+bool initialize_display() {
+    using namespace watch::rendering;
+
+    static constexpr char kBootText[] = "12:00\\nWFS R1";
+    static constexpr RenderObject kBootObjects[] = {
+        {0, RenderObjectType::kCircle, kRenderObjectVisible, 0x39e7U,
+         8, 8, 224, 224},
+        {1, RenderObjectType::kCircle, kRenderObjectVisible, 0x0863U,
+         15, 15, 210, 210},
+        {2, RenderObjectType::kRectangle, kRenderObjectVisible, 0x07ffU,
+         116, 27, 8, 16},
+        {2, RenderObjectType::kRectangle, kRenderObjectVisible, 0x07ffU,
+         116, 197, 8, 16},
+        {2, RenderObjectType::kRectangle, kRenderObjectVisible, 0x07ffU,
+         27, 116, 16, 8},
+        {2, RenderObjectType::kRectangle, kRenderObjectVisible, 0x07ffU,
+         197, 116, 16, 8},
+        {3, RenderObjectType::kText, kRenderObjectVisible, 0xffffU,
+         40, 80, 160, 56, 0U, 5U, 4U, TextAlign::kCenter},
+        {4, RenderObjectType::kText, kRenderObjectVisible, 0x07ffU,
+         40, 145, 160, 28, 6U, 6U, 2U, TextAlign::kCenter},
+        {5, RenderObjectType::kCircle, kRenderObjectVisible, 0xffffU,
+         114, 114, 12, 12},
+    };
+    static_assert(
+        sizeof(kBootObjects) / sizeof(kBootObjects[0]) <=
+            kMaximumSceneObjects,
+        "Boot diagnostic scene exceeds R1 object limit");
+
+    const esp_err_t begin_result = g_gc9a01_display.begin();
+    if (begin_result != ESP_OK) {
+        ESP_LOGE(
+            kTag,
+            "GC9A01 initialization failed: %s",
+            esp_err_to_name(begin_result));
+        return false;
+    }
+
+    const RenderSceneView boot_scene{
+        0x0863U,
+        kBootObjects,
+        sizeof(kBootObjects) / sizeof(kBootObjects[0]),
+        kBootText,
+        sizeof(kBootText) - 1U,
+        wfs_mono_5x7_v1_glyph_rows(),
+    };
+    const esp_err_t render_result =
+        g_gc9a01_display.render_scene(boot_scene);
+    if (render_result != ESP_OK) {
+        ESP_LOGE(
+            kTag,
+            "GC9A01 boot diagnostic render failed: %s",
+            esp_err_to_name(render_result));
+        (void)g_gc9a01_display.end();
+        return false;
+    }
+
+    ESP_LOGI(
+        kTag,
+        "GC9A01 boot diagnostic scene sent in bounded 32x32 tiles.");
+    return true;
+}
+
 void log_memory_snapshot(const char* checkpoint) {
     const size_t free_8bit = heap_caps_get_free_size(MALLOC_CAP_8BIT);
     const size_t largest_8bit = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
@@ -242,10 +308,13 @@ extern "C" void app_main(void) {
     }
     log_memory_snapshot("M2_AFTER_NVS_METADATA_LOAD");
 
-    // No GC9A01 adapter is registered in this build yet. Report that fact to
-    // the coordinator instead of pretending the display was initialized.
+    // Initialize the GC9A01 panel and send a static diagnostic scene through
+    // the bounded R1 tile renderer. This confirms the software path only; the
+    // visible panel output still requires a physical hardware check.
+    const bool display_ready = initialize_display();
     const watch::runtime::RuntimeError display_result =
-        g_runtime_coordinator.mark_display_result(false);
+        g_runtime_coordinator.mark_display_result(display_ready);
+    log_memory_snapshot("M3_AFTER_DISPLAY_INIT");
     if (display_result != watch::runtime::RuntimeError::kOk) {
         ESP_LOGE(kTag, "Runtime display transition failed: %s",
                  watch::runtime::runtime_error_name(display_result));
@@ -260,7 +329,7 @@ extern "C" void app_main(void) {
     }
     ESP_LOGW(
         kTag,
-        "Runtime state=%s storage=%s display=%s ble=%s; GC9A01 adapter is not integrated.",
+        "Runtime state=%s storage=%s display=%s ble=%s; BLE adapter remains unavailable.",
         watch::runtime::runtime_state_name(g_runtime_coordinator.state()),
         g_runtime_coordinator.storage_ready() ? "ready" : "degraded",
         g_runtime_coordinator.display_ready() ? "ready" : "unavailable",
@@ -281,7 +350,7 @@ extern "C" void app_main(void) {
         static_cast<unsigned>(
             watch::wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes));
 
-    ESP_LOGI(kTag, "Phase 0 framework + boot-selection smoke test reached M2.");
+    ESP_LOGI(kTag, "Phase 0 framework + boot-selection + GC9A01 diagnostic path reached M3.");
 
     // TEMPORARY Phase 0 smoke-test behavior only. app_main() must later become
     // the real application coordinator/startup path; this permanent suspend is
