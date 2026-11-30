@@ -720,6 +720,7 @@ The current firmware is suitable for the Phase 0 MCU/boot smoke test only after 
 - Added `Gc9a01Display` using SPI2, the existing board pin map and 20 MHz SPI mode 0. The component convenience macro is deliberately avoided because it configures 80 MHz.
 - Added a bounded tile write API: maximum 32×32 RGB565, a 2,048-byte aligned wire buffer, MSB-first pixel serialization, bounds/stride validation, and no full 240×240 framebuffer. DMA completion is synchronized before the shared transfer buffer can be reused.
 - Added `render_scene()` to render a complete R1 scene in successive 32×32 tiles using a second 2,048-byte workspace (4,096 bytes total). The call is explicit and synchronous; no timer or periodic full-screen redraw loop is started.
-- The adapter is not started by `app_main()`; runtime display state remains unavailable until the new component passes CI and a hardware bring-up sequence is completed. No physical display output is claimed.
+- `app_main()` now starts a static-lifetime adapter and sends a static `12:00 / WFS R1` diagnostic scene through the tile renderer. Runtime display readiness means panel initialization and SPI transfer completion only; no physical display output is claimed.
 - Panel inversion, orientation, RGB/BGR order and module-specific reset behavior remain hardware-validation items. Scene-to-tile iteration and runtime coordinator integration are the next software gates.
+- The diagnostic screen remains on during this temporary bring-up path; no backlight/sleep policy exists yet. Use USB power for testing, not unattended battery operation.
 - Detailed boundary and verification plan: `docs/phase0/DISPLAY_DRIVER_DESIGN.md`.
