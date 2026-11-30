@@ -72,7 +72,8 @@ void initialize_active_face_metadata() {
             static_cast<unsigned>(selection.source),
             selection.filesystem_ready ? 1U : 0U,
             selection.generation,
-            selection.active_slot == 0U ? 'A' : 'B',
+            selection.source == BootFaceSource::kCustomSlotA ? 'A' :
+                (selection.source == BootFaceSource::kCustomSlotB ? 'B' : '-'),
             static_cast<int>(selection.design_id_length),
             selection.design_id);
         return;
