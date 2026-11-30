@@ -15,6 +15,7 @@ idf_component_register(
         "storage/nvs_metadata_session.cpp"
         "storage/face_package_stager.cpp"
         "storage/face_install_commit.cpp"
+        "storage/face_install_coordinator.cpp"
         "wfs/wfs1_package_source.cpp"
         "wfs/wfs1_posix_package_source.cpp"
         "wfs/wfs1_posix_package_writer.cpp"
