@@ -4,7 +4,7 @@
 #include "wfs1_posix_package_source.h"
 #include "wfs1_package_verify.h"
 
-#include <cerrno>
+#include <atomic>
 #include <cstring>
 #include <fcntl.h>
 #include <limits>
@@ -25,7 +25,7 @@ struct BootVerifierStorage {
 };
 
 BootVerifierStorage g_storage;
-bool g_in_use = false;
+std::atomic_flag g_in_use = ATOMIC_FLAG_INIT;
 
 bool matches_metadata(
     const wfs::v1::PackageVerifyView& verified,
@@ -63,14 +63,13 @@ bool verify_littlefs_boot_face(
     if (path == nullptr || path[0] == '\0' ||
         metadata.design_id_length > kMetadataDesignIdCapacity ||
         metadata.design_id[metadata.design_id_length] != '\0' ||
-        g_in_use) {
+        g_in_use.test_and_set(std::memory_order_acquire)) {
         return false;
     }
 
-    g_in_use = true;
     const int fd = open(path, O_RDONLY);
     if (fd < 0) {
-        g_in_use = false;
+        g_in_use.clear(std::memory_order_release);
         return false;
     }
 
@@ -114,7 +113,7 @@ bool verify_littlefs_boot_face(
         matches_metadata(verified, metadata, package_sha256);
 
     const int close_result = close(fd);
-    g_in_use = false;
+    g_in_use.clear(std::memory_order_release);
     return valid && close_result == 0;
 }
 
