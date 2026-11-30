@@ -733,12 +733,12 @@ The current firmware is suitable for the Phase 0 MCU/boot smoke test only after 
 
 ## 2026-11-30 — face install transaction orchestration
 
-**SOURCE ADDED / CI PENDING / HARDWARE AND BLE INTEGRATION NOT STARTED.**
+**SOURCE IMPLEMENTED / HOST REGRESSION PASS / DEFAULT + LITTLEFS ESP-IDF BUILDS PASS / HARDWARE AND BLE INTEGRATION NOT STARTED.**
 
 - Added FaceInstallCoordinator to connect install-plan derivation, package staging, caller-supplied WFS verification, inactive-slot publication and dual-copy NVS metadata commit.
 - The coordinator independently checks that the resolved target slot matches the install plan. The commit step re-reads metadata candidates to reject stale plans.
 - The coordinator distinguishes failure before publication from metadata-commit failure after publication. It never deletes a published package; uncertain NVS outcomes are resolved by boot-time metadata recovery.
 - FacePackageStager now implements a small staging port so the coordinator can be host-tested with a fake port. Host test coverage includes successful orchestration and rejection of a target-slot mismatch.
-- Host CI compiles the coordinator in the face-install test target with strict warnings and ASan/UBSan. The newest CI run has not yet been verified.
+- Host CI run 46379236107 PASS: the complete regression suite passed, including face-install coordinator success and protected-slot mismatch tests under the normal and ASan/UBSan builds. Firmware CI run 46378699474 passed both default and configured-LittleFS ESP-IDF build steps; the final size-report step was still running at this update.
 - The coordinator is not yet called by BLE transfer or app_main(). WFS verifier callback integration, real LittleFS I/O, power-cut testing, target RAM measurement and physical validation remain open.
 - No erase, format, partition flashing or physical hardware test was performed in this implementation step.
