@@ -742,3 +742,11 @@ The current firmware is suitable for the Phase 0 MCU/boot smoke test only after 
 - Host CI run 46379236107 PASS: the complete regression suite passed, including face-install coordinator success and protected-slot mismatch tests under the normal and ASan/UBSan builds. Firmware CI run 46378699474 passed both default and configured-LittleFS ESP-IDF build steps; the complete workflow passed, including component size reporting: image 0x5FFE0 bytes, 0xA0020 bytes (63%) free in the 1 MiB factory partition, and libmain.a DRAM contribution 39,309 bytes (.data 35,136, .bss 4,173).
 - The coordinator is not yet called by BLE transfer or app_main(). WFS verifier callback integration, real LittleFS I/O, power-cut testing, target RAM measurement and physical validation remain open.
 - No erase, format, partition flashing or physical hardware test was performed in this implementation step.
+
+
+## 2026-11-30 — staged package verifier callback
+
+- Added verify_staged_wfs_package(), a concrete FaceInstallCoordinator-compatible callback that validates the complete WFS1 package from a read-only PackageSource, extracts its canonical design ID, and calculates the full package SHA-256.
+- Reuses the existing bounded static verifier workspace and serialization guard; no duplicate 28,480-byte workspace is introduced.
+- Generation and slot are deliberately not taken from the package. The install transaction assigns them from the boot-selected state and rechecked NVS metadata.
+- ESP-IDF build and host regression workflows for this change are running. BLE integration and physical LittleFS verification remain open.
