@@ -418,19 +418,18 @@ extern "C" void app_main(void) {
     }
     ESP_LOGW(
         kTag,
-        "Runtime state=%s storage=%s display=%s ble=%s; BLE adapter remains unavailable.",
+        "Runtime state=%s storage=%s display=%s ble=%s; BLE starts only on explicit connectivity request.",
         watch::runtime::runtime_state_name(g_runtime_coordinator.state()),
         g_runtime_coordinator.storage_ready() ? "ready" : "degraded",
         g_runtime_coordinator.display_ready() ? "ready" : "unavailable",
         g_runtime_coordinator.ble_should_be_enabled() ? "on" : "off");
 
-    // Future BLE integration note for the pinned Arduino-ESP32 3.1.2:
+    // BLE lifecycle note for the pinned Arduino-ESP32 3.1.2:
     // when CONFIG_BT_ENABLED is set, its weak btInUse() implementation returns
-    // true by default on ESP32-C3, so initArduino() retains BT memory unless
-    // another component overrides that policy. Re-check this behavior whenever
-    // Arduino-ESP32 is upgraded; newer releases use explicit BLE-memory marker
-    // headers. Verify the resolved config and linked implementation before
-    // enabling direct ESP-IDF NimBLE.
+    // true by default on ESP32-C3, so initArduino() retains BT memory. The
+    // direct NimBLE service initializes the controller only on explicit start
+    // and nimble_port_deinit() releases it on stop. Re-check the pinned
+    // framework's BT-memory policy before any Arduino-ESP32 upgrade.
 
     ESP_LOGI(
         kTag,
