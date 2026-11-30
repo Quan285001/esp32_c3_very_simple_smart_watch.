@@ -1,0 +1,216 @@
+#include "face_install_commit.h"
+#include "nvs_flash.h"
+
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <cstdio>
+
+namespace {
+using namespace watch::storage;
+constexpr size_t kBlobCapacity = 400;
+struct Blob {
+    bool exists = false;
+    size_t size = 0;
+    std::array<uint8_t, kBlobCapacity> bytes{};
+};
+Blob g_persisted[2];
+Blob g_pending[2];
+bool g_fail_commit = false;
+bool g_commit_failure_persists = true;
+
+int key_index(const char* key) {
+    if (key == nullptr) return -1;
+    if (std::strcmp(key, "face0") == 0) return 0;
+    if (std::strcmp(key, "face1") == 0) return 1;
+    return -1;
+}
+void reset_fake() {
+    for (auto& value : g_persisted) value = {};
+    for (auto& value : g_pending) value = {};
+    g_fail_commit = false;
+    g_commit_failure_persists = true;
+}
+ActiveFaceMetadata make_metadata(uint32_t generation, uint8_t slot,
+                                 const char* id, uint8_t seed) {
+    ActiveFaceMetadata value{};
+    value.generation = generation;
+    value.active_slot = slot;
+    value.design_id_length = static_cast<uint16_t>(std::strlen(id));
+    std::memcpy(value.design_id, id, value.design_id_length);
+    for (size_t i = 0; i < kMetadataDigestSize; ++i) {
+        value.package_sha256[i] = static_cast<uint8_t>(seed + i);
+    }
+    return value;
+}
+MetadataCandidateSet make_candidates() {
+    MetadataCandidateSet set{};
+    set.state = MetadataLoadState::kFound;
+    set.count = 2U;
+    set.records[0] = make_metadata(7U, 0U, "newest", 0x20U);
+    set.records[1] = make_metadata(6U, 1U, "rollback", 0x40U);
+    return set;
+}
+BootFaceSelection make_custom_selection(uint32_t generation, uint8_t slot,
+                                         const char* id, bool previous) {
+    BootFaceSelection selection{};
+    selection.filesystem_ready = true;
+    selection.source = slot == 0U
+        ? BootFaceSource::kCustomSlotA : BootFaceSource::kCustomSlotB;
+    selection.reason = previous
+        ? BootSelectionReason::kPreviousGenerationReady
+        : BootSelectionReason::kCustomFaceReady;
+    selection.generation = generation;
+    selection.active_slot = slot;
+    selection.design_id_length = static_cast<uint16_t>(std::strlen(id));
+    std::memcpy(selection.design_id, id, selection.design_id_length);
+    return selection;
+}
+}  // namespace
+
+extern "C" esp_err_t nvs_flash_init(void) { return ESP_OK; }
+extern "C" esp_err_t nvs_flash_erase(void) { return ESP_OK; }
+extern "C" esp_err_t nvs_open(const char* name, nvs_open_mode_t,
+                              nvs_handle_t* handle) {
+    if (name == nullptr || handle == nullptr ||
+        std::strcmp(name, "watch_face") != 0) return ESP_FAIL;
+    *handle = 1U;
+    return ESP_OK;
+}
+extern "C" void nvs_close(nvs_handle_t) {}
+extern "C" esp_err_t nvs_get_blob(nvs_handle_t, const char* key,
+                                  void* output, size_t* length) {
+    if (length == nullptr) return ESP_FAIL;
+    const int index = key_index(key);
+    if (index < 0) return ESP_FAIL;
+    const Blob& value = g_persisted[index];
+    if (!value.exists) return ESP_ERR_NVS_NOT_FOUND;
+    if (output == nullptr) { *length = value.size; return ESP_OK; }
+    if (*length < value.size) { *length = value.size; return ESP_ERR_NVS_INVALID_LENGTH; }
+    if (value.size != 0U) std::memcpy(output, value.bytes.data(), value.size);
+    *length = value.size;
+    return ESP_OK;
+}
+extern "C" esp_err_t nvs_set_blob(nvs_handle_t, const char* key,
+                                  const void* data, size_t length) {
+    const int index = key_index(key);
+    if (index < 0 || data == nullptr || length > kBlobCapacity) return ESP_FAIL;
+    g_pending[index] = {};
+    g_pending[index].exists = true;
+    g_pending[index].size = length;
+    std::memcpy(g_pending[index].bytes.data(), data, length);
+    return ESP_OK;
+}
+extern "C" esp_err_t nvs_commit(nvs_handle_t) {
+    if (!g_fail_commit || g_commit_failure_persists) {
+        for (size_t i = 0; i < 2; ++i) {
+            if (g_pending[i].exists) {
+                g_persisted[i] = g_pending[i];
+                g_pending[i] = {};
+            }
+        }
+    }
+    return g_fail_commit ? ESP_FAIL : ESP_OK;
+}
+
+int main() {
+    using namespace watch::storage;
+
+    FaceInstallPlan plan{};
+    MetadataCandidateSet empty{};
+    empty.state = MetadataLoadState::kEmpty;
+    BootFaceSelection empty_boot{};
+    empty_boot.filesystem_ready = true;
+    empty_boot.source = BootFaceSource::kBuiltInFallback;
+    empty_boot.reason = BootSelectionReason::kMetadataEmpty;
+    assert(make_face_install_plan(empty_boot, empty, &plan) ==
+           FaceInstallPlanError::kOk);
+    assert(plan.next_generation == 0U && plan.target_slot == 0U);
+
+    const MetadataCandidateSet candidates = make_candidates();
+    const BootFaceSelection newest =
+        make_custom_selection(7U, 0U, "newest", false);
+    assert(make_face_install_plan(newest, candidates, &plan) ==
+           FaceInstallPlanError::kOk);
+    assert(plan.next_generation == 8U && plan.target_slot == 1U);
+
+    // The newest metadata record points at a broken package, but the older
+    // generation is the face actually booted. The install must overwrite the
+    // broken newest slot, not the working rollback slot.
+    const BootFaceSelection rollback =
+        make_custom_selection(6U, 1U, "rollback", true);
+    assert(make_face_install_plan(rollback, candidates, &plan) ==
+           FaceInstallPlanError::kOk);
+    assert(plan.next_generation == 8U && plan.target_slot == 0U);
+
+    BootFaceSelection fallback{};
+    fallback.filesystem_ready = true;
+    fallback.source = BootFaceSource::kBuiltInFallback;
+    fallback.reason = BootSelectionReason::kFaceFileInvalid;
+    assert(make_face_install_plan(fallback, candidates, &plan) ==
+           FaceInstallPlanError::kOk);
+    assert(plan.next_generation == 8U && plan.target_slot == 1U);
+
+    fallback.reason = BootSelectionReason::kFaceFileIoError;
+    assert(make_face_install_plan(fallback, candidates, &plan) ==
+           FaceInstallPlanError::kBootStateUncertain);
+    BootFaceSelection mismatch = newest;
+    mismatch.design_id[0] = 'X';
+    assert(make_face_install_plan(mismatch, candidates, &plan) ==
+           FaceInstallPlanError::kSelectionMismatch);
+    mismatch = newest;
+    mismatch.filesystem_ready = false;
+    assert(make_face_install_plan(mismatch, candidates, &plan) ==
+           FaceInstallPlanError::kFilesystemNotReady);
+
+    // Commit metadata only after the caller has published and verified the
+    // inactive package. The two-copy NVS store advances generation atomically.
+    reset_fake();
+    NvsMetadataSession session;
+    assert(session.begin() == NvsMetadataSessionError::kOk);
+    MetadataStoreError store_error{};
+    const ActiveFaceMetadata base = make_metadata(7U, 0U, "newest", 0x20U);
+    assert(session.save(&base, &store_error) == NvsMetadataSessionError::kOk);
+    assert(make_face_install_plan(newest, candidates, &plan) ==
+           FaceInstallPlanError::kOk);
+    const ActiveFaceMetadata verified = make_metadata(0U, 0U, "fresh-face", 0x60U);
+    FaceInstallCommitResult commit{};
+    assert(commit_published_face_metadata(&session, plan, verified, &commit) ==
+           FaceInstallCommitError::kOk);
+    assert(commit.committed_metadata.generation == 8U);
+    assert(commit.committed_metadata.active_slot == 1U);
+    MetadataCandidateSet persisted{};
+    assert(session.load_candidates(&persisted, &store_error) ==
+           NvsMetadataSessionError::kOk);
+    assert(persisted.count == 2U);
+    assert(persisted.records[0].generation == 8U);
+    assert(persisted.records[0].active_slot == 1U);
+    assert(std::strcmp(persisted.records[0].design_id, "fresh-face") == 0);
+    session.end();
+
+    // A failed NVS commit can still have reached flash. The coordinator reports
+    // uncertainty and leaves the published package alone; next boot decides
+    // from the two metadata copies whether the new generation is authoritative.
+    reset_fake();
+    NvsMetadataSession uncertain_session;
+    assert(uncertain_session.begin() == NvsMetadataSessionError::kOk);
+    assert(uncertain_session.save(&base, &store_error) ==
+           NvsMetadataSessionError::kOk);
+    g_fail_commit = true;
+    assert(commit_published_face_metadata(
+               &uncertain_session, plan, verified, &commit) ==
+           FaceInstallCommitError::kMetadataSessionFailed);
+    assert(commit.session_error == NvsMetadataSessionError::kStoreFailed);
+    assert(commit.store_error == MetadataStoreError::kCommitFailed);
+    g_fail_commit = false;
+    assert(uncertain_session.load_candidates(&persisted, &store_error) ==
+           NvsMetadataSessionError::kOk);
+    assert(persisted.records[0].generation == 8U);
+    assert(persisted.records[0].active_slot == 1U);
+    uncertain_session.end();
+
+    std::puts("face_install_commit_test: PASS");
+    return 0;
+}
