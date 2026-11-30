@@ -46,13 +46,16 @@ FaceInstallPlanError make_face_install_plan(
         return FaceInstallPlanError::kMetadataInvalid;
     }
 
-    const ActiveFaceMetadata& newest = candidates.records[0];
-    if (newest.active_slot > 1U ||
-        newest.design_id_length == 0U ||
-        newest.design_id_length > kMetadataDesignIdCapacity ||
-        newest.design_id[newest.design_id_length] != '\0') {
-        return FaceInstallPlanError::kMetadataInvalid;
+    for (uint8_t i = 0U; i < candidates.count; ++i) {
+        const ActiveFaceMetadata& candidate = candidates.records[i];
+        if (candidate.active_slot > 1U ||
+            candidate.design_id_length == 0U ||
+            candidate.design_id_length > kMetadataDesignIdCapacity ||
+            candidate.design_id[candidate.design_id_length] != '\0') {
+            return FaceInstallPlanError::kMetadataInvalid;
+        }
     }
+    const ActiveFaceMetadata& newest = candidates.records[0];
 
     uint8_t protected_slot = newest.active_slot;
     if (boot_selection.source == BootFaceSource::kCustomSlotA ||
