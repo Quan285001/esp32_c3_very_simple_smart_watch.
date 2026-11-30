@@ -60,13 +60,15 @@ Only after flash capacity is recorded and the build's partition configuration is
    - `M0_BEFORE_ARDUINO` heap snapshot.
    - `M1_AFTER_ARDUINO` heap snapshot.
    - Arduino API smoke test result.
-   - `M2_AFTER_NVS_METADATA_LOAD` heap snapshot.
-   - Runtime coordinator status: expected Phase 0 status is `running_degraded`, with `display=unavailable` and `ble=off` because the GC9A01 and BLE adapters are not integrated yet.
-   - `Phase 0 framework + boot-selection smoke test reached M2.`
+   - `M2_AFTER_NVS_METADATA_LOAD` and `M3_AFTER_DISPLAY_INIT` heap snapshots.
+   - GC9A01 SPI/panel initialization and bounded 32×32 diagnostic-scene transfer logs.
+   - Runtime coordinator status: storage may remain degraded until LittleFS is deliberately provisioned; display reports ready only when the driver init and tile transfers return success; BLE remains off.
+   - The expected diagnostic screen contains `12:00` and `WFS R1`. A successful SPI transaction alone does not prove visible panel output.
+   - `Phase 0 framework + boot-selection + GC9A01 diagnostic path reached M3.`
 5. Reset the board at least five times and confirm it reaches M2 every time.
 6. Record any boot loops, brownouts, Guru Meditation errors or missing log checkpoints.
 
-The current smoke path performs read-only NVS metadata access and, only when explicit LittleFS Kconfig values are configured, boot face validation and stale staging cleanup. It still does not initialize the GC9A01 display or BLE. Do not interpret the coordinator degraded state as a peripheral failure; those adapters are not present in this build.
+The current smoke path performs read-only NVS metadata access and, only when explicit LittleFS Kconfig values are configured, boot face validation and stale staging cleanup. It initializes the GC9A01 panel and sends one static diagnostic scene; BLE is not integrated. The diagnostic display remains on in this bring-up build because no backlight/sleep policy is wired yet. Use USB power for this test and do not treat this temporary behavior as the final battery policy. A transport-ready log is not a substitute for checking the physical screen.
 
 ## 5. Acceptance record
 
@@ -80,7 +82,8 @@ Fill in only from observed results:
 | Cold boot with existing display wiring | NOT TESTED | |
 | BOOT/download mode with existing wiring | NOT TESTED | |
 | Five repeated smoke-test boots | NOT TESTED | |
-| Serial log M0 and M1 | NOT TESTED | |
+| GC9A01 diagnostic screen visible | NOT TESTED | |
+| Serial log M0, M1, M2 and M3 | NOT TESTED | |
 
 Allowed status values: PASS / FAIL / INCOMPLETE / BLOCKED.
 A successful GitHub Actions build is a build check only; it does not satisfy any hardware row above.
