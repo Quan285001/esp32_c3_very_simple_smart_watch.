@@ -679,3 +679,34 @@ The C++ raster core now provides caller-owned tile initialization, circular-aper
 - The browser renderer's golden framebuffer SHA-256 matches the native and Emscripten/WASM golden hash: `5aaefe361eaf0287fbbe3fe6e9afd376014e87d12400cc3620f4042401e60777`.
 - Integrated the framebuffer preview into the legacy object-editor canvas only when `WfsDeviceCompatibility.validateR1Design()` accepts the complete design. Transparent hit targets preserve selection/drag/resize interactions. Unsupported designs continue through the existing preview path rather than being approximated by R1.
 - **Important remaining product integration gap:** the active 32-template Template Studio still renders its gallery/customizer through the independent 480×480 template renderer in `web/template-studio.js`. Many templates export raster image assets and use effects/dynamic objects that are explicitly outside the current R1 feature matrix. The new R1 framebuffer is therefore not yet the renderer for the active Template Studio preview, and the current R1 subset cannot reproduce all 32 templates on firmware. This is a renderer-scope decision, not a small wiring omission; see the next design discussion before expanding it.
+
+
+## Runtime Coordinator integration — 2026-11-30
+
+This addendum supersedes older statements in this file that say the boot coordinator is not wired to app_main or that no application-level degraded-state tests exist.
+
+### Implementation
+
+- Added `main/runtime/runtime_coordinator.h/.cpp`: a small portable lifecycle state machine. It owns no drivers, storage handles, buffers, BLE protocol or dynamic allocation.
+- Added explicit lifecycle transitions for boot, platform readiness, storage readiness/degraded state, display readiness/degraded state, running/degraded running, transfer startup/active transfer and shutdown.
+- Transfer is denied unless both storage and display report ready. BLE policy is OFF in all states except `TRANSFERRING`; a transfer request alone does not enable BLE. The future BLE adapter must report a successful session start before the coordinator reports BLE enabled.
+- Integrated the coordinator into `main/app_main.cpp`. The Phase 0 path now reports platform and storage outcomes, explicitly reports display unavailable because no GC9A01 adapter is registered, enters `RUNNING_DEGRADED`, logs storage/display/BLE status and retains the temporary smoke-test suspend.
+- `initialize_active_face_metadata()` now returns whether the configured persistent face-storage path is usable. Without verified LittleFS Kconfig partition/mount settings, it remains degraded and does not guess a partition.
+- Added `tests/firmware/runtime_coordinator_test.cpp` covering healthy startup, storage/display failures, transfer gating, BLE state, failed transfer startup, invalid transitions and shutdown.
+- Added hardware session instructions at `docs/phase0/HARDWARE_TEST_SESSION_2026-11-30.md`.
+
+### Verification evidence
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Runtime Coordinator host tests | PASS | Firmware host workflow [run 46340955095](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46340955095) |
+| Runtime Coordinator ASan/UBSan | PASS | Same run; both runtime test steps completed successfully |
+| ESP-IDF 5.3.2 default build | PASS | Firmware build [run 46340695795](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/46340695795) |
+| ESP-IDF configured LittleFS boot-selection build | PASS | Same run; separately configured sdkconfig build and size-components completed |
+| Physical ESP32-C3 boot/NVS/Flash | BLOCKED | No board log or measured Flash ID has been supplied in this session |
+| GC9A01 output / rendering / BLE transfer | INCOMPLETE | Display and BLE adapters are not integrated; the current firmware does not light the panel or run a transfer session |
+
+### Hardware test boundary
+
+The current firmware is suitable for the Phase 0 MCU/boot smoke test only after the actual Flash JEDEC ID/capacity is read and the resolved partition/flash-size configuration is checked. Do not erase Flash or NVS. The current expected runtime log is `running_degraded`, `display=unavailable`, `ble=off`; this is intentional until real adapters exist. Follow the hardware test session document and record observed logs rather than inferring a PASS from CI.
+
