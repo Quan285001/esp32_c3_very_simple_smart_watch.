@@ -217,7 +217,7 @@ extern "C" void app_main(void) {
         static_cast<unsigned>(
             watch::wfs::v1::kWfsV1MaximumPackageVerifyWorkspaceBytes));
 
-    ESP_LOGI(kTag, "Phase 0 framework + storage smoke test reached M2.");
+    ESP_LOGI(kTag, "Phase 0 framework + boot-selection smoke test reached M2.");
 
     // TEMPORARY Phase 0 smoke-test behavior only. app_main() must later become
     // the real application coordinator/startup path; this permanent suspend is
