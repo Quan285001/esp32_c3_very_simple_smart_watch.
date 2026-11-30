@@ -4,7 +4,6 @@
 #include "esp_lcd_gc9a01.h"
 #include "esp_log.h"
 
-#include <cstring>
 
 namespace watch::display {
 namespace {
@@ -60,7 +59,7 @@ esp_err_t Gc9a01Display::begin() {
     };
 
     result = esp_lcd_new_panel_io_spi(
-        static_cast<esp_lcd_spi_bus_handle_t>(kSpiHost),
+        reinterpret_cast<esp_lcd_spi_bus_handle_t>(static_cast<uintptr_t>(kSpiHost)),
         &io_config,
         &io_);
     if (result != ESP_OK) {
