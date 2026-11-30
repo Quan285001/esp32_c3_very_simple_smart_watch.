@@ -10,6 +10,7 @@ on:
       - "main/rendering/**"
       - "main/display/**"
       - "main/runtime/**"
+      - "main/transport/**"
       - "tests/firmware/**"
       - "tests/fixtures/*.wfs"
       - ".github/workflows/firmware-host-tests.yml"
