@@ -38,6 +38,7 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh"
           idf.py set-target esp32c3
+          idf.py update-dependencies
           idf.py build
 
       - name: Build configured LittleFS boot-selection variant
@@ -67,4 +68,13 @@ jobs:
           test -f dependencies.lock
           echo "===== dependencies.lock ====="
           cat dependencies.lock
+          echo "===== lock diff ====="
+          git diff -- dependencies.lock || true
           echo "===== end dependencies.lock ====="
+
+      - name: Upload resolved dependency lock for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-dependencies-lock
+          path: dependencies.lock
+          if-no-files-found: error
