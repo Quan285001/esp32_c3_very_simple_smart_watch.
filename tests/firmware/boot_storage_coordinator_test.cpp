@@ -183,6 +183,8 @@ int main() {
     backend.metadata.generation = 42U;
     std::memcpy(backend.metadata.design_id, "minimal-analog", 14U);
     backend.metadata.design_id_length = 14U;
+    backend.metadata.package_sha256[0] = 0xa5U;
+    backend.metadata.package_sha256[kMetadataDigestSize - 1U] = 0x5aU;
 
     // Only a fully validated record + file selects a custom slot.
     backend.file_status = BootFaceFileStatus::kValid;
@@ -194,6 +196,8 @@ int main() {
     assert(selection.active_slot == 1U);
     assert(selection.design_id_length == 14U);
     assert(std::strcmp(selection.design_id, "minimal-analog") == 0);
+    assert(selection.package_sha256[0] == 0xa5U);
+    assert(selection.package_sha256[kMetadataDigestSize - 1U] == 0x5aU);
 
     // Null inputs are handled deterministically.
     assert(select_boot_face(nullptr, &selection) ==
