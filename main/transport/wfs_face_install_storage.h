@@ -42,7 +42,7 @@ private:
     storage::FacePackageStager stager_{};
     storage::FaceInstallCoordinator coordinator_{};
     char mount_path_[storage::kBootStorageMountPathCapacity]{};
-    char expected_design_id_[storage::kWfsTransferDesignIdCapacity + 1U]{};
+    char expected_design_id_[kWfsTransferDesignIdCapacity + 1U]{};
     uint8_t expected_payload_sha256_[kWfsTransferDigestBytes]{};
     size_t expected_design_id_length_ = 0U;
     bool configured_ = false;
