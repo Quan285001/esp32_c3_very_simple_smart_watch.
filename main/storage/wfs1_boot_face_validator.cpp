@@ -36,7 +36,7 @@ bool matches_metadata(
         static_cast<size_t>(metadata.design_id_length) + 2U;
     if (verified.manifest.design_id_json == nullptr ||
         verified.manifest.design_id_json_length != expected_json_length ||
-        verified.package.payload_sha256 == nullptr) {
+        false) {
         return false;
     }
     const uint8_t* id = verified.manifest.design_id_json;
@@ -51,7 +51,7 @@ bool matches_metadata(
     return std::memcmp(
         verified.package.payload_sha256,
         metadata.package_sha256,
-        wfs::v1::kMetadataDigestSize) == 0;
+        kMetadataDigestSize) == 0;
 }
 
 }  // namespace
