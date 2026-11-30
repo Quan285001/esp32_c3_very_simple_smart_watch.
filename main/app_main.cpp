@@ -195,9 +195,10 @@ extern "C" void app_main(void) {
         "Arduino API smoke test passed: millis=%lu",
         arduino_millis);
 
-    // Read-only boot integration for active-face metadata. No metadata is
-    // created or modified here. Empty storage is reported; actual built-in face
-    // selection/rendering is a later runtime integration step.
+    // Read-only boot selection. With explicit LittleFS Kconfig values this
+    // validates both metadata candidates and the referenced WFS1 package;
+    // otherwise it reports metadata only and leaves custom-face selection off.
+    // No metadata is created, modified, or repaired during boot.
     initialize_active_face_metadata();
     log_memory_snapshot("M2_AFTER_NVS_METADATA_LOAD");
 
