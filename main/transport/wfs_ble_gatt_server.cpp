@@ -5,7 +5,6 @@
 #include <cstring>
 
 #include "esp_log.h"
-#include "esp_nimble_hci.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
@@ -185,9 +184,7 @@ esp_err_t WfsBleGattServer::start(
     ble_svc_gatt_init();
     result = ble_svc_gap_device_name_set("ESP32_Watch_C3");
     if (result != 0) {
-        (void)nimble_port_stop();
-        nimble_port_deinit();
-        (void)esp_nimble_hci_deinit();
+        (void)nimble_port_deinit();
         vTaskDelete(static_cast<TaskHandle_t>(worker_task_));
         worker_task_ = nullptr;
         vSemaphoreDelete(static_cast<SemaphoreHandle_t>(worker_stopped_));
@@ -206,9 +203,7 @@ esp_err_t WfsBleGattServer::start(
         result = static_cast<esp_err_t>(ble_gatts_add_svcs(services));
     }
     if (result != ESP_OK) {
-        (void)nimble_port_stop();
-        nimble_port_deinit();
-        (void)esp_nimble_hci_deinit();
+        (void)nimble_port_deinit();
         vTaskDelete(static_cast<TaskHandle_t>(worker_task_));
         worker_task_ = nullptr;
         vSemaphoreDelete(static_cast<SemaphoreHandle_t>(worker_stopped_));
@@ -253,9 +248,16 @@ esp_err_t WfsBleGattServer::stop() {
         worker_task_ = nullptr;
     }
 
-    const esp_err_t stop_result = nimble_port_stop();
-    nimble_port_deinit();
-    const esp_err_t controller_result = esp_nimble_hci_deinit();
+    const esp_err_t stop_result = static_cast<esp_err_t>(nimble_port_stop());
+    if (stop_result != ESP_OK) {
+        ESP_LOGE(kTag, "NimBLE host did not stop cleanly: %s", esp_err_to_name(stop_result));
+        return stop_result;
+    }
+    const esp_err_t deinit_result = nimble_port_deinit();
+    if (deinit_result != ESP_OK) {
+        ESP_LOGE(kTag, "NimBLE/controller deinitialization failed: %s", esp_err_to_name(deinit_result));
+        return deinit_result;
+    }
 
     if (request_queue_ != nullptr) {
         vQueueDelete(static_cast<QueueHandle_t>(request_queue_));
@@ -270,8 +272,7 @@ esp_err_t WfsBleGattServer::stop() {
     instance_ = nullptr;
     negotiated_mtu_ = 23U;
 
-    if (stop_result != ESP_OK) return stop_result;
-    return controller_result;
+    return ESP_OK;
 }
 
 bool WfsBleGattServer::is_running() const { return running_; }
