@@ -64,4 +64,6 @@ Ideas in this directory do not automatically enter the active development plan. 
 | RENDER-001 | Shared JavaScript watch-face source for Web and ESP32 | HIGH | LOW | DEFERRED | Retained as history; see `docs/handbook/RENDERING.md` |
 | FONT-001 | Shared bitmap font assets for Web and ESP32 | HIGH | LOW | IDEA | Research after Phase 0 and WFS asset contract are stable; details consolidated in `docs/handbook/RENDERING.md` |
 
+| WFS-001 | Multi-platform watch-face import/export (Google WFF and Samsung Watch Face Studio) | HIGH | LOW | IDEA | Deferred until the current ESP32-C3 product is complete; research/implementation on a separate branch. See `watch-face-studio/WFS-001-multi-platform-watch-face-import-export.md` |
+
 Use stable IDs in filenames and document headings. Do not reuse an ID for a different idea.
