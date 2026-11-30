@@ -117,6 +117,66 @@ WfsFrameError encode_wfs_frame(
     return WfsFrameError::kOk;
 }
 
+
+void WfsRequestSequenceGuard::begin(uint32_t session_id, uint16_t next_sequence) {
+    reset();
+    if (session_id == 0U) return;
+    active_ = true;
+    session_id_ = session_id;
+    next_sequence_ = next_sequence;
+}
+
+WfsRequestSequenceError WfsRequestSequenceGuard::accept(
+    const WfsFrameView& frame,
+    const uint8_t* encoded_frame,
+    size_t encoded_length) {
+    if (!active_ || encoded_frame == nullptr) {
+        return WfsRequestSequenceError::kNullArgument;
+    }
+    if (frame.session_id != session_id_) {
+        return WfsRequestSequenceError::kSessionMismatch;
+    }
+    if (encoded_length < kWfsFrameHeaderBytes ||
+        encoded_length > sizeof(last_frame_)) {
+        return WfsRequestSequenceError::kNullArgument;
+    }
+
+    if (has_last_frame_ && frame.sequence == last_sequence_) {
+        if (frame.type == static_cast<uint8_t>(WfsMessageType::kData) &&
+            last_type_ == static_cast<uint8_t>(WfsMessageType::kData) &&
+            encoded_length == last_length_ &&
+            std::memcmp(encoded_frame, last_frame_, encoded_length) == 0) {
+            return WfsRequestSequenceError::kDuplicateData;
+        }
+        return WfsRequestSequenceError::kConflictingDuplicate;
+    }
+    if (frame.sequence != next_sequence_) {
+        return WfsRequestSequenceError::kUnexpectedSequence;
+    }
+
+    std::memcpy(last_frame_, encoded_frame, encoded_length);
+    last_length_ = encoded_length;
+    last_sequence_ = frame.sequence;
+    last_type_ = frame.type;
+    has_last_frame_ = true;
+    next_sequence_ = static_cast<uint16_t>(next_sequence_ + 1U);
+    return WfsRequestSequenceError::kOk;
+}
+
+void WfsRequestSequenceGuard::reset() {
+    active_ = false;
+    session_id_ = 0U;
+    next_sequence_ = 0U;
+    has_last_frame_ = false;
+    last_sequence_ = 0U;
+    last_type_ = 0U;
+    last_length_ = 0U;
+}
+
+bool WfsRequestSequenceGuard::is_active() const { return active_; }
+uint32_t WfsRequestSequenceGuard::session_id() const { return session_id_; }
+uint16_t WfsRequestSequenceGuard::next_sequence() const { return next_sequence_; }
+
 WfsDataChunkError decode_wfs_data_chunk(
     const uint8_t* payload,
     size_t payload_length,
