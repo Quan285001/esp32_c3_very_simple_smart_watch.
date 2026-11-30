@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace {
 using namespace watch::transport;
@@ -14,6 +15,7 @@ class FakeStorage final : public WfsTransferStoragePort {
 public:
     WfsTransferStorageResult begin(const WfsTransferBeginRequest& request) override {
         begins++;
+        written = 0U;
         expected_length = request.package_length;
         return fail_begin ? WfsTransferStorageResult::kFailure :
             WfsTransferStorageResult::kOk;
