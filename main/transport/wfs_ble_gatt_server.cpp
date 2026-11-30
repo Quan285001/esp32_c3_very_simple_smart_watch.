@@ -397,7 +397,7 @@ int WfsBleGattServer::gap_event(::ble_gap_event* event, void*) {
                 self->negotiated_mtu_.store(23U);
                 ESP_LOGI(kTag, "BLE client connected; handle=%u",
                          self->connection_handle_.load());
-            } else if (self->running_) {
+            } else if (self->running_.load()) {
                 (void)self->start_advertising();
             }
             return 0;
@@ -408,13 +408,13 @@ int WfsBleGattServer::gap_event(::ble_gap_event* event, void*) {
             self->negotiated_mtu_.store(23U);
             ESP_LOGI(kTag, "BLE client disconnected; reason=%d",
                      event->disconnect.reason);
-            if (self->running_) (void)self->start_advertising();
+            if (self->running_.load()) (void)self->start_advertising();
             return 0;
 
         case BLE_GAP_EVENT_MTU:
             self->negotiated_mtu_.store(event->mtu.value);
             ESP_LOGI(kTag, "BLE ATT MTU negotiated: %u",
-                     self->negotiated_mtu_);
+                     self->negotiated_mtu_.load());
             return 0;
 
         default:
