@@ -324,7 +324,7 @@ void WfsBleGattServer::worker_task(void* argument) {
 int WfsBleGattServer::access_callback(
     uint16_t connection_handle,
     uint16_t attribute_handle,
-    ble_gatt_access_ctxt* context,
+    ::ble_gatt_access_ctxt* context,
     void*) {
     WfsBleGattServer* self = instance_;
     if (self == nullptr || !self->running_ || context == nullptr) {
@@ -378,7 +378,7 @@ int WfsBleGattServer::access_callback(
     return 0;
 }
 
-int WfsBleGattServer::gap_event(ble_gap_event* event, void*) {
+int WfsBleGattServer::gap_event(::ble_gap_event* event, void*) {
     WfsBleGattServer* self = instance_;
     if (self == nullptr || event == nullptr) return 0;
 
