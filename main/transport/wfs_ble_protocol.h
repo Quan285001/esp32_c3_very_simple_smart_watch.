@@ -83,6 +83,48 @@ WfsFrameError encode_wfs_frame(
     size_t output_capacity,
     size_t* output_length);
 
+
+enum class WfsRequestSequenceError : uint8_t {
+    kOk,
+    kDuplicateData,
+    kNullArgument,
+    kSessionMismatch,
+    kUnexpectedSequence,
+    kConflictingDuplicate,
+};
+
+// Validates the one shared client->device sequence used by control and data
+// characteristics. Only an exact retransmission of the most recently accepted
+// DATA frame may reuse its sequence number (the web client retries lost ACKs).
+// The caller invokes begin() after accepting HELLO sequence 0.
+class WfsRequestSequenceGuard {
+public:
+    WfsRequestSequenceGuard() = default;
+    WfsRequestSequenceGuard(const WfsRequestSequenceGuard&) = delete;
+    WfsRequestSequenceGuard& operator=(const WfsRequestSequenceGuard&) = delete;
+
+    void begin(uint32_t session_id, uint16_t next_sequence = 1U);
+    WfsRequestSequenceError accept(
+        const WfsFrameView& frame,
+        const uint8_t* encoded_frame,
+        size_t encoded_length);
+    void reset();
+
+    bool is_active() const;
+    uint32_t session_id() const;
+    uint16_t next_sequence() const;
+
+private:
+    bool active_ = false;
+    uint32_t session_id_ = 0U;
+    uint16_t next_sequence_ = 0U;
+    bool has_last_frame_ = false;
+    uint16_t last_sequence_ = 0U;
+    uint8_t last_type_ = 0U;
+    size_t last_length_ = 0U;
+    uint8_t last_frame_[kWfsFrameHeaderBytes + kWfsDataPayloadMaximum]{};
+};
+
 struct WfsDataChunkView {
     uint32_t transfer_id = 0;
     uint32_t chunk_index = 0;
