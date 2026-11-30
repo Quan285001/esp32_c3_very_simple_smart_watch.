@@ -349,7 +349,7 @@ The table ends at `0x400000`, exactly the 4 MiB address-space boundary. Existing
 
 ## 2026-11-30 — face installation transaction coordinator
 
-**COORDINATOR SOURCE ADDED / HOST AND ESP-IDF VERIFICATION PENDING / BLE NOT CONNECTED.**
+**SOURCE IMPLEMENTED / HOST REGRESSION PASS / DEFAULT + LITTLEFS ESP-IDF BUILDS PASS / BLE NOT CONNECTED.**
 
 FaceInstallCoordinator now joins the existing storage primitives into one synchronous transaction boundary:
 
@@ -368,4 +368,4 @@ Failure boundaries are deliberate:
 - Once the package is published, a metadata commit error does not delete the package; the result explicitly reports package_published=true, and boot-time dual-copy recovery remains authoritative if the NVS result is uncertain.
 - The coordinator does not own the NVS session or stager and requires serialized calls. It is not yet wired to BLE, the runtime coordinator, or app_main().
 
-The host workflow now compiles the coordinator into the face-install test target with strict warnings and ASan/UBSan. CI results for these newest commits are pending. No target flash, LittleFS format, physical storage I/O, or BLE transfer test was performed.
+The host workflow now compiles the coordinator into the face-install test target with strict warnings and ASan/UBSan. Workflow run 46379236107 passed the complete host regression suite, including the new coordinator happy-path and target-slot mismatch tests. Firmware workflow run 46378699474 passed both default and configured-LittleFS build steps; the final component size-report step was still running at the time of this status update. No target flash, LittleFS format, physical storage I/O, or BLE transfer test was performed.
