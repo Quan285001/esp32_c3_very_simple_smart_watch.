@@ -7,6 +7,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "rendering/rendering_core.h"
+#include "rgb565_wire_format.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -15,8 +16,8 @@ namespace watch::display {
 
 // Bounded transfer workspace: 32x32 RGB565 pixels, byte-swapped for the
 // GC9A01 SPI wire format. The complete 240x240 framebuffer is never allocated.
-constexpr uint16_t kGc9a01TileWidth = 32U;
-constexpr uint16_t kGc9a01TileHeight = 32U;
+constexpr uint16_t kGc9a01TileWidth = kRgb565WireTileMaximumWidth;
+constexpr uint16_t kGc9a01TileHeight = kRgb565WireTileMaximumHeight;
 constexpr size_t kGc9a01TilePixelCapacity =
     static_cast<size_t>(kGc9a01TileWidth) * kGc9a01TileHeight;
 constexpr size_t kGc9a01TransferBufferBytes =
