@@ -159,7 +159,7 @@ int main() {
     assert(!invalid.mount_filesystem_without_format());
 
     LittleFsBootStorageBackend backend(
-        &session, "faces", temp.path, validate_file, "valid");
+        &session, "faces", temp.path, validate_file, expected_content);
     assert(backend.is_configured());
     assert(backend.load_active_metadata_candidates(nullptr) ==
            BootMetadataStatus::kInvalid);
