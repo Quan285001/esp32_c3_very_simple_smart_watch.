@@ -1,6 +1,6 @@
 # Rendering core
 
-Project-owned deterministic rasterization core for the shared WebAssembly/native renderer.
+Project-owned deterministic R1 rasterization core with native, WebAssembly-test and browser-reference implementations.
 
 ## Current implementation
 
@@ -25,9 +25,18 @@ The text API accepts a 95-glyph × 7-row table. The canonical R1 behavior matrix
 
 The API writes only to the caller's tile. A host test may use a full 240×240 array, while firmware can pass a scanline or a smaller tile. It does not own SPI/DMA buffers and has no display-driver dependency.
 
+## Browser R1 reference renderer
+
+`web/rendering-r1-preview.js` now includes a bounded JavaScript framebuffer implementation for the same R1 subset. It produces RGB565 pixels, applies the same aperture/shape/text/z-order rules, and serializes little-endian bytes. Its golden framebuffer hash matches the native and Emscripten/WASM golden hash exactly.
+
+The legacy object-editor canvas uses this browser framebuffer only when the complete design passes `WfsDeviceCompatibility.validateR1Design()`. Transparent hit targets preserve editing interactions. If a design is outside R1, the renderer declines it and the existing preview path remains in use; it does not silently approximate unsupported effects.
+
+This is a second implementation of the versioned R1 specification, not the WASM module running in the browser. Emscripten currently verifies native/WASM parity in CI; it is not yet shipped as an offline browser runtime.
+
 ## Remaining rendering work
 
-- Integrate the shared renderer into the complete Web Device Preview. The current Web Studio preview shares the canonical WFS Mono bitmap font for compatible text, but shapes, clipping, background composition and the complete device framebuffer are not yet rendered through the shared WASM core.
+- Integrate the R1 framebuffer into the active 32-template Template Studio preview where the generated design is fully R1-compatible. The active gallery/customizer currently uses the independent 480×480 template renderer in `web/template-studio.js`; it is not yet using the new framebuffer.
+- Decide the scope of the next renderer version before expanding the active template catalog. Many templates export raster image assets and use effects/dynamic objects outside R1. Supporting those requires a versioned image/effect pipeline (likely streamed RGB565 image drawing plus dynamic-object rendering), or an explicit staged policy where unsupported templates remain design-only until their renderer support exists.
 - Extend beyond the bounded R1 subset in versioned steps: images, alpha/blending, rotation, strokes/arcs, dynamic time/date/weather/battery values, and deterministic effects. Do not advertise unsupported objects as pixel-identical.
 - Implement the firmware Design Runtime, GC9A01 display adapter and SPI/DMA buffer lifecycle. The current core deliberately owns neither the display driver nor DMA buffers.
 - Expand the golden framebuffer suite to cover edge cases and additional scene combinations; retain byte-for-byte native/WASM parity for every supported deterministic fixture.
