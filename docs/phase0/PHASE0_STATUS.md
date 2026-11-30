@@ -602,7 +602,7 @@ The C++ raster core now provides caller-owned tile initialization, circular-aper
 
 ## 2026-11-30 — concrete LittleFS/NVS boot backend slice
 
-**SOURCE IMPLEMENTED / ESP-IDF BUILD PENDING / APP STARTUP NOT YET WIRED / HARDWARE BLOCKED.**
+**SOURCE IMPLEMENTED / INITIAL COMMIT STATUS SUPERSEDED BY CONDITIONAL APP_MAIN WIRING BELOW / ESP-IDF BUILD PENDING / HARDWARE BLOCKED.**
 
 - Added `LittleFsBootStorageBackend` as a concrete implementation of the read-only `BootStorageBackend` boundary. It mounts through the existing `mount_littlefs_volume()` helper (whose configuration keeps `format_if_mount_failed=false`), loads the ordered two-copy metadata candidates through the existing `NvsMetadataSession`, checks the selected A/B path is a non-empty regular file, and delegates complete WFS1 verification to an injected callback.
 - Partition label and mount path are constructor inputs rather than guessed constants. This deliberately avoids committing an unverified partition table or assuming flash capacity.
