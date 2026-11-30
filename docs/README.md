@@ -541,5 +541,5 @@ Project Technical Handbook · ESP32-C3 Smart Watch
 - [Project Handoff Report](PROJECT_HANDOFF_REPORT.md) — concise current implementation/status snapshot.
 - [Archived Handoff History](archive/PROJECT_HANDOFF_HISTORY_2026-11-29.md) — chronological historical notes; not authoritative for current status.
 - [Phase 0 Status](phase0/PHASE0_STATUS.md) — current phase gates and CI evidence.
-- [GC9A01 Display Driver Design](phase0/DISPLAY_DRIVER_DESIGN.md) — SPI/DMA adapter, tile memory budget, diagnostic boot integration and hardware test gates.
+- [GC9A01 Display Driver Design](phase0/DISPLAY_DRIVER_DESIGN.md) — SPI/DMA adapter, tile memory budget, diagnostic boot integration and hardware test gates.\n- [WFS v1 BLE Protocol](phase0/WFS_BLE_PROTOCOL.md) — current Web GATT UUIDs, frame format, message IDs, ACK/retry contract and VERIFY/APPLY boundary.
 - [WFS v1 Audit](phase0/WFS_V1_AUDIT.md) — frontend protocol and package contract audit.
