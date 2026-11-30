@@ -189,10 +189,86 @@ void test_write_failure_and_package_bounds() {
     assert(received == 4U && writer.calls == 1U);
 }
 
+
+void test_shared_request_sequence_guard() {
+    WfsRequestSequenceGuard guard;
+    guard.begin(0x11223344U, 1U);
+    assert(guard.is_active());
+    assert(guard.session_id() == 0x11223344U);
+    assert(guard.next_sequence() == 1U);
+
+    const uint8_t control_frame[] = {
+        0x57U,0x46U,1U,0U,0x03U,0U,1U,0U,
+        0x44U,0x33U,0x22U,0x11U,0U,0U,0U,0U
+    };
+    WfsFrameView control{};
+    control.type = static_cast<uint8_t>(WfsMessageType::kGetCapabilities);
+    control.sequence = 1U;
+    control.session_id = 0x11223344U;
+    assert(guard.accept(control, control_frame, sizeof(control_frame)) ==
+           WfsRequestSequenceError::kOk);
+    assert(guard.next_sequence() == 2U);
+
+    const uint8_t data_frame[] = {
+        0x57U,0x46U,1U,0U,0x22U,0U,2U,0U,
+        0x44U,0x33U,0x22U,0x11U,9U,0U,0U,0U,
+        1U,2U,3U,4U,5U,6U,7U,8U,0xAAU
+    };
+    WfsFrameView data{};
+    data.type = static_cast<uint8_t>(WfsMessageType::kData);
+    data.sequence = 2U;
+    data.session_id = 0x11223344U;
+    data.payload_length = 9U;
+    assert(guard.accept(data, data_frame, sizeof(data_frame)) ==
+           WfsRequestSequenceError::kOk);
+    assert(guard.next_sequence() == 3U);
+
+    // The web client retries the exact same encoded DATA frame after a lost ACK.
+    assert(guard.accept(data, data_frame, sizeof(data_frame)) ==
+           WfsRequestSequenceError::kDuplicateData);
+
+    auto conflicting = data_frame;
+    conflicting[24] ^= 0x01U;
+    assert(guard.accept(data, conflicting, sizeof(conflicting)) ==
+           WfsRequestSequenceError::kConflictingDuplicate);
+
+    // A control request cannot replay a sequence even if its bytes are identical.
+    control.sequence = 2U;
+    assert(guard.accept(control, control_frame, sizeof(control_frame)) ==
+           WfsRequestSequenceError::kConflictingDuplicate);
+
+    data.sequence = 3U;
+    data.session_id = 0x55667788U;
+    assert(guard.accept(data, data_frame, sizeof(data_frame)) ==
+           WfsRequestSequenceError::kSessionMismatch);
+
+    data.session_id = 0x11223344U;
+    data.sequence = 4U;
+    assert(guard.accept(data, data_frame, sizeof(data_frame)) ==
+           WfsRequestSequenceError::kUnexpectedSequence);
+
+    // Sequence arithmetic wraps naturally at uint16_t.
+    guard.begin(7U, 0xFFFFU);
+    WfsFrameView wrap{};
+    wrap.type = static_cast<uint8_t>(WfsMessageType::kGetStatus);
+    wrap.sequence = 0xFFFFU;
+    wrap.session_id = 7U;
+    const uint8_t wrap_frame[kWfsFrameHeaderBytes] = {
+        0x57U,0x46U,1U,0U,0x05U,0U,0xFFU,0xFFU,
+        7U,0U,0U,0U,0U,0U,0U,0U
+    };
+    assert(guard.accept(wrap, wrap_frame, sizeof(wrap_frame)) ==
+           WfsRequestSequenceError::kOk);
+    assert(guard.next_sequence() == 0U);
+    guard.reset();
+    assert(!guard.is_active());
+}
+
 }  // namespace
 
 int main() {
     test_crc_and_frame_codec();
+    test_shared_request_sequence_guard();
     test_data_chunk_and_ack();
     test_stop_and_wait_receiver();
     test_write_failure_and_package_bounds();
