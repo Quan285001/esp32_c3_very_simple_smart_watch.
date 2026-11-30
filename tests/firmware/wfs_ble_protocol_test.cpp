@@ -227,9 +227,10 @@ void test_shared_request_sequence_guard() {
     assert(guard.accept(data, data_frame, sizeof(data_frame)) ==
            WfsRequestSequenceError::kDuplicateData);
 
-    auto conflicting = data_frame;
+    std::array<uint8_t, sizeof(data_frame)> conflicting{};
+    std::memcpy(conflicting.data(), data_frame, sizeof(data_frame));
     conflicting[24] ^= 0x01U;
-    assert(guard.accept(data, conflicting, sizeof(conflicting)) ==
+    assert(guard.accept(data, conflicting.data(), conflicting.size()) ==
            WfsRequestSequenceError::kConflictingDuplicate);
 
     // A control request cannot replay a sequence even if its bytes are identical.
