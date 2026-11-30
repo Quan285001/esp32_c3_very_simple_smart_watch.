@@ -1,5 +1,6 @@
 #include "wfs_protocol_handler.h"
 
+#include <climits>
 #include <cstdio>
 #include <cstring>
 
@@ -18,9 +19,7 @@ bool json_uint32(const cJSON* object, const char* key, uint32_t* output) {
     if (object == nullptr || key == nullptr || output == nullptr) return false;
     const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, key);
     if (!cJSON_IsNumber(item) || item->valuedouble < 0.0 ||
-        item->valuedouble > 4294967295.0 ||
-        item->valuedouble != static_cast<double>(item->valueint) &&
-            item->valuedouble > 2147483647.0) {
+        item->valuedouble > 4294967295.0) {
         return false;
     }
     const double value = item->valuedouble;
@@ -333,8 +332,8 @@ bool WfsProtocolHandler::handle(
         else if (state == WfsTransferState::kVerified) transfer_state = "VERIFIED";
         else if (state == WfsTransferState::kComplete) transfer_state = "COMPLETE";
         else if (state == WfsTransferState::kFailed) transfer_state = "FAILED";
-        const auto& selection = storage_ == nullptr
-            ? storage::BootFaceSelection{} : storage_->active_selection();
+        storage::BootFaceSelection selection{};
+        if (storage_ != nullptr) selection = storage_->active_selection();
         const char* face_id = selection.design_id_length > 0U
             ? selection.design_id : "";
         cJSON* reply = cJSON_CreateObject();
@@ -362,16 +361,23 @@ bool WfsProtocolHandler::handle(
         }
         uint32_t transfer_id = 0U;
         uint32_t package_length = 0U;
-        const char* design_id = nullptr;
+        const char* design_id_value = nullptr;
         size_t design_id_length = 0U;
+        char design_id[kWfsTransferDesignIdCapacity + 1U]{};
         const char* digest_hex = nullptr;
         size_t digest_length = 0U;
         uint8_t digest[kWfsTransferDigestBytes]{};
-        const bool valid = json_uint32(request_object, "transferId", &transfer_id) &&
+        bool valid = json_uint32(request_object, "transferId", &transfer_id) &&
             json_uint32(request_object, "packageLength", &package_length) &&
-            json_string(request_object, "designId", &design_id, &design_id_length) &&
+            json_string(request_object, "designId", &design_id_value, &design_id_length) &&
             json_string(request_object, "payloadSha256", &digest_hex, &digest_length) &&
+            design_id_length > 0U &&
+            design_id_length <= kWfsTransferDesignIdCapacity &&
             parse_digest(digest_hex, digest_length, digest);
+        if (valid) {
+            std::memcpy(design_id, design_id_value, design_id_length);
+            design_id[design_id_length] = '\0';
+        }
         cJSON_Delete(request_object);
         if (!valid) {
             return send_error("invalid_begin_fields", response, response_capacity,
