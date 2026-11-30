@@ -14,7 +14,9 @@ bool same_selected_record(const ActiveFaceMetadata& candidate,
         candidate.design_id_length == selection.design_id_length &&
         candidate.design_id_length <= kMetadataDesignIdCapacity &&
         std::memcmp(candidate.design_id, selection.design_id,
-                    candidate.design_id_length) == 0;
+                    candidate.design_id_length) == 0 &&
+        std::memcmp(candidate.package_sha256, selection.package_sha256,
+                    kMetadataDigestSize) == 0;
 }
 
 }  // namespace
