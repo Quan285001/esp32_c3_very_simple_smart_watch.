@@ -14,8 +14,8 @@
 
 namespace watch::display {
 
-// Bounded transfer workspace: 32x32 RGB565 pixels, byte-swapped for the
-// GC9A01 SPI wire format. The complete 240x240 framebuffer is never allocated.
+// Bounded 32x32 RGB565 tile workspaces. The complete 240x240 framebuffer is
+// never allocated; render and DMA serialization buffers are 2 KiB each.
 constexpr uint16_t kGc9a01TileWidth = kRgb565WireTileMaximumWidth;
 constexpr uint16_t kGc9a01TileHeight = kRgb565WireTileMaximumHeight;
 constexpr size_t kGc9a01TilePixelCapacity =
