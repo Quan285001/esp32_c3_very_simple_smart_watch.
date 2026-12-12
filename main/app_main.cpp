@@ -366,7 +366,7 @@ void run_button_menu() {
     ESP_LOGI(kTag,"Menu: hold BOOT 900 ms to open/close; tap in Connectivity to toggle BLE. GPIO9 sampled after boot only.");
     for(;;) {
         const uint32_t now=static_cast<uint32_t>(esp_timer_get_time()/1000);
-        const bool pressed=gpio_get_level(board::buttons::kBoot)==0;
+        const bool pressed=gpio_get_level(static_cast<gpio_num_t>(board::buttons::kBoot))==0;
         switch(gesture.update(pressed,now)) {
             case watch::runtime::ButtonAction::kMenuOpened:
                 g_connectivity_menu_open.store(true);
