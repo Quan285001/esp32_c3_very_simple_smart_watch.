@@ -110,8 +110,8 @@ bool parse_json_object(
     const char* const payload_end =
         reinterpret_cast<const char*>(payload) + length;
     while (parse_end < payload_end &&
-           (*parse_end == ' ' || *parse_end == '\\t' ||
-            *parse_end == '\\r' || *parse_end == '\\n')) {
+           (*parse_end == ' ' || *parse_end == '\t' ||
+            *parse_end == '\r' || *parse_end == '\n')) {
         ++parse_end;
     }
     if (parse_end != payload_end) {
