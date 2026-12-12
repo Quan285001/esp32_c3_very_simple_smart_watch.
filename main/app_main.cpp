@@ -1,5 +1,6 @@
 #include <Arduino.h>
 
+#include <atomic>
 #include <inttypes.h>
 #include <cstdio>
 #include <cstring>
@@ -39,6 +40,7 @@ watch::display::Gc9a01Display g_gc9a01_display;
 watch::transport::WfsBleService* g_wfs_ble_service = nullptr;
 SemaphoreHandle_t g_display_mutex = nullptr;
 watch::storage::BootFaceSelection g_current_face_selection{};
+std::atomic<bool> g_connectivity_menu_open{false};
 
 static_assert(sizeof(void*) == 4, "ESP32-C3 target must use 32-bit pointers");
 static_assert(
@@ -278,13 +280,20 @@ bool render_selected_face(
 #endif
 }
 
+bool render_connectivity_menu(bool ble_on);
+
 bool render_applied_face(
     const watch::storage::BootFaceSelection& selection, void*) {
     if (g_display_mutex == nullptr ||
         xSemaphoreTake(g_display_mutex, portMAX_DELAY) != pdTRUE) return false;
     const bool rendered = render_selected_face(selection);
-    if (rendered) g_current_face_selection = selection;
+    // Metadata has already been committed by APPLY. Keep the new selection
+    // even if an immediate panel redraw fails; menu exit can retry it.
+    g_current_face_selection = selection;
     (void)xSemaphoreGive(g_display_mutex);
+    if (g_connectivity_menu_open.load()) {
+        (void)render_connectivity_menu(watch::transport::watch_ble_is_running());
+    }
     return rendered;
 }
 
@@ -353,10 +362,12 @@ void run_button_menu() {
         const bool pressed=gpio_get_level(board::buttons::kBoot)==0;
         switch(gesture.update(pressed,now)) {
             case watch::runtime::ButtonAction::kMenuOpened:
+                g_connectivity_menu_open.store(true);
                 (void)render_connectivity_menu(watch::transport::watch_ble_is_running());
                 ESP_LOGI(kTag,"Connectivity menu opened.");
                 break;
             case watch::runtime::ButtonAction::kMenuClosed:
+                g_connectivity_menu_open.store(false);
                 (void)restore_watch_face();
                 ESP_LOGI(kTag,"Connectivity menu closed.");
                 break;
