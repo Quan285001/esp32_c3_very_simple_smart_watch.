@@ -21,6 +21,7 @@ on:
       - "main/rendering/**"
       - "main/display/**"
       - "main/runtime/**"
+      - "main/transport/**"
       - "tests/firmware/**"
       - "tests/fixtures/*.wfs"
       - ".github/workflows/firmware-host-tests.yml"
@@ -45,7 +46,7 @@ jobs:
       - name: Install OpenSSL development headers for host SHA-256 tests
         run: |
           sudo apt-get update
-          sudo apt-get install -y libssl-dev
+          sudo apt-get install -y libssl-dev libcjson-dev
 
       - name: Compile and run WFS v1 BLE frame and stop-and-wait tests
         run: |
@@ -68,6 +69,15 @@ jobs:
           UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             /tmp/wfs_ble_protocol_sanitized
 
+      - name: Compile and run WFS protocol dispatcher tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -Itests/firmware/stubs -Imain -Imain/transport -I/usr/include/cjson main/transport/wfs_ble_protocol.cpp main/transport/wfs_transfer_session.cpp main/transport/wfs_protocol_handler.cpp tests/firmware/wfs_protocol_handler_test.cpp -lcjson -o /tmp/wfs_protocol_handler_test
+          /tmp/wfs_protocol_handler_test
+
+      - name: Run WFS protocol dispatcher tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Itests/firmware/stubs -Imain -Imain/transport -I/usr/include/cjson main/transport/wfs_ble_protocol.cpp main/transport/wfs_transfer_session.cpp main/transport/wfs_protocol_handler.cpp tests/firmware/wfs_protocol_handler_test.cpp -lcjson -o /tmp/wfs_protocol_handler_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 /tmp/wfs_protocol_handler_sanitized
       - name: Compile and run WFS transfer session tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
