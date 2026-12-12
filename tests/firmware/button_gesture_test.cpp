@@ -18,8 +18,8 @@ void test_long_press_opens_and_closes() {
     assert(b.menu_open()); release(b,1000U);
     assert(b.update(false,1035U)==ButtonAction::kNone);
     press(b,1200U);
-    assert(b.update(true,2135U)==ButtonAction::kNone);
-    assert(b.update(true,2136U)==ButtonAction::kMenuClosed);
+    assert(b.update(true,2134U)==ButtonAction::kNone);
+    assert(b.update(true,2135U)==ButtonAction::kMenuClosed);
     assert(!b.menu_open());
 }
 void test_short_press_toggles_only_in_menu() {

@@ -288,7 +288,7 @@ bool render_applied_face(
 
 bool render_diagnostic_face() {
     using namespace watch::rendering;
-    static constexpr char kText[] = "12:00\\nWFS R1";
+    static constexpr char kText[] = "12:00\nWFS R1";
     static constexpr RenderObject kObjects[] = {
         {0,RenderObjectType::kCircle,kRenderObjectVisible,0x39e7U,8,8,224,224},
         {1,RenderObjectType::kCircle,kRenderObjectVisible,0x0863U,15,15,210,210},
@@ -307,8 +307,8 @@ bool render_diagnostic_face() {
 
 bool render_connectivity_menu(bool ble_on) {
     using namespace watch::rendering;
-    static constexpr char kOff[]="MENU\\nConnectivity\\nBLE: OFF\\nTap: toggle\\nHold: back";
-    static constexpr char kOn[]="MENU\\nConnectivity\\nBLE: ON\\nTap: toggle\\nHold: back";
+    static constexpr char kOff[]="MENU\nConnectivity\nBLE: OFF\nTap: toggle\nHold: back";
+    static constexpr char kOn[]="MENU\nConnectivity\nBLE: ON\nTap: toggle\nHold: back";
     static constexpr RenderObject kTemplate={0,RenderObjectType::kText,kRenderObjectVisible,
         0xffffU,24,42,192,160,0U,0U,2U,TextAlign::kLeft};
     RenderObject object=kTemplate;
