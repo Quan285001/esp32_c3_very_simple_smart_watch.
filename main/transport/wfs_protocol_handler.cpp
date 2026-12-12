@@ -96,12 +96,29 @@ bool parse_json_object(
     if (payload == nullptr || length == 0U ||
         length > kWfsControlPayloadMaximum ||
         !bounded_json_depth(payload, length)) return false;
-    cJSON* parsed = cJSON_ParseWithLength(
-        reinterpret_cast<const char*>(payload), length);
-    if (parsed == nullptr || !cJSON_IsObject(parsed)) {
+    const char* parse_end = nullptr;
+    cJSON* parsed = cJSON_ParseWithLengthOpts(
+        reinterpret_cast<const char*>(payload), length, &parse_end, 0);
+    if (parsed == nullptr || !cJSON_IsObject(parsed) || parse_end == nullptr) {
         cJSON_Delete(parsed);
         return false;
     }
+
+    // cJSON's length-bounded parser can successfully parse a valid prefix.
+    // WFS control payloads must contain exactly one JSON object, followed only
+    // by JSON whitespace; reject concatenated objects and trailing garbage.
+    const char* const payload_end =
+        reinterpret_cast<const char*>(payload) + length;
+    while (parse_end < payload_end &&
+           (*parse_end == ' ' || *parse_end == '\\t' ||
+            *parse_end == '\\r' || *parse_end == '\\n')) {
+        ++parse_end;
+    }
+    if (parse_end != payload_end) {
+        cJSON_Delete(parsed);
+        return false;
+    }
+
     *output = parsed;
     return true;
 }
