@@ -803,3 +803,15 @@ This entry supersedes the earlier latest ESP-IDF compile is pending wording abov
 - Important integration boundary: start_watch_ble() / stop_watch_ble() exist, but the current app_main() is still the Phase 0 diagnostic smoke test and ends by suspending its task. No watch-side Menu → Connectivity input path calls start_watch_ble() yet. Therefore the radio remains off after boot as required, but the user cannot yet start advertising through a completed on-watch UI.
 - CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=247 is configured and the GATT server records the negotiated MTU. The required 247-byte MTU and 240-byte WFS frames still need a real Web Bluetooth client test; host tests do not prove OS-level MTU negotiation.
 - No physical flash, BLE radio start, phone connection, hardware transfer, NVS erase, or LittleFS format was performed. No published A/B face or active metadata was modified.
+
+
+## 2026-12-13 — single-button runtime menu and explicit BLE control
+
+- Replaced the Phase 0 permanent `vTaskSuspend()` with a low-duty event loop. It samples BOOT every 20 ms and sleeps between samples; no busy wait or periodic display redraw is introduced.
+- Added portable button gesture logic with 35 ms debounce and 900 ms long-press recognition. Hold BOOT to open/close Connectivity; tap while the menu is open to start or stop BLE.
+- GPIO9 is configured active-low with pull-up only after normal boot. GPIO9 is a strapping/BOOT pin: do not hold BOOT during reset while testing the menu. Download-mode behavior is not changed.
+- Added a compact on-panel menu showing BLE OFF/ON and the one-button gestures. Exiting restores the selected WFS face or the diagnostic fallback.
+- Added a display mutex so menu redraws and the BLE worker's post-APPLY redraw cannot concurrently use the SPI display adapter.
+- BLE remains OFF after boot. Existing runtime gates continue to reject BLE start if storage or display is degraded; a build without configured LittleFS service also rejects start safely.
+- Added host tests for debounce, short/long press, menu state and uint32 millisecond rollover; CI runs strict warnings plus ASan/UBSan.
+- Verification boundary: source implementation only until CI completes. GPIO9 electrical behavior, screen legibility, BLE advertising, phone connection, MTU negotiation and WFS upload still require hardware testing. No flash/NVS erase, LittleFS format or device flashing was performed.

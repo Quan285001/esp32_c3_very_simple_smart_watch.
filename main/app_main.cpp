@@ -5,9 +5,12 @@
 #include <cstring>
 
 #include "board_config.h"
+#include "driver/gpio.h"
+#include "esp_timer.h"
 #include "display/gc9a01_display.h"
 #include "rendering/rendering_core.h"
 #include "runtime/runtime_coordinator.h"
+#include "runtime/button_gesture.h"
 #include "transport/wfs_ble_control.h"
 #include "transport/wfs_ble_service.h"
 #include "transport/wfs_face_install_storage.h"
@@ -23,6 +26,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 
 namespace {
 
@@ -33,6 +37,7 @@ watch::storage::NvsMetadataSession g_nvs_metadata_session;
 watch::runtime::RuntimeCoordinator g_runtime_coordinator;
 watch::display::Gc9a01Display g_gc9a01_display;
 watch::transport::WfsBleService* g_wfs_ble_service = nullptr;
+SemaphoreHandle_t g_display_mutex = nullptr;
 
 static_assert(sizeof(void*) == 4, "ESP32-C3 target must use 32-bit pointers");
 static_assert(
@@ -274,8 +279,100 @@ bool render_selected_face(
 
 bool render_applied_face(
     const watch::storage::BootFaceSelection& selection, void*) {
-    return render_selected_face(selection);
+    if (g_display_mutex == nullptr ||
+        xSemaphoreTake(g_display_mutex, portMAX_DELAY) != pdTRUE) return false;
+    const bool rendered = render_selected_face(selection);
+    (void)xSemaphoreGive(g_display_mutex);
+    return rendered;
 }
+
+bool render_diagnostic_face() {
+    using namespace watch::rendering;
+    static constexpr char kText[] = "12:00\\nWFS R1";
+    static constexpr RenderObject kObjects[] = {
+        {0,RenderObjectType::kCircle,kRenderObjectVisible,0x39e7U,8,8,224,224},
+        {1,RenderObjectType::kCircle,kRenderObjectVisible,0x0863U,15,15,210,210},
+        {2,RenderObjectType::kRectangle,kRenderObjectVisible,0x07ffU,116,27,8,16},
+        {2,RenderObjectType::kRectangle,kRenderObjectVisible,0x07ffU,116,197,8,16},
+        {2,RenderObjectType::kRectangle,kRenderObjectVisible,0x07ffU,27,116,16,8},
+        {2,RenderObjectType::kRectangle,kRenderObjectVisible,0x07ffU,197,116,16,8},
+        {3,RenderObjectType::kText,kRenderObjectVisible,0xffffU,40,80,160,56,0U,5U,4U,TextAlign::kCenter},
+        {4,RenderObjectType::kText,kRenderObjectVisible,0x07ffU,40,145,160,28,6U,6U,2U,TextAlign::kCenter},
+        {5,RenderObjectType::kCircle,kRenderObjectVisible,0xffffU,114,114,12,12},
+    };
+    const RenderSceneView scene{0x0863U,kObjects,sizeof(kObjects)/sizeof(kObjects[0]),
+        kText,sizeof(kText)-1U,wfs_mono_5x7_v1_glyph_rows()};
+    return g_gc9a01_display.render_scene(scene)==ESP_OK;
+}
+
+bool render_connectivity_menu(bool ble_on) {
+    using namespace watch::rendering;
+    static constexpr char kOff[]="MENU\\nConnectivity\\nBLE: OFF\\nTap: toggle\\nHold: back";
+    static constexpr char kOn[]="MENU\\nConnectivity\\nBLE: ON\\nTap: toggle\\nHold: back";
+    static constexpr RenderObject kTemplate={0,RenderObjectType::kText,kRenderObjectVisible,
+        0xffffU,24,42,192,160,0U,0U,2U,TextAlign::kLeft};
+    RenderObject object=kTemplate;
+    const char* text=ble_on?kOn:kOff;
+    const size_t length=ble_on?sizeof(kOn)-1U:sizeof(kOff)-1U;
+    object.text_length=static_cast<uint16_t>(length);
+    const RenderSceneView scene{0x0000U,&object,1U,text,length,wfs_mono_5x7_v1_glyph_rows()};
+    if(g_display_mutex==nullptr || xSemaphoreTake(g_display_mutex,portMAX_DELAY)!=pdTRUE) return false;
+    const esp_err_t result=g_gc9a01_display.render_scene(scene);
+    (void)xSemaphoreGive(g_display_mutex);
+    return result==ESP_OK;
+}
+
+bool restore_watch_face(const watch::storage::BootFaceSelection& selection) {
+    if(g_display_mutex==nullptr || xSemaphoreTake(g_display_mutex,portMAX_DELAY)!=pdTRUE) return false;
+    bool rendered=false;
+    if(selection.source!=watch::storage::BootFaceSource::kBuiltInFallback)
+        rendered=render_selected_face(selection);
+    if(!rendered) rendered=render_diagnostic_face();
+    (void)xSemaphoreGive(g_display_mutex);
+    return rendered;
+}
+
+void run_button_menu(const watch::storage::BootFaceSelection& selection) {
+    gpio_config_t config{};
+    config.pin_bit_mask=1ULL<<board::buttons::kBoot;
+    config.mode=GPIO_MODE_INPUT;
+    config.pull_up_en=GPIO_PULLUP_ENABLE;
+    config.pull_down_en=GPIO_PULLDOWN_DISABLE;
+    config.intr_type=GPIO_INTR_DISABLE;
+    const esp_err_t configured=gpio_config(&config);
+    if(configured!=ESP_OK) {
+        ESP_LOGE(kTag,"BOOT button GPIO setup failed: %s",esp_err_to_name(configured));
+        for(;;) vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+    watch::runtime::ButtonGesture gesture;
+    ESP_LOGI(kTag,"Menu: hold BOOT 900 ms to open/close; tap in Connectivity to toggle BLE. GPIO9 sampled after boot only.");
+    for(;;) {
+        const uint32_t now=static_cast<uint32_t>(esp_timer_get_time()/1000);
+        const bool pressed=gpio_get_level(board::buttons::kBoot)==0;
+        switch(gesture.update(pressed,now)) {
+            case watch::runtime::ButtonAction::kMenuOpened:
+                (void)render_connectivity_menu(watch::transport::watch_ble_is_running());
+                ESP_LOGI(kTag,"Connectivity menu opened.");
+                break;
+            case watch::runtime::ButtonAction::kMenuClosed:
+                (void)restore_watch_face(selection);
+                ESP_LOGI(kTag,"Connectivity menu closed.");
+                break;
+            case watch::runtime::ButtonAction::kToggleConnectivity: {
+                const esp_err_t result=watch::transport::watch_ble_is_running()
+                    ? watch::transport::stop_watch_ble()
+                    : watch::transport::start_watch_ble();
+                if(result!=ESP_OK) ESP_LOGW(kTag,"BLE toggle rejected/failed: %s",esp_err_to_name(result));
+                (void)render_connectivity_menu(watch::transport::watch_ble_is_running());
+                break;
+            }
+            case watch::runtime::ButtonAction::kNone:
+            default: break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}
+
 
 void log_memory_snapshot(const char* checkpoint) {
     const size_t free_8bit = heap_caps_get_free_size(MALLOC_CAP_8BIT);
@@ -388,11 +485,20 @@ extern "C" void app_main(void) {
     // Initialize the GC9A01 panel and send a static diagnostic scene through
     // the bounded R1 tile renderer. This confirms the software path only; the
     // visible panel output still requires a physical hardware check.
-    const bool display_ready = initialize_display();
+    bool display_ready = initialize_display();
     if (display_ready && boot_selection.source !=
             watch::storage::BootFaceSource::kBuiltInFallback) {
         if (!render_selected_face(boot_selection)) {
             ESP_LOGW(kTag, "Custom face unavailable to R1 renderer; diagnostic fallback remains visible.");
+        }
+    }
+
+    if (display_ready) {
+        g_display_mutex = xSemaphoreCreateMutex();
+        if (g_display_mutex == nullptr) {
+            ESP_LOGE(kTag, "Display mutex allocation failed; disabling display-dependent transfer.");
+            (void)g_gc9a01_display.end();
+            display_ready = false;
         }
     }
 
@@ -446,10 +552,10 @@ extern "C" void app_main(void) {
 
     ESP_LOGI(kTag, "Phase 0 framework + boot-selection + GC9A01 diagnostic path reached M3.");
 
-    // TEMPORARY Phase 0 smoke-test behavior only. app_main() must later become
-    // the real application coordinator/startup path; this permanent suspend is
-    // not the planned Phase 1 runtime architecture.
-    vTaskSuspend(nullptr);
+    // No radio is started here. The user must explicitly open Connectivity
+    // and tap the BOOT button; the loop sleeps between 20 ms input samples.
+    if (display_ready) run_button_menu(boot_selection);
+    for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
 }
 
 namespace watch::transport {

@@ -3,6 +3,7 @@ idf_component_register(
         "app_main.cpp"
         "display/gc9a01_display.cpp"
         "runtime/runtime_coordinator.cpp"
+        "runtime/button_gesture.cpp"
         "rendering/rendering_core.cpp"
         "rendering/wfs_layout_scene_adapter.cpp"
         "storage/littlefs_volume.cpp"

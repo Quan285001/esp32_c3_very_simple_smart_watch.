@@ -272,6 +272,22 @@ jobs:
           UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
             /tmp/runtime_coordinator_sanitized
 
+      - name: Compile and run debounced single-button gesture tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -Imain/runtime main/runtime/button_gesture.cpp \
+            tests/firmware/button_gesture_test.cpp -o /tmp/button_gesture_test
+          /tmp/button_gesture_test
+
+      - name: Run single-button gesture tests with address and undefined-behavior sanitizers
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Imain/runtime main/runtime/button_gesture.cpp \
+            tests/firmware/button_gesture_test.cpp -o /tmp/button_gesture_sanitized
+          ASAN_OPTIONS=detect_leaks=1:strict_string_checks=1 \
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 /tmp/button_gesture_sanitized
+
       - name: Compile and run rendering core tests
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
