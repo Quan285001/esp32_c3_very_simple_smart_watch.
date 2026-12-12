@@ -11,6 +11,18 @@ using namespace watch::transport;
 // satisfy its concrete adapter references without linking the ESP-IDF storage
 // implementation or touching any filesystem/NVS state.
 namespace watch::transport {
+WfsTransferStorageResult WfsFaceInstallStorage::begin(
+    const WfsTransferBeginRequest&) { return WfsTransferStorageResult::kFailure; }
+WfsTransferStorageResult WfsFaceInstallStorage::write_chunk(
+    uint64_t, const uint8_t*, size_t) { return WfsTransferStorageResult::kFailure; }
+WfsTransferStorageResult WfsFaceInstallStorage::verify(
+    const char*, size_t, const uint8_t[kWfsTransferDigestBytes]) {
+    return WfsTransferStorageResult::kFailure;
+}
+WfsTransferStorageResult WfsFaceInstallStorage::apply() {
+    return WfsTransferStorageResult::kFailure;
+}
+void WfsFaceInstallStorage::abort() {}
 bool WfsFaceInstallStorage::is_configured() const { return false; }
 uint32_t WfsFaceInstallStorage::available_staging_bytes() const { return 0U; }
 const storage::BootFaceSelection& WfsFaceInstallStorage::active_selection() const {
