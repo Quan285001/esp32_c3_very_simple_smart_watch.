@@ -10,6 +10,10 @@ using namespace watch::transport;
 // The dispatcher is tested with storage unavailable. These narrow definitions
 // satisfy its concrete adapter references without linking the ESP-IDF storage
 // implementation or touching any filesystem/NVS state.
+namespace watch::storage {
+FacePackageStager::~FacePackageStager() = default;
+}  // namespace watch::storage
+
 namespace watch::transport {
 WfsTransferStorageResult WfsFaceInstallStorage::begin(
     const WfsTransferBeginRequest&) { return WfsTransferStorageResult::kFailure; }
