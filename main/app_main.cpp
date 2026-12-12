@@ -38,6 +38,7 @@ watch::runtime::RuntimeCoordinator g_runtime_coordinator;
 watch::display::Gc9a01Display g_gc9a01_display;
 watch::transport::WfsBleService* g_wfs_ble_service = nullptr;
 SemaphoreHandle_t g_display_mutex = nullptr;
+watch::storage::BootFaceSelection g_current_face_selection{};
 
 static_assert(sizeof(void*) == 4, "ESP32-C3 target must use 32-bit pointers");
 static_assert(
@@ -282,6 +283,7 @@ bool render_applied_face(
     if (g_display_mutex == nullptr ||
         xSemaphoreTake(g_display_mutex, portMAX_DELAY) != pdTRUE) return false;
     const bool rendered = render_selected_face(selection);
+    if (rendered) g_current_face_selection = selection;
     (void)xSemaphoreGive(g_display_mutex);
     return rendered;
 }
@@ -322,17 +324,17 @@ bool render_connectivity_menu(bool ble_on) {
     return result==ESP_OK;
 }
 
-bool restore_watch_face(const watch::storage::BootFaceSelection& selection) {
+bool restore_watch_face() {
     if(g_display_mutex==nullptr || xSemaphoreTake(g_display_mutex,portMAX_DELAY)!=pdTRUE) return false;
     bool rendered=false;
-    if(selection.source!=watch::storage::BootFaceSource::kBuiltInFallback)
-        rendered=render_selected_face(selection);
+    if(g_current_face_selection.source!=watch::storage::BootFaceSource::kBuiltInFallback)
+        rendered=render_selected_face(g_current_face_selection);
     if(!rendered) rendered=render_diagnostic_face();
     (void)xSemaphoreGive(g_display_mutex);
     return rendered;
 }
 
-void run_button_menu(const watch::storage::BootFaceSelection& selection) {
+void run_button_menu() {
     gpio_config_t config{};
     config.pin_bit_mask=1ULL<<board::buttons::kBoot;
     config.mode=GPIO_MODE_INPUT;
@@ -355,7 +357,7 @@ void run_button_menu(const watch::storage::BootFaceSelection& selection) {
                 ESP_LOGI(kTag,"Connectivity menu opened.");
                 break;
             case watch::runtime::ButtonAction::kMenuClosed:
-                (void)restore_watch_face(selection);
+                (void)restore_watch_face();
                 ESP_LOGI(kTag,"Connectivity menu closed.");
                 break;
             case watch::runtime::ButtonAction::kToggleConnectivity: {
@@ -473,6 +475,7 @@ extern "C" void app_main(void) {
     // No metadata is created, modified, or repaired during boot.
     watch::storage::BootFaceSelection boot_selection{};
     const bool storage_ready = initialize_active_face_metadata(&boot_selection);
+    g_current_face_selection = boot_selection;
     const watch::runtime::RuntimeError storage_result =
         g_runtime_coordinator.mark_storage_result(storage_ready);
     if (storage_result != watch::runtime::RuntimeError::kOk) {
@@ -554,7 +557,7 @@ extern "C" void app_main(void) {
 
     // No radio is started here. The user must explicitly open Connectivity
     // and tap the BOOT button; the loop sleeps between 20 ms input samples.
-    if (display_ready) run_button_menu(boot_selection);
+    if (display_ready) run_button_menu();
     for (;;) vTaskDelay(pdMS_TO_TICKS(1000));
 }
 
