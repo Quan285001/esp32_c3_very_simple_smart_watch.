@@ -12,6 +12,18 @@ using namespace watch::transport;
 // implementation or touching any filesystem/NVS state.
 namespace watch::storage {
 FacePackageStager::~FacePackageStager() = default;
+FacePackageStagerError FacePackageStager::begin(
+    const FaceSlotPaths&, uint64_t) { return FacePackageStagerError::kInvalidState; }
+FacePackageStagerError FacePackageStager::write_chunk(
+    uint64_t, const uint8_t*, size_t) { return FacePackageStagerError::kInvalidState; }
+FacePackageStagerError FacePackageStager::verify_staged(
+    FacePackageVerifyCallback, void*) { return FacePackageStagerError::kInvalidState; }
+FacePackageStagerError FacePackageStager::publish_verified() {
+    return FacePackageStagerError::kInvalidState;
+}
+void FacePackageStager::abort() {}
+bool FacePackageStager::is_receiving() const { return false; }
+bool FacePackageStager::is_verified() const { return false; }
 }  // namespace watch::storage
 
 namespace watch::transport {
