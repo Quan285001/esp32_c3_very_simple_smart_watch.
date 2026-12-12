@@ -68,7 +68,7 @@ Only after flash capacity is recorded and the build's partition configuration is
 5. Reset the board at least five times and confirm it reaches M2 every time.
 6. Record any boot loops, brownouts, Guru Meditation errors or missing log checkpoints.
 
-The current smoke path performs read-only NVS metadata access and, only when explicit LittleFS Kconfig values are configured, boot face validation and stale staging cleanup. It initializes the GC9A01 panel and sends one static diagnostic scene; BLE is not integrated. The diagnostic display remains on in this bring-up build because no backlight/sleep policy is wired yet. Use USB power for this test and do not treat this temporary behavior as the final battery policy. A transport-ready log is not a substitute for checking the physical screen.
+The current smoke/bring-up path performs read-only NVS metadata access and, only when explicit LittleFS Kconfig values are configured, boot face validation and stale staging cleanup. It initializes the GC9A01 panel and renders the selected R1 face or diagnostic fallback. A one-button Connectivity menu is now wired to the BOOT button: hold for 900 ms to open/close the menu, then tap to start/stop BLE. BLE remains off after boot and is rejected when storage or display is degraded. GPIO9 is a strapping pin; do not hold BOOT during reset when testing the menu. Advertising, phone connection, negotiated MTU and transfer still require physical validation. The diagnostic display remains on in this bring-up build because no backlight/sleep policy is wired yet. Use USB power for this test and do not treat this temporary behavior as the final battery policy. A transport-ready log is not a substitute for checking the physical screen.
 
 ## 5. Acceptance record
 

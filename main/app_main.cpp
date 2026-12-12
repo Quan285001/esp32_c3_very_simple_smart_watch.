@@ -327,7 +327,14 @@ bool render_connectivity_menu(bool ble_on) {
     const size_t length=ble_on?sizeof(kOn)-1U:sizeof(kOff)-1U;
     object.text_length=static_cast<uint16_t>(length);
     const RenderSceneView scene{0x0000U,&object,1U,text,length,wfs_mono_5x7_v1_glyph_rows()};
-    if(g_display_mutex==nullptr || xSemaphoreTake(g_display_mutex,portMAX_DELAY)!=pdTRUE) return false;
+    if (!g_connectivity_menu_open.load() || g_display_mutex == nullptr ||
+        xSemaphoreTake(g_display_mutex, portMAX_DELAY) != pdTRUE) return false;
+    // Re-check after acquiring the display lock to avoid a late worker redraw
+    // reopening the menu after the user has already closed it.
+    if (!g_connectivity_menu_open.load()) {
+        (void)xSemaphoreGive(g_display_mutex);
+        return false;
+    }
     const esp_err_t result=g_gc9a01_display.render_scene(scene);
     (void)xSemaphoreGive(g_display_mutex);
     return result==ESP_OK;
