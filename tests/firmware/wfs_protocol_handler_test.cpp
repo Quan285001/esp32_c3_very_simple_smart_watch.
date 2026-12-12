@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 using namespace watch::transport;
 
@@ -81,7 +82,7 @@ int main() {
         handler, WfsBleChannel::kControl, request, request_length,
         response, sizeof(response), &response_length, &response_channel);
     assert(frame.type == static_cast<uint8_t>(WfsMessageType::kHelloAck));
-    assert(frame.sequence == 1U);
+    assert(frame.sequence == 0U);
     assert(frame.session_id == 0x12345678U);
     const uint32_t session = frame.session_id;
 
@@ -94,10 +95,11 @@ int main() {
         handler, WfsBleChannel::kControl, request, request_length,
         response, sizeof(response), &response_length, &response_channel);
     assert(frame.type == static_cast<uint8_t>(WfsMessageType::kCapabilities));
-    assert(frame.sequence == 2U);
+    assert(frame.sequence == 1U);
     assert(frame.session_id == session);
-    assert(std::strstr(
-        reinterpret_cast<const char*>(frame.payload), "\"upload\":false") != nullptr);
+    const std::string capability_json(
+        reinterpret_cast<const char*>(frame.payload), frame.payload_length);
+    assert(capability_json.find("\"upload\":false") != std::string::npos);
 
     request_length = make_frame(
         static_cast<uint8_t>(WfsMessageType::kGetStatus), 2U, session,
@@ -106,7 +108,7 @@ int main() {
         handler, WfsBleChannel::kControl, request, request_length,
         response, sizeof(response), &response_length, &response_channel);
     assert(frame.type == static_cast<uint8_t>(WfsMessageType::kStatus));
-    assert(frame.sequence == 3U);
+    assert(frame.sequence == 2U);
 
     // A sequence gap is rejected without consuming the expected sequence.
     request_length = make_frame(
@@ -116,7 +118,7 @@ int main() {
         handler, WfsBleChannel::kControl, request, request_length,
         response, sizeof(response), &response_length, &response_channel);
     assert(frame.type == static_cast<uint8_t>(WfsMessageType::kError));
-    assert(frame.sequence == 4U);
+    assert(frame.sequence == 3U);
 
     request_length = make_frame(
         static_cast<uint8_t>(WfsMessageType::kGetFaceStatus), 3U, session,
@@ -125,7 +127,7 @@ int main() {
         handler, WfsBleChannel::kControl, request, request_length,
         response, sizeof(response), &response_length, &response_channel);
     assert(frame.type == static_cast<uint8_t>(WfsMessageType::kFaceStatus));
-    assert(frame.sequence == 5U);
+    assert(frame.sequence == 4U);
 
     // Wrong-session frames are rejected and do not advance the RX sequence.
     request_length = make_frame(
