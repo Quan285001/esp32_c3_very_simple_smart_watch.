@@ -380,7 +380,7 @@ int WfsBleGattServer::access_callback(
 
     // The current Web client uses 216 package bytes per DATA frame:
     // 16-byte WFS header + 8-byte DATA prefix + 216 bytes = 240 bytes.
-    // ATT adds 3 bytes, so the negotiated MTU must be at least 247.
+    // ATT adds 3 bytes, so the exact minimum MTU is 240 + 3 = 243.
     // Reject BEGIN here (before the worker opens a .part file) rather than
     // accepting a transfer that cannot be carried by the active connection.
     WfsFrameView decoded_frame{};
