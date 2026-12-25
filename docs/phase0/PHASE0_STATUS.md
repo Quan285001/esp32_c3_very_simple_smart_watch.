@@ -825,3 +825,10 @@ This entry supersedes the earlier latest ESP-IDF compile is pending wording abov
 - Added portable host assertions for MTU boundaries 23, 242, 246, 247 and 517, plus the 240-byte frame arithmetic. Firmware CI must validate the GATT integration and host CI must validate the helper before this change is marked PASS.
 - GPIO9 remains a BOOT/strapping pin. Configure/read it only after normal boot; do not hold BOOT during reset while testing. The physical button electrical levels, menu readability, BLE advertising, negotiated MTU, phone connection and full upload remain hardware/browser tests.
 - No physical flash, NVS erase, LittleFS format, BLE radio start or device flashing was performed.
+
+
+## 2026-12-25 — ATT MTU arithmetic correction
+
+- Source audit found the previous minimum ATT MTU constant was over-restrictive: a 240-byte GATT value requires ATT MTU 243 because a Write Request contributes 3 bytes of ATT overhead. The previous threshold of 247 was the preferred MTU, not the minimum.
+- Updated the portable requirement to derive from `kWfsFrameHeaderBytes + kWfsDataPayloadMaximum + 3`, currently 243 bytes. MTUs 243–246 are now accepted; 242 and below are rejected before BEGIN can reserve staging storage. NimBLE's preferred MTU remains 247.
+- Updated host boundary assertions and protocol documentation. This is a protocol arithmetic correction, not evidence of OS/browser MTU negotiation; phone-side behavior remains a hardware/browser test.
