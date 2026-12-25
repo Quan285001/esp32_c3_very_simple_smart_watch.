@@ -1,7 +1,7 @@
 # Project Technical Handbook — ESP32-C3 Smart Watch
 
 > **Branch:** `firmware/phase0-foundation`  
-> **Snapshot:** 2026-11-30  
+> **Snapshot:** 2026-12-25  
 > **Purpose:** Project-wide technical guide and navigation index.  
 > **Evidence rule:** Source implementation, host tests, CI build/link, design proposals and hardware verification are separate evidence levels.
 
@@ -51,9 +51,9 @@ Dự án xây dựng một đồng hồ thông minh cá nhân dựa trên ESP32-
 ### Phạm vi hiện tại
 
 **Firmware**
-PHASE 0
+PHASE 0 / R1 INTEGRATED PROTOTYPE
 
-Nền tảng ESP-IDF, WFS validation và một số storage primitives; chưa phải firmware đồng hồ hoàn chỉnh.
+Startup, NVS/LittleFS boot selection, GC9A01 tile rendering, R1 WFS scene adapter, single-button Connectivity menu và BLE WFS v1 transfer đã được tích hợp trong source. Host tests và ESP-IDF CI là các mức bằng chứng riêng; phần cứng vẫn chờ kiểm thử.
 
 **Web Studio**
 SOURCE EXISTS
@@ -179,7 +179,7 @@ Header + JSON + binary assets
 ⇢
 
 **Transport layer**
-BLE transfer — planned integration
+NimBLE GATT + WFS v1 transfer session (source-integrated; hardware pending)
 
 ↓
 
@@ -188,15 +188,15 @@ Envelope · manifest · layout · hashes
 
 ↓
 
-**Design Runtime + R1 Rasterizer**
-R1 primitive rasterizer exists; complete layout-driven Design Runtime is not implemented yet
+**WFS Layout Adapter + R1 Rasterizer**
+WFS text/shape subset is adapted to bounded R1 scene records and rendered in tiles; unsupported features are rejected
 
 ↓
 
 **GC9A01 display adapter**
-Implemented and started by app_main for static diagnostic scene; full active-face WFS runtime pending
+Integrated into app_main; diagnostic fallback and validated active R1 face render through 32×32 RGB565 tiles. Physical panel output remains unverified.
 
-Sơ đồ mô tả pipeline sản phẩm dự kiến; các node có nhãn planned/not implemented không được hiểu là code đã tồn tại.
+Sơ đồ mô tả pipeline source hiện tại. Các giới hạn R1 và các kiểm thử phần cứng còn thiếu được nêu rõ bên dưới.
 
 ### Firmware boundaries
 
@@ -206,11 +206,11 @@ Sơ đồ mô tả pipeline sản phẩm dự kiến; các node có nhãn planne
 
 - **WFS package layer:** đọc envelope, kiểm tra manifest/layout, xác minh hash; không vẽ màn hình.
 
-- **Storage layer:** LittleFS/VFS adapter, NVS metadata session, read-only boot selection, staging writer/recovery và face-install metadata commit primitives đã có; end-to-end A/B transfer/apply/rollback vẫn chưa hoàn chỉnh.
+- **Storage layer:** LittleFS/VFS adapter, NVS metadata session, read-only boot selection, staging writer/recovery, A/B inactive-slot publication và metadata commit được nối qua FaceInstallCoordinator/WfsFaceInstallStorage. Flash persistence và power-cut recovery vẫn cần kiểm thử thật.
 
 - **Rendering layer:** R1 tile rasterizer, WFS layout-to-scene adapter và GC9A01 SPI/DMA adapter đã có trong main build. `app_main()` gửi static diagnostic scene làm fallback; khi boot selection tìm được custom face hợp lệ, firmware đọc lại package, xác minh digest/identity, adapt tập object R1 rồi render qua tile pipeline. Dynamic updates, asset rendering và visual hardware validation vẫn pending.
 
-- **Connectivity:** BLE transfer/session tích hợp còn chờ; BLE phải tắt ngoài phiên do người dùng chủ động yêu cầu.
+- **Connectivity:** NimBLE GATT server, WFS v1 dispatcher, stop-and-wait DATA, VERIFY/APPLY/ABORT và Menu → Connectivity đã tích hợp trong source. BLE OFF sau boot; phone/browser interoperability vẫn chờ phần cứng.
 
 ### Nguyên tắc phụ thuộc
 
@@ -222,9 +222,9 @@ Renderer không sở hữu BLE, NVS, LittleFS hay vòng đời driver. Display a
 
 ### Hiện trạng startup
 
-Nhánh hiện tại vẫn là Phase 0 framework/storage/WFS foundation. `app_main()` khởi tạo Arduino, mở NVS read-only và khi có cấu hình LittleFS hợp lệ thì chạy boot face selection cùng stale-staging cleanup; sau đó khởi tạo GC9A01 và gửi static diagnostic scene `12:00 / WFS R1` qua 32×32 tiles. `RuntimeCoordinator` nhận kết quả storage/display, BLE vẫn OFF và app_main vẫn suspend theo hành vi smoke-test tạm thời. `display=ready` chỉ xác nhận panel init + SPI transfers trả success, không chứng minh panel thật hiển thị; storage có thể degraded nếu LittleFS chưa được provision. Đây chưa phải runtime smartwatch hoàn chỉnh.
+`app_main()` khởi tạo Arduino, chạy SHA-256 known-answer test và heap checkpoints, mở NVS mà không tự erase, mount LittleFS mà không tự format, chọn custom A/B face hợp lệ hoặc fallback, khởi tạo GC9A01 và render qua tile pipeline. RuntimeCoordinator quản lý degraded/running state. Nếu display sẵn sàng, firmware chạy vòng lấy mẫu GPIO9; giữ BOOT 900 ms để mở/đóng Connectivity, nhấn ngắn để bật/tắt BLE. BLE không tự khởi động khi boot. `display=ready` chỉ xác nhận panel init + SPI transfers trả success, không chứng minh hình ảnh nhìn thấy trên panel.
 
-### Luồng sản phẩm mục tiêu (chưa tích hợp)
+### Luồng runtime hiện có và giới hạn
 
 1. Khởi tạo nền tảng và kiểm tra cấu hình board.
 2. Khởi tạo storage an toàn, không tự động format hoặc erase khi lỗi.
@@ -234,7 +234,7 @@ Nhánh hiện tại vẫn là Phase 0 framework/storage/WFS foundation. `app_mai
 6. Khi người dùng chủ động bắt đầu transfer, bật BLE cho session, nhận và xác minh gói, publish vào inactive slot rồi áp dụng có kiểm soát.
 7. Khi session kết thúc, tắt BLE; runtime cập nhật dynamic state và quản lý sleep.
 
-**Không nhầm roadmap với implementation.** Các bước từ chọn face đến render, transfer/apply và power lifecycle vẫn cần code và xác minh trên thiết bị.
+**Ranh giới kiểm chứng:** luồng source từ boot selection đến R1 render và WFS transfer/apply đã được nối. Panel hiển thị, GPIO9 electrical behavior, LittleFS/NVS persistence, BLE advertising/MTU và truyền gói qua trình duyệt vẫn cần kiểm thử trên board. Backlight, sleep và power policy chưa triển khai.
 
 **CHƯƠNG 07**
 
@@ -270,13 +270,15 @@ Header/section integrity, payload hash, manifest, asset metadata và layout sema
 
 ### Chưa được suy diễn là hoàn chỉnh
 
-- BLE Stop-and-Wait transfer runtime và ACK handling.
+- Hardware validation for BLE Stop-and-Wait, negotiated MTU, notifications and complete phone-to-watch transfer.
 
-- End-to-end staging → verify → inactive slot → metadata commit → apply/rollback.
+- Physical LittleFS/NVS persistence, power-cut recovery and repeated boot tests.
 
-- Dynamic Design Runtime, scene updates và xử lý asset ngoài tập R1.
+- Dynamic values/timekeeping, scene updates, image assets and features outside R1.
 
-- Rendering ra GC9A01 và parity với Web preview.
+- Full Web Device Preview pixel parity beyond the R1 subset.
+
+- Backlight, sleep and battery/power management.
 
 [WFS v1 audit](phase0/WFS_V1_AUDIT.md) · [Parser decision](phase0/WFS_JSON_PARSER_DECISION.md) · [Storage design](phase0/STORAGE_DESIGN.md)
 
