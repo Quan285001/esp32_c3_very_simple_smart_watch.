@@ -1,7 +1,7 @@
 # Rendering Specification & Engineering Plan
 
 > **Handbook chapter:** [Project Technical Handbook](../README.md#rendering-parity-web-and-esp32)  
-> **Status:** ACTIVE DESIGN WORKSTREAM — R0 source audit completed; R1 implementation in progress; R2 native/WASM prototype in progress; R3–R6 not started  
+> **Status:** ACTIVE DESIGN WORKSTREAM — R0 source audit completed; R1 firmware/Web subset integrated with frontend upload enforcement; R2 native/WASM prototype in progress; R3–R4 not started; R5 boot-time R1 scene/display path partially integrated; R6 hardware/dynamic validation pending  
 > **Last reviewed:** 2026-11-29  
 > **Target:** ESP32-C3 + GC9A01, 240×240, RGB565
 
@@ -165,8 +165,8 @@ Before a design is accepted for device rendering, the exporter/validator must re
 | R2 | Build a tiny native + WASM feasibility prototype for only the R1 subset | Same deterministic scenes produce byte-identical RGB565 output; record WASM/build/resource trade-offs | IN PROGRESS — Emscripten CI PASS: direct native/WASM scene and WFS JSON→validator→adapter→renderer paths produce the same production-font RGB565 golden SHA-256; target resource measurements and Web integration pending |
 | R3 | Decide adopt/fallback from measurements; extend primitives/assets only when justified | Written decision with measured constraints and next supported subset | NOT STARTED |
 | R4 | Migrate Web Device Preview to the chosen shared/conformant renderer; keep editor overlays separate | Preview output matches the approved golden scenes | NOT STARTED |
-| R5 | Implement firmware Design Runtime, bounded tile/scanline rasterizer and GC9A01 adapter | Host parity plus ESP-IDF build; display path integrated | NOT STARTED |
-| R6 | Add dynamic state, additional effects and hardware validation in bounded increments | Actual board parity, performance and stability gates pass | NOT STARTED |
+| R5 | Implement firmware Design Runtime, bounded tile/scanline rasterizer and GC9A01 adapter | Host parity plus ESP-IDF build; display path integrated | PARTIAL — boot-time R1 WFS layout-to-scene adapter, bounded tile renderer and GC9A01 SPI/DMA output are integrated; dynamic state and physical visual proof remain pending |
+| R6 | Add dynamic state, additional effects and hardware validation in bounded increments | Actual board parity, performance and stability gates pass | NOT STARTED — physical display, BLE transfer, storage persistence, timing and power validation are still pending |
 
 ### R2 memory rule
 
