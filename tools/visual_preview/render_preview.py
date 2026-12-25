@@ -44,7 +44,7 @@ def select_generator(requested: str) -> str:
     raise RuntimeError(
         "Ninja was not found in PATH. Open an ESP-IDF-enabled terminal first "
         "by running:\n"
-        "  call D:\esp32\Espressif\frameworks\esp-idf-v5.3.2\export.bat\n"
+        "  call " + r"D:\esp32\Espressif\frameworks\esp-idf-v5.3.2\export.bat" + "\n"
         "Then verify with 'ninja --version'. Alternatively, pass "
         "--generator \"Visual Studio 17 2022\" if that generator is installed."
     )
