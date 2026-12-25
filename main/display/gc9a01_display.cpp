@@ -4,12 +4,19 @@
 #include "esp_lcd_gc9a01.h"
 #include "esp_lcd_io_spi.h"
 #include "esp_log.h"
+#include "esp_timer.h"
+
+#include <inttypes.h>
 
 namespace watch::display {
 namespace {
 
 constexpr char kTag[] = "gc9a01";
 constexpr spi_host_device_t kSpiHost = SPI2_HOST;
+// The observed panel output is horizontally mirrored. Keep orientation in
+// the GC9A01 controller rather than rewriting renderer coordinates.
+constexpr bool kMirrorX = true;
+constexpr bool kMirrorY = false;
 
 }  // namespace
 
@@ -107,6 +114,9 @@ esp_err_t Gc9a01Display::begin() {
 
     result = esp_lcd_panel_reset(panel_);
     if (result == ESP_OK) result = esp_lcd_panel_init(panel_);
+    if (result == ESP_OK) {
+        result = esp_lcd_panel_mirror(panel_, kMirrorX, kMirrorY);
+    }
     if (result == ESP_OK) result = esp_lcd_panel_disp_on_off(panel_, true);
     if (result != ESP_OK) {
         ESP_LOGE(kTag, "GC9A01 panel initialization failed: %s",
@@ -116,14 +126,16 @@ esp_err_t Gc9a01Display::begin() {
 
     ESP_LOGI(
         kTag,
-        "GC9A01 ready: %dx%d RGB565 SPI=%u Hz tile=%ux%u workspaces=%u bytes",
+        "GC9A01 ready: %dx%d RGB565 SPI=%u Hz tile=%ux%u workspaces=%u bytes mirror_x=%u mirror_y=%u",
         board::display::kWidth,
         board::display::kHeight,
         board::display::kSpiClockHz,
         kGc9a01TileWidth,
         kGc9a01TileHeight,
         static_cast<unsigned>(
-            sizeof(render_buffer_) + sizeof(transfer_buffer_)));
+            sizeof(render_buffer_) + sizeof(transfer_buffer_)),
+        static_cast<unsigned>(kMirrorX),
+        static_cast<unsigned>(kMirrorY));
     return ESP_OK;
 }
 
@@ -174,6 +186,11 @@ esp_err_t Gc9a01Display::render_scene(
     const rendering::RenderSceneView& scene) {
     if (panel_ == nullptr) return ESP_ERR_INVALID_STATE;
 
+    // Measure complete scene refresh time, including rendering, SPI command
+    // overhead and DMA completion waits. This is diagnostic telemetry only.
+    const int64_t render_started_us = esp_timer_get_time();
+    uint32_t tile_count = 0U;
+
     // A 240x240 scene is rendered as 8x8 tiles. The 2 KiB render workspace
     // and 2 KiB DMA serialization workspace are owned by this driver object.
     for (uint16_t y = 0U; y < board::display::kHeight;
@@ -214,6 +231,7 @@ esp_err_t Gc9a01Display::render_scene(
             }
 
             const esp_err_t transfer_result = write_tile(tile);
+            ++tile_count;
             if (transfer_result != ESP_OK) {
                 ESP_LOGE(
                     kTag,
@@ -225,6 +243,9 @@ esp_err_t Gc9a01Display::render_scene(
             }
         }
     }
+    const int64_t elapsed_us = esp_timer_get_time() - render_started_us;
+    ESP_LOGI(kTag, "Scene refresh complete: tiles=%" PRIu32 " elapsed=%lld us",
+             tile_count, static_cast<long long>(elapsed_us));
     return ESP_OK;
 }
 
