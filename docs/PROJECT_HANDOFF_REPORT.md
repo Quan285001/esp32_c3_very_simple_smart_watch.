@@ -2,10 +2,10 @@
 
 > **Branch:** `firmware/phase0-foundation`  
 > **Snapshot date:** 2026-12-25  
-> **Current branch head before this handoff update:** `1759a28bcce321491968ce04fbdda01d7ed53376`  
+> **Current branch head at verification:** `6b02efa294112d9e640a742f61f8ff9d6f478622`  
 > **Latest firmware source change:** `ad7240f53de9f1fb7645b05f2011c3fb17c10e24` — exact ATT MTU minimum correction  
 > **Host + ASan/UBSan:** PASS — [run 51775020997](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020997), on firmware source commit `ad7240f`  
-> **ESP-IDF 5.3.2 build:** IN PROGRESS — [run 51775020943](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020943), on firmware source commit `ad7240f`  
+> **ESP-IDF 5.3.2 build:** PASS — [run 51775020943](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020943), on firmware source commit `ad7240f`  
 > **Purpose:** current implementation and verification boundary; not a second architecture handbook.
 
 Read the [Project Technical Handbook](README.md) for architecture and decisions. Detailed rendering requirements live in [Rendering Specification](handbook/RENDERING.md). The [Phase 0 status log](phase0/PHASE0_STATUS.md) is the chronological evidence record.
@@ -59,7 +59,7 @@ LittleFS is configured with `format_if_mount_failed=false` and `grow_on_mount=fa
 | Check | Status | Evidence |
 |---|---|---|
 | Firmware host regression + ASan/UBSan | PASS | [run 51775020997](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020997) |
-| ESP-IDF 5.3.2 default + configured-LittleFS build | IN PROGRESS at snapshot | [run 51775020943](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020943) |
+| ESP-IDF 5.3.2 default + configured-LittleFS build | PASS | [run 51775020943](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020943) |
 | Previous firmware build baseline | PASS | [run 51771517480](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51771517480) |
 | Previous host baseline | PASS | [run 51771517479](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51771517479) |
 | Physical GC9A01 output and reset/strap behavior | BLOCKED | Requires the actual board and display |
@@ -79,10 +79,9 @@ LittleFS is configured with `format_if_mount_failed=false` and `grow_on_mount=fa
 ## Next gates
 
 1. Resolve the first-boot LittleFS provisioning policy without risking existing user data.
-2. Complete the ESP-IDF CI build for the current MTU correction.
-3. Flash the board once after source/CI closure; capture complete boot log and inspect visible panel output.
-4. Test BOOT menu, BLE advertising, negotiated ATT MTU, phone connection and one WFS transfer through VERIFY/APPLY.
-5. Verify reboot persistence and A/B recovery; then measure rendering latency, heap/stack high-water marks and power.
+2. Flash the board once after source/CI closure; capture complete boot log and inspect visible panel output.
+3. Test BOOT menu, BLE advertising, negotiated ATT MTU, phone connection and one WFS transfer through VERIFY/APPLY.
+4. Verify reboot persistence and A/B recovery; then measure rendering latency, heap/stack high-water marks and power.
 
 ## Related technical records
 
