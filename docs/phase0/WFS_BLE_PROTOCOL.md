@@ -20,7 +20,7 @@ The legacy compatibility service remains part of the Web connection flow:
 - Characteristic: `beb5483e-36e1-4688-b7f5-ea07361b26a8`
 - The Web client sends legacy text commands such as `GET_AUTO_SLEEP` after connection.
 
-The current Web client fixes the package chunk at up to 216 bytes. A maximum DATA frame is 16-byte WFS header + 8-byte DATA prefix + 216 package bytes = 240 bytes; ATT needs 3 additional bytes, so transfer requires ATT MTU >= 247. Firmware records the negotiated MTU and rejects a valid BEGIN request at the GATT boundary when MTU is below 247, before the worker reserves a staging file. This prevents a transfer from entering a state that the current fixed-size Web sender cannot complete. The Web client does not expose an MTU request API, so OS-level negotiation to 247 remains a hardware/browser verification item.
+The current Web client fixes the package chunk at up to 216 bytes. A maximum DATA frame is 16-byte WFS header + 8-byte DATA prefix + 216 package bytes = 240 bytes. An ATT Write Request carries at most ATT_MTU - 3 value bytes, so the mathematically exact minimum is ATT MTU 243 (240 + 3), not 247. The firmware records the negotiated MTU and rejects a valid BEGIN request at the GATT boundary below 243, before the worker reserves a staging file. NimBLE still prefers MTU 247, but accepting 243–246 avoids rejecting connections that can carry every byte of the current fixed-size frame. The Web client does not expose an MTU request API, so OS-level negotiation remains a hardware/browser verification item.
 
 ## Frame format
 
@@ -43,7 +43,7 @@ Header CRC is CRC-16/CCITT with initial value `0xFFFF`, polynomial `0x1021`, no 
 
 The Web client uses one monotonically incremented transmit sequence counter shared by control and data characteristics. The same encoded DATA frame is reused for retransmissions, so a retry carries the same sequence number, transfer ID and chunk index. The server must treat an identical retransmission of the most recently accepted chunk as idempotent and re-send its ACK rather than writing the bytes twice. Firmware request validation therefore tracks one sequence stream across both RX characteristics. After HELLO (sequence 0), the first session request is sequence 1; later requests must be contiguous modulo uint16 wrap. Only a byte-for-byte identical retry of the immediately preceding DATA frame may reuse its sequence. A repeated control request, altered DATA retry, stale sequence, or wrong session is rejected.
 
-Web-side payload limits are 220 bytes on Control RX and 224 bytes on Data RX. The WFS data frame is therefore at most 240 bytes. DATA payload reserves 8 bytes for transfer ID and chunk index, leaving a maximum 216-byte package chunk.
+Web-side payload limits are 220 bytes on Control RX and 224 bytes on Data RX. The WFS data frame is therefore at most 240 bytes. ATT Write Request overhead is 3 bytes, making 243 the exact minimum ATT MTU for that frame. DATA payload reserves 8 bytes for transfer ID and chunk index, leaving a maximum 216-byte package chunk.
 
 ## Message types
 
