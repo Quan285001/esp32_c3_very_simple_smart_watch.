@@ -13,7 +13,7 @@ import zlib
 
 def ppm_to_png(source: pathlib.Path, destination: pathlib.Path) -> None:
     data = source.read_bytes()
-    header, width, height, maximum, pixels = data.split(b"\\n", 4)
+    header, width, height, maximum, pixels = data.split(b"\n", 4)
     if header != b"P6" or maximum != b"255":
         raise ValueError("expected binary P6 PPM with max value 255")
     width_i, height_i = int(width), int(height)
@@ -21,7 +21,7 @@ def ppm_to_png(source: pathlib.Path, destination: pathlib.Path) -> None:
         raise ValueError("PPM pixel payload has an unexpected length")
 
     scanlines = b"".join(
-        b"\\x00" + pixels[row * width_i * 3:(row + 1) * width_i * 3]
+        b"\x00" + pixels[row * width_i * 3:(row + 1) * width_i * 3]
         for row in range(height_i)
     )
 
@@ -29,7 +29,7 @@ def ppm_to_png(source: pathlib.Path, destination: pathlib.Path) -> None:
         return (struct.pack(">I", len(payload)) + kind + payload +
                 struct.pack(">I", zlib.crc32(kind + payload) & 0xffffffff))
 
-    png = (b"\\x89PNG\\r\\n\\x1a\\n" +
+    png = (b"\x89PNG\r\n\x1a\n" +
            chunk(b"IHDR", struct.pack(">2I5B", width_i, height_i, 8, 2, 0, 0, 0)) +
            chunk(b"IDAT", zlib.compress(scanlines, 9)) +
            chunk(b"IEND", b""))
@@ -43,10 +43,10 @@ def select_generator(requested: str) -> str:
         return "Ninja"
     raise RuntimeError(
         "Ninja was not found in PATH. Open an ESP-IDF-enabled terminal first "
-        "by running:\\n"
-        "  call D:\\esp32\\Espressif\\frameworks\\esp-idf-v5.3.2\\export.bat\\n"
+        "by running:\n"
+        "  call D:\esp32\Espressif\frameworks\esp-idf-v5.3.2\export.bat\n"
         "Then verify with 'ninja --version'. Alternatively, pass "
-        "--generator \\"Visual Studio 17 2022\\" if that generator is installed."
+        "--generator \"Visual Studio 17 2022\" if that generator is installed."
     )
 
 
