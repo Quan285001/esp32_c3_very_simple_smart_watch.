@@ -28,7 +28,6 @@ bool write_ppm(const char* path,
         std::fclose(file);
         return false;
     }
-
     for (uint16_t pixel : pixels) {
         const uint8_t rgb[3] = {
             static_cast<uint8_t>(((pixel >> 11U) & 0x1fU) * 255U / 31U),
@@ -51,15 +50,10 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    // Deliberately asymmetric labels and markers make X/Y flips obvious.
-    static constexpr char kText[] =
-        "TOP\0LEFT\0RIGHT\0BOTTOM\0R1 CORE\0";
-    constexpr size_t kTextBytes = sizeof(kText) - 1U;
-    constexpr TextSpan kLabels[] = {
-        {"TOP", 3U}, {"LEFT", 4U}, {"RIGHT", 5U},
-        {"BOTTOM", 6U}, {"R1 CORE", 7U},
-    };
-    static_assert(kTextBytes == 30U, "diagnostic text layout changed");
+    // Each label has an explicit offset into this immutable byte string.
+    static constexpr char kText[] = "TOP\0LEFT\0RIGHT\0BOTTOM\0R1 CORE";
+    constexpr uint16_t kTextLengths[] = {3U, 4U, 5U, 6U, 7U};
+    constexpr uint16_t kTextOffsets[] = {0U, 4U, 9U, 15U, 22U};
 
     constexpr uint16_t kBlack = 0x0000U;
     constexpr uint16_t kWhite = 0xffffU;
@@ -78,15 +72,6 @@ int main(int argc, char** argv) {
     objects[3] = RenderObject{0, RenderObjectType::kRectangle, 1, kAmber,
                               112, 224, 16, 8};
 
-    const char* text_ptrs[] = {
-        kLabels[0].value, kLabels[1].value, kLabels[2].value,
-        kLabels[3].value, kLabels[4].value
-    };
-    const uint16_t text_lengths[] = {3U, 4U, 5U, 6U, 7U};
-    const uint16_t text_offsets[] = {0U, 4U, 9U, 15U, 22U};
-    static constexpr char kPackedText[] = "TOP\0LEFT\0RIGHT\0BOTTOM\0R1 CORE";
-    (void)text_ptrs;
-
     const int16_t text_x[] = {92, 12, 174, 84, 72};
     const int16_t text_y[] = {24, 112, 112, 192, 112};
     const int16_t text_w[] = {56, 60, 60, 72, 96};
@@ -95,7 +80,7 @@ int main(int argc, char** argv) {
         objects[4U + i] = RenderObject{
             1, RenderObjectType::kText, 1, i == 4U ? kAmber : kWhite,
             text_x[i], text_y[i], text_w[i], text_h[i],
-            text_offsets[i], text_lengths[i], 2U, TextAlign::kCenter
+            kTextOffsets[i], kTextLengths[i], 2U, TextAlign::kCenter
         };
     }
 
@@ -103,8 +88,8 @@ int main(int argc, char** argv) {
     scene.background_rgb565 = kBlack;
     scene.objects = objects;
     scene.object_count = 9U;
-    scene.text_bytes = kPackedText;
-    scene.text_bytes_length = sizeof(kPackedText) - 1U;
+    scene.text_bytes = kText;
+    scene.text_bytes_length = sizeof(kText) - 1U;
     scene.glyph_table_rows = watch::rendering::wfs_mono_5x7_v1_glyph_rows();
 
     std::array<uint16_t, kWidth * kHeight> framebuffer{};
