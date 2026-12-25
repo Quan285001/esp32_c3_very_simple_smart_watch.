@@ -1,5 +1,16 @@
 # Phase 0 status — firmware foundation
 
+## Current integrated Phase 0 verification — 2026-12-25
+
+The current firmware source includes the runtime/button menu, GC9A01 R1 rendering path, LittleFS/NVS-backed A/B face-install flow, and WFS v1 BLE transport. This section supersedes older historical statements below that describe these modules as not yet integrated; older entries are retained as chronological records.
+
+- Firmware source commit: `ad7240f53de9f1fb7645b05f2011c3fb17c10e24`.
+- Host regression + ASan/UBSan: PASS, workflow run [51775020997](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020997).
+- ESP-IDF v5.3.2 default build and configured-LittleFS variant: PASS, workflow run [51775020943](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020943). Component RAM/Flash size reporting also completed.
+- WFS DATA frame is 240 bytes maximum (16-byte frame header + 8-byte DATA prefix + 216-byte package chunk). ATT Write Request adds 3 bytes, so the exact minimum ATT MTU is 243; NimBLE's preferred MTU remains 247. Host boundary tests cover 23/242 rejection and 243/244/247/517 acceptance.
+- These CI results prove host behavior and compile/link only. No physical board boot, display appearance, LittleFS/NVS persistence, BLE phone connection, or end-to-end transfer is claimed.
+- LittleFS remains deliberately configured with no auto-format. A blank/unformatted partition is not provisioned by `idf.py flash`; do not format it until an explicit first-boot policy is approved.
+
 > Project-wide navigation and architecture map: [Project Technical Handbook](../README.md). Detailed rendering requirements and R0–R6 gates: [Rendering Engineering Reference](../handbook/RENDERING.md). This status file remains the Phase 0 gate/evidence record.
 
 Baseline architecture: ESP32-C3 Smart Watch Firmware Architecture & Technical Specification v2.3.
