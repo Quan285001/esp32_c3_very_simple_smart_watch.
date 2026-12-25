@@ -24,7 +24,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - uses: lukka/get-cmake@latest
       - name: Build production renderer and export PNG
         run: python tools/visual_preview/render_preview.py --output artifacts/visual-preview.png
       - name: Upload diagnostic image
