@@ -2,8 +2,9 @@
 
 > **Branch:** `firmware/phase0-foundation`  
 > **Snapshot date:** 2026-12-25  
-> **Current branch head at verification:** `6b02efa294112d9e640a742f61f8ff9d6f478622`  
+> **Current branch head at verification:** `12ca02a5c9adc180095756f11bf74a45feb7d0a9`  
 > **Latest firmware source change:** `ad7240f53de9f1fb7645b05f2011c3fb17c10e24` — exact ATT MTU minimum correction  
+> **Frontend regression:** PASS — [run 51791341011](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51791341011), on branch head `12ca02a`  
 > **Host + ASan/UBSan:** PASS — [run 51775020997](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020997), on firmware source commit `ad7240f`  
 > **ESP-IDF 5.3.2 build:** PASS — [run 51775020943](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020943), on firmware source commit `ad7240f`  
 > **Purpose:** current implementation and verification boundary; not a second architecture handbook.
@@ -59,6 +60,7 @@ LittleFS is configured with `format_if_mount_failed=false` and `grow_on_mount=fa
 | Check | Status | Evidence |
 |---|---|---|
 | Firmware host regression + ASan/UBSan | PASS | [run 51775020997](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020997) |
+| Frontend syntax + regression tests | PASS | [run 51791341011](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51791341011); includes the R1-profile exporter compatibility gate |
 | ESP-IDF 5.3.2 default + configured-LittleFS build | PASS | [run 51775020943](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51775020943) |
 | Previous firmware build baseline | PASS | [run 51771517480](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51771517480) |
 | Previous host baseline | PASS | [run 51771517479](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/51771517479) |
