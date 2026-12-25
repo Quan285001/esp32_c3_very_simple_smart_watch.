@@ -709,12 +709,16 @@ async function buildWfsPackage(design){
  const availableAssetIds=new Set(state.images.map(asset=>asset.id));
  const compatibilityModule=globalThis.WfsDeviceCompatibility;
  if(!compatibilityModule||typeof compatibilityModule.errors!=='function')throw Error('Device compatibility validator is unavailable; reload Watch Face Studio before uploading.');
- // The connected firmware's scene adapter only renders the complete R1 subset.
- // Validate every package, not just designs that happen to select the bundled font:
- // shapes-only and alternate-font designs must not bypass the renderer contract.
- if(typeof compatibilityModule.validateR1Design!=='function')throw Error('R1 renderer compatibility validator is unavailable; reload Watch Face Studio before uploading.');
- const r1Errors=compatibilityModule.validateR1Design(packageDesign);
- if(r1Errors.length)throw Error('R1 rendering profile validation failed:\n'+r1Errors.join('\\n'));
+ // The current integrated firmware advertises exactly text + shape (t,s).
+ // Apply the strict R1 scene contract to every package for that profile, while
+ // keeping the generic WFS1 exporter fixtures/profiles independent of R1 limits.
+ const advertisedElementCodes=typeof caps.el==='string'?caps.el.split(','):[];
+ const isR1OnlyProfile=caps.img===false&&advertisedElementCodes.length===2&&advertisedElementCodes.includes('t')&&advertisedElementCodes.includes('s');
+ if(isR1OnlyProfile){
+  if(typeof compatibilityModule.validateR1Design!=='function')throw Error('R1 renderer compatibility validator is unavailable; reload Watch Face Studio before uploading.');
+  const r1Errors=compatibilityModule.validateR1Design(packageDesign);
+  if(r1Errors.length)throw Error('R1 rendering profile validation failed:\n'+r1Errors.join('\\n'));
+ }
  const compatibilityErrors=[...new Set(compatibilityModule.errors(packageDesign,effectiveCaps,availableAssetIds))];
  if(compatibilityErrors.length)throw Error('Firmware compatibility validation failed:\n'+compatibilityErrors.join('\n'));
  // Stage 3: package safety. Validate converted bitmaps and actual payload sizes before transfer.
