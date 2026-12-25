@@ -1,6 +1,6 @@
 # WFS v1 BLE transport contract
 
-**Status:** wire contract mirrored from the Web client. Firmware GATT server and command-dispatcher source now exist, but the latest ESP-IDF compile is pending and no physical BLE behavior is verified. The current firmware advertises only the R1 text/shape subset (el=t,s); image assets and legacy settings commands remain unsupported.
+**Status:** wire contract mirrored from the Web client. Firmware GATT server, command dispatcher, and explicit single-button Menu → Connectivity control are source-implemented. Default and configured-LittleFS ESP-IDF builds passed in workflow [49011142256](https://github.com/Quan285001/esp32_c3_very_simple_smart_watch./actions/runs/49011142256). No physical BLE behavior is verified. The current firmware advertises only the R1 text/shape subset (el=t,s); image assets and legacy settings commands remain unsupported.
 
 ## GATT profile
 
@@ -20,7 +20,7 @@ The legacy compatibility service remains part of the Web connection flow:
 - Characteristic: `beb5483e-36e1-4688-b7f5-ea07361b26a8`
 - The Web client sends legacy text commands such as `GET_AUTO_SLEEP` after connection.
 
-The GATT adapter must support a negotiated ATT MTU large enough for a 240-byte WFS data frame (247 bytes or greater). Do not silently reduce the negotiated WFS chunk below the client-advertised value.
+The current Web client fixes the package chunk at up to 216 bytes. A maximum DATA frame is 16-byte WFS header + 8-byte DATA prefix + 216 package bytes = 240 bytes; ATT needs 3 additional bytes, so transfer requires ATT MTU >= 247. Firmware records the negotiated MTU and rejects a valid BEGIN request at the GATT boundary when MTU is below 247, before the worker reserves a staging file. This prevents a transfer from entering a state that the current fixed-size Web sender cannot complete. The Web client does not expose an MTU request API, so OS-level negotiation to 247 remains a hardware/browser verification item.
 
 ## Frame format
 

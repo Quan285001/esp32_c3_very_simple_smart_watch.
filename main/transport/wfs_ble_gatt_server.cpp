@@ -378,6 +378,28 @@ int WfsBleGattServer::access_callback(
     }
     request.length = copied_length;
 
+    // The current Web client uses 216 package bytes per DATA frame:
+    // 16-byte WFS header + 8-byte DATA prefix + 216 bytes = 240 bytes.
+    // ATT adds 3 bytes, so the negotiated MTU must be at least 247.
+    // Reject BEGIN here (before the worker opens a .part file) rather than
+    // accepting a transfer that cannot be carried by the active connection.
+    WfsFrameView decoded_frame{};
+    if (channel == WfsBleChannel::kControl &&
+        decode_wfs_frame(
+            request.bytes, request.length, kWfsControlPayloadMaximum,
+            &decoded_frame) == WfsFrameError::kOk &&
+        decoded_frame.type == static_cast<uint8_t>(WfsMessageType::kBegin)) {
+        const uint16_t mtu = self->negotiated_mtu_.load();
+        if (!wfs_att_mtu_supports_transfer(mtu)) {
+            ESP_LOGW(
+                kTag,
+                "WFS BEGIN rejected: negotiated ATT MTU=%u, required=%u",
+                static_cast<unsigned>(mtu),
+                static_cast<unsigned>(kWfsMinimumTransferAttMtu));
+            return BLE_ATT_ERR_INSUFFICIENT_RES;
+        }
+    }
+
     if (xQueueSend(
             static_cast<QueueHandle_t>(self->request_queue_),
             &request, 0U) != pdTRUE) {

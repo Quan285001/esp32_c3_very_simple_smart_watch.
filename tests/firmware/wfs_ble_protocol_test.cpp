@@ -32,6 +32,17 @@ bool fake_write(uint64_t offset, const uint8_t* bytes, size_t length,
     return true;
 }
 
+void test_att_mtu_transfer_requirement() {
+    assert(!wfs_att_mtu_supports_transfer(23U));
+    assert(!wfs_att_mtu_supports_transfer(242U));
+    assert(!wfs_att_mtu_supports_transfer(246U));
+    assert(wfs_att_mtu_supports_transfer(247U));
+    assert(wfs_att_mtu_supports_transfer(517U));
+    assert(kWfsFrameHeaderBytes + kWfsDataPayloadMaximum == 240U);
+    assert(247U - 3U >= kWfsFrameHeaderBytes +
+           kWfsDataChunkHeaderBytes + kWfsPackageChunkMaximum);
+}
+
 void test_crc_and_frame_codec() {
     static constexpr uint8_t kCheck[] = {
         '1','2','3','4','5','6','7','8','9'
@@ -268,6 +279,7 @@ void test_shared_request_sequence_guard() {
 }  // namespace
 
 int main() {
+    test_att_mtu_transfer_requirement();
     test_crc_and_frame_codec();
     test_shared_request_sequence_guard();
     test_data_chunk_and_ack();
