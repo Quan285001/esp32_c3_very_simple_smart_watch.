@@ -18,11 +18,6 @@ constexpr uint16_t kWidth = watch::rendering::kCanvasWidth;
 constexpr uint16_t kHeight = watch::rendering::kCanvasHeight;
 constexpr uint16_t kTile = 32U;
 
-struct TextSpan {
-    const char* value;
-    uint16_t length;
-};
-
 bool write_ppm(const char* path,
                const std::array<uint16_t, kWidth * kHeight>& pixels) {
     std::FILE* file = std::fopen(path, "wb");
@@ -117,8 +112,12 @@ int main(int argc, char** argv) {
 
     for (uint16_t y = 0U; y < kHeight; y += kTile) {
         for (uint16_t x = 0U; x < kWidth; x += kTile) {
+            const uint16_t tile_width =
+                (kWidth - x) < kTile ? (kWidth - x) : kTile;
+            const uint16_t tile_height =
+                (kHeight - y) < kTile ? (kHeight - y) : kTile;
             const TileView tile{
-                tile_pixels.data(), x, y, kTile, kTile, kTile
+                tile_pixels.data(), x, y, tile_width, tile_height, kTile
             };
             const RenderError result =
                 watch::rendering::render_scene_tile(tile, scene);
@@ -129,12 +128,12 @@ int main(int argc, char** argv) {
                              watch::rendering::render_error_name(result));
                 return 3;
             }
-            for (uint16_t row = 0U; row < kTile; ++row) {
+            for (uint16_t row = 0U; row < tile_height; ++row) {
                 std::memcpy(
                     framebuffer.data() +
                         static_cast<size_t>(y + row) * kWidth + x,
                     tile_pixels.data() + static_cast<size_t>(row) * kTile,
-                    static_cast<size_t>(kTile) * sizeof(uint16_t));
+                    static_cast<size_t>(tile_width) * sizeof(uint16_t));
             }
         }
     }
