@@ -1,0 +1,35 @@
+name: Visual Preview
+
+on:
+  push:
+    paths:
+      - "main/rendering/**"
+      - "tools/visual_preview/**"
+      - ".github/workflows/visual-preview.yml"
+  pull_request:
+    paths:
+      - "main/rendering/**"
+      - "tools/visual_preview/**"
+      - ".github/workflows/visual-preview.yml"
+
+jobs:
+  render-preview:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: lukka/get-cmake@latest
+      - name: Build production renderer and export PNG
+        run: python tools/visual_preview/render_preview.py --output artifacts/visual-preview.png
+      - name: Upload diagnostic image
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-preview-${{ matrix.os }}
+          path: artifacts/visual-preview.png
+          if-no-files-found: error
