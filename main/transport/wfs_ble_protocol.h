@@ -23,7 +23,8 @@ constexpr size_t kWfsDataAckPayloadBytes = 14U;
 // A 240-byte WFS data frame needs ATT_MTU >= frame bytes + 3-byte ATT header.
 // The Web client currently uses a fixed 216-byte package chunk. Smaller MTUs
 // must be rejected before BEGIN reserves staging storage.
-constexpr uint16_t kWfsMinimumTransferAttMtu = 247U;
+constexpr uint16_t kWfsMinimumTransferAttMtu =
+    static_cast<uint16_t>(kWfsFrameHeaderBytes + kWfsDataPayloadMaximum + 3U);
 constexpr bool wfs_att_mtu_supports_transfer(uint16_t att_mtu) {
     return att_mtu >= kWfsMinimumTransferAttMtu;
 }
