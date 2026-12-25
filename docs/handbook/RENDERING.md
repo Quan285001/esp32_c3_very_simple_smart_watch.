@@ -216,3 +216,36 @@ Observed hardware issues:
 - The monitor reports a checksum mismatch between the flashed image and the local built application. Rebuild and reflash the exact current branch head after reviewing the partition table; do not treat this boot as proof that the current source and flashed binary are identical.
 
 The 5×7 bitmap font and R1 feature limitations remain unchanged. Analog hands, arbitrary browser fonts, image rendering and dynamic watch state are not yet part of the firmware R1 renderer. R5 remains PARTIAL and physical visual/performance acceptance is pending.
+
+
+## 11. Host visual preview tool — 2026-12-25
+
+`tools/visual_preview/render_preview.py` builds a small native executable from
+the production `main/rendering/rendering_core.cpp` and the production WFS Mono
+font table. It renders a deterministic 240x240 diagnostic scene through
+`render_scene_tile()` in 32x32 tiles, then exports a PNG without third-party
+Python image dependencies.
+
+The scene is intentionally asymmetric: TOP, LEFT, RIGHT and BOTTOM labels
+plus distinct colored edge markers expose horizontal and vertical reflection
+and make basic placement errors visible. The host framebuffer is assembled
+only for inspection; the ESP32 renderer remains tile-bounded.
+
+Run from the repository root:
+
+```sh
+python tools/visual_preview/render_preview.py
+```
+
+The output defaults to `visual-preview.png`. CMake and a C++17 compiler are
+required. GitHub Actions builds the tool on Linux and Windows and uploads the
+PNG artifact.
+
+**Evidence boundary:** this is a real execution of the production renderer,
+not an independently reimplemented preview. It currently renders a diagnostic
+scene constructed in C++; it does not yet parse a WFS1 package. It does not
+simulate GC9A01 MADCTL/controller mirror settings, SPI serialization, DMA or
+panel glass orientation. Therefore a correct PNG proves logical renderer
+orientation only. A mismatch between the PNG and the physical panel narrows
+the fault to the downstream display path, but the board must still be checked
+to identify the exact driver/controller setting.
