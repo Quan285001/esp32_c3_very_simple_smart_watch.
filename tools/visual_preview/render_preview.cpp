@@ -64,13 +64,13 @@ int main(int argc, char** argv) {
 
     RenderObject objects[9]{};
     objects[0] = RenderObject{0, RenderObjectType::kRectangle, 1, kRed,
-                              112, 8, 16, 8};
+                              112, 8, 16, 8, 0U, 0U, 1U, TextAlign::kLeft};
     objects[1] = RenderObject{0, RenderObjectType::kRectangle, 1, kGreen,
-                              8, 112, 8, 16};
+                              8, 112, 8, 16, 0U, 0U, 1U, TextAlign::kLeft};
     objects[2] = RenderObject{0, RenderObjectType::kRectangle, 1, kBlue,
-                              224, 112, 8, 16};
+                              224, 112, 8, 16, 0U, 0U, 1U, TextAlign::kLeft};
     objects[3] = RenderObject{0, RenderObjectType::kRectangle, 1, kAmber,
-                              112, 224, 16, 8};
+                              112, 224, 16, 8, 0U, 0U, 1U, TextAlign::kLeft};
 
     const int16_t text_x[] = {92, 12, 174, 84, 72};
     const int16_t text_y[] = {24, 112, 112, 192, 112};
